@@ -443,7 +443,8 @@ omlx（127.0.0.1:8999，模型 `Hy-MT2-7B-8bit`，本机无需 Key）；DeepSeek
   - 安装包：`Kutoon-<版本>-macos-arm64.dmg`、`Kutoon-<版本>-windows-x64-setup.exe`；
   - 数据目录：`~/Library/Application Support/Kutoon`、`%APPDATA%\Kutoon`。
   - 改 bundle id 会换掉 UserDefaults 和钥匙串条目，首次启动时从旧 `com.comictranslate.app` 迁移设置、API Key 和用户字体。
-- [ ] 首次提交前清理：确认 `.agentsroom/`、构建产物、模型和测试素材都不在库里，并扫描密钥。
+- [x] 首次提交（2026-12-06）：内部标识改为 Kutoon（Python 包 `kutoon_engine`、App `Kutoon`、bundle id `com.kutoon.app`，首次启动自动迁移旧设置、钥匙串里的 Key 和数据目录）；作品名改为编号 W1–W4；加入 LICENSE（AGPL-3.0）、COMMERCIAL-LICENSE、TRADEMARK、THIRD_PARTY_NOTICES、CONTRIBUTING、SECURITY；`.agentsroom/`、`.claude/`、模型、测试素材不入库；密钥和个人信息扫描无问题。推送到私有仓库 github.com/kutoon-team/kutoon（账号 kutoon-team，提交用其 noreply 邮箱）。保留未改：`EngineKit` 包名、`COMIC_*` 环境变量、各章节内的 `.comic_translate` 数据目录。
+- [ ] 公开仓库前：用户确认；开启 CLA Assistant、分支保护、Security 私密漏洞报告。
 
 ### 发布质量
 - [ ] 语义化版本，配更新日志。
