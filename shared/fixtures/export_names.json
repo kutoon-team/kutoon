@@ -1,0 +1,26 @@
+{
+  "about": "Chapter folder name -> its name under 译图 (EngineKit ExportNaming and engine naming.export_name must agree; both test against this file).",
+  "cases": [
+    {"title": "1_1화", "target": "zh-Hans", "expected": "第1话"},
+    {"title": "12_12화", "target": "zh-Hans", "expected": "第12话"},
+    {"title": "第01话", "target": "zh-Hans", "expected": "第01话"},
+    {"title": "01화", "target": "zh-Hans", "expected": "第01话"},
+    {"title": "제 3화", "target": "zh-Hans", "expected": "第3话"},
+    {"title": "프롤로그", "target": "zh-Hans", "expected": "序章"},
+    {"title": "0_프롤로그", "target": "zh-Hans", "expected": "0_序章"},
+    {"title": "외전 2화", "target": "zh-Hans", "expected": "外传 第2话"},
+    {"title": "에필로그", "target": "zh-Hans", "expected": "尾声"},
+    {"title": "최종화", "target": "zh-Hans", "expected": "最终话"},
+    {"title": "시즌2 1화", "target": "zh-Hans", "expected": "第2季 第1话"},
+    {"title": "후기", "target": "zh-Hans", "expected": "后记"},
+    {"title": "第3話", "target": "zh-Hans", "expected": "第3话"},
+    {"title": "Chapter 7", "target": "zh-Hans", "expected": "第7话"},
+    {"title": "Ep.12", "target": "zh-Hans", "expected": "第12话"},
+    {"title": "1_1화", "target": "zh-Hant", "expected": "第1話"},
+    {"title": "외전 2화", "target": "zh-TW", "expected": "外傳 第2話"},
+    {"title": "에필로그", "target": "zh-HK", "expected": "尾聲"},
+    {"title": "특별편", "target": "zh-Hant", "expected": "特別篇"},
+    {"title": "그날의 기억", "target": "zh-Hans", "expected": "그날의 기억"},
+    {"title": "raw", "target": "zh-Hans", "expected": "raw"}
+  ]
+}

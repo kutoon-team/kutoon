@@ -1,0 +1,75 @@
+{
+  "$defs": {
+    "SfxEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "ko": {
+          "description": "The SFX as written (in the source language).",
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Ko",
+          "type": "string"
+        },
+        "meaning": {
+          "default": "",
+          "description": "What the sound is (helps choosing).",
+          "maxLength": 60,
+          "title": "Meaning",
+          "type": "string"
+        },
+        "origin": {
+          "$ref": "#/$defs/SfxOrigin",
+          "default": "user"
+        },
+        "zh": {
+          "description": "Chinese rendering used on the page.",
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Zh",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ko",
+        "zh"
+      ],
+      "title": "SfxEntry",
+      "type": "object"
+    },
+    "SfxOrigin": {
+      "enum": [
+        "builtin",
+        "user"
+      ],
+      "title": "SfxOrigin",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "entries": {
+      "description": "One entry per (ko, zh) rendering: the user's (most recent first), then built-in ones.",
+      "items": {
+        "$ref": "#/$defs/SfxEntry"
+      },
+      "title": "Entries",
+      "type": "array"
+    },
+    "language": {
+      "title": "Language",
+      "type": "string"
+    },
+    "revision": {
+      "description": "Revision of the user's entries (for optimistic locking).",
+      "title": "Revision",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "language",
+    "revision",
+    "entries"
+  ],
+  "title": "SfxDictionaryState",
+  "type": "object"
+}

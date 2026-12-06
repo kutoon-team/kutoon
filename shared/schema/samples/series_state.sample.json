@@ -1,0 +1,12 @@
+{
+  "seriesRoot": "/Users/me/Comics/作品",
+  "title": "作品",
+  "chapters": [
+    {"path": "/Users/me/Comics/作品/第01话", "key": "第01话", "title": "第01话", "exportName": "第01话", "images": 13, "detected": true, "regions": 152,
+     "reviewed": true, "ocr": true, "glossary": true, "minorHit": false, "draft": true, "polish": true, "clean": true,
+     "exportedAt": "2026-11-05T06:00:00Z", "pendingSfx": 3},
+    {"path": "/Users/me/Comics/作品/第02话/raw", "key": "第02话", "title": "第02话", "exportName": "第02话", "images": 12, "detected": false, "regions": 0,
+     "reviewed": false, "ocr": false, "glossary": false, "minorHit": false, "draft": false, "polish": false, "clean": false,
+     "exportedAt": null, "pendingSfx": 0}
+  ]
+}

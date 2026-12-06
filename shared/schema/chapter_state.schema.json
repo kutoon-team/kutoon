@@ -1,0 +1,1015 @@
+{
+  "$defs": {
+    "ChapterRegions": {
+      "additionalProperties": false,
+      "description": "`<chapter>/.comic_translate/regions.json`; regions are kept in reading order.",
+      "properties": {
+        "clean": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CleanInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "detection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DetectionInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "draft": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DraftInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "layoutHash": {
+          "description": "Fingerprint of the slice files; a mismatch means the chapter changed.",
+          "title": "Layouthash",
+          "type": "string"
+        },
+        "ocr": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OcrInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "polish": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PolishInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "regions": {
+          "items": {
+            "$ref": "#/$defs/ReviewRegion"
+          },
+          "title": "Regions",
+          "type": "array"
+        },
+        "reviewedAt": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set when a person finished reviewing the whole chapter; cleared if new regions appear.",
+          "title": "Reviewedat"
+        },
+        "revision": {
+          "description": "Incremented on every write; edits must send it back.",
+          "minimum": 0,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "schemaVersion": {
+          "const": 1,
+          "default": 1,
+          "title": "Schemaversion",
+          "type": "integer"
+        },
+        "suppressed": {
+          "description": "Boxes of auto regions the user deleted; re-detection skips them.",
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "type": "array"
+          },
+          "title": "Suppressed",
+          "type": "array"
+        }
+      },
+      "required": [
+        "revision",
+        "layoutHash",
+        "detection",
+        "regions",
+        "suppressed"
+      ],
+      "title": "ChapterRegions",
+      "type": "object"
+    },
+    "CleanInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "folder": {
+          "description": "Folder (relative to the chapter) holding one clean image per slice.",
+          "title": "Folder",
+          "type": "string"
+        },
+        "inpainted": {
+          "description": "Regions repaired with LaMa.",
+          "minimum": 0,
+          "title": "Inpainted",
+          "type": "integer"
+        },
+        "patchedAt": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Last brush touch-up (or undo).",
+          "title": "Patchedat"
+        },
+        "patches": {
+          "default": 0,
+          "description": "Brush touch-ups applied since the last full clean.",
+          "minimum": 0,
+          "title": "Patches",
+          "type": "integer"
+        },
+        "ranAt": {
+          "format": "date-time",
+          "title": "Ranat",
+          "type": "string"
+        },
+        "solid": {
+          "description": "Regions erased by filling the bubble colour.",
+          "minimum": 0,
+          "title": "Solid",
+          "type": "integer"
+        },
+        "undoable": {
+          "default": 0,
+          "description": "Touch-ups that can still be undone.",
+          "minimum": 0,
+          "title": "Undoable",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ranAt",
+        "solid",
+        "inpainted",
+        "folder"
+      ],
+      "title": "CleanInfo",
+      "type": "object"
+    },
+    "DetectionInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "normalization": {
+          "title": "Normalization",
+          "type": "string"
+        },
+        "ranAt": {
+          "format": "date-time",
+          "title": "Ranat",
+          "type": "string"
+        }
+      },
+      "required": [
+        "model",
+        "normalization",
+        "ranAt"
+      ],
+      "title": "DetectionInfo",
+      "type": "object"
+    },
+    "DraftInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "drafted": {
+          "minimum": 0,
+          "title": "Drafted",
+          "type": "integer"
+        },
+        "failed": {
+          "minimum": 0,
+          "title": "Failed",
+          "type": "integer"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "ranAt": {
+          "format": "date-time",
+          "title": "Ranat",
+          "type": "string"
+        }
+      },
+      "required": [
+        "model",
+        "ranAt",
+        "drafted",
+        "failed"
+      ],
+      "title": "DraftInfo",
+      "type": "object"
+    },
+    "OcrInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "engine": {
+          "title": "Engine",
+          "type": "string"
+        },
+        "language": {
+          "title": "Language",
+          "type": "string"
+        },
+        "ranAt": {
+          "format": "date-time",
+          "title": "Ranat",
+          "type": "string"
+        },
+        "sfxReader": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Handwriting model that read the SFX, if it ran.",
+          "title": "Sfxreader"
+        }
+      },
+      "required": [
+        "engine",
+        "language",
+        "ranAt"
+      ],
+      "title": "OcrInfo",
+      "type": "object"
+    },
+    "PolishInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "failed": {
+          "minimum": 0,
+          "title": "Failed",
+          "type": "integer"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "polished": {
+          "minimum": 0,
+          "title": "Polished",
+          "type": "integer"
+        },
+        "ranAt": {
+          "format": "date-time",
+          "title": "Ranat",
+          "type": "string"
+        }
+      },
+      "required": [
+        "model",
+        "ranAt",
+        "polished",
+        "failed"
+      ],
+      "title": "PolishInfo",
+      "type": "object"
+    },
+    "RegionKind": {
+      "enum": [
+        "bubble",
+        "text",
+        "sfx"
+      ],
+      "title": "RegionKind",
+      "type": "string"
+    },
+    "RegionOrigin": {
+      "enum": [
+        "auto",
+        "manual"
+      ],
+      "title": "RegionOrigin",
+      "type": "string"
+    },
+    "ReviewRegion": {
+      "additionalProperties": false,
+      "properties": {
+        "bubbleBox": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 4,
+              "minItems": 4,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Bubble outline box; required for kind=bubble unless unknown.",
+          "title": "Bubblebox"
+        },
+        "cleanMethod": {
+          "anyOf": [
+            {
+              "enum": [
+                "auto",
+                "nano_banana",
+                "glow"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How 去字 erases this region: null/auto the usual cascade; nano_banana the image model.",
+          "title": "Cleanmethod"
+        },
+        "draftEdited": {
+          "default": false,
+          "description": "A person corrected the draft: re-drafting never overwrites it.",
+          "title": "Draftedited",
+          "type": "boolean"
+        },
+        "draftSource": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Source text the draft was made from (stale if it changed).",
+          "title": "Draftsource"
+        },
+        "draftText": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Local machine draft (Hy-MT2), input of the polish step.",
+          "title": "Drafttext"
+        },
+        "edited": {
+          "default": false,
+          "description": "An auto region the user changed: never replaced by re-detection.",
+          "title": "Edited",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Stable id; clients may choose it (undo of delete).",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/RegionKind"
+        },
+        "ocrConfidence": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Lowest line confidence from OCR; null if typed or not run.",
+          "title": "Ocrconfidence"
+        },
+        "origin": {
+          "$ref": "#/$defs/RegionOrigin"
+        },
+        "polishChange": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why the polish changed the draft (None: the draft was kept as is).",
+          "title": "Polishchange"
+        },
+        "polishMeaning": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "DeepSeek's one-line reading: who says it to whom, what it means.",
+          "title": "Polishmeaning"
+        },
+        "polishNote": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Automatic check remark (e.g. a glossary name went missing).",
+          "title": "Polishnote"
+        },
+        "review": {
+          "$ref": "#/$defs/ReviewState",
+          "default": "pending"
+        },
+        "score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Detector confidence; null for manual regions.",
+          "title": "Score"
+        },
+        "sfxDirection": {
+          "anyOf": [
+            {
+              "enum": [
+                "horizontal",
+                "vertical",
+                "rotated"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How the original SFX lettering runs (Gemini at draft time); null: unknown.",
+          "title": "Sfxdirection"
+        },
+        "sfxGuessed": {
+          "default": false,
+          "description": "SFX translation inferred from context (OCR unreadable): worth a look.",
+          "title": "Sfxguessed",
+          "type": "boolean"
+        },
+        "sfxHint": {
+          "default": false,
+          "description": "OCR suggests this free-text region is a sound effect; pending a decision.",
+          "title": "Sfxhint",
+          "type": "boolean"
+        },
+        "sfxRead": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "SFX: Hangul read from the drawing (handwriting model, snapped to the SFX dictionary when close).",
+          "title": "Sfxread"
+        },
+        "sfxReadRaw": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "SFX: the handwriting model's own reading, when snapping changed it.",
+          "title": "Sfxreadraw"
+        },
+        "sfxReading": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "SFX: the Korean word DeepSeek believes is drawn there.",
+          "title": "Sfxreading"
+        },
+        "sfxStyle": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Art style id closest to the original SFX lettering (Gemini); null: unknown.",
+          "title": "Sfxstyle"
+        },
+        "sfxTranslator": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Who translated this SFX at draft time ('gemini': from the picture); polish keeps it.",
+          "title": "Sfxtranslator"
+        },
+        "sourceText": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Recognized (or typed) source text; lines joined by \\n.",
+          "title": "Sourcetext"
+        },
+        "textBox": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 4,
+              "minItems": 4,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Text box; null for a bubble whose text was not detected.",
+          "title": "Textbox"
+        },
+        "textEdited": {
+          "default": false,
+          "description": "A person corrected the source text: OCR never overwrites it.",
+          "title": "Textedited",
+          "type": "boolean"
+        },
+        "translation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Final Chinese text (DeepSeek polish or a person); lines = render lines.",
+          "title": "Translation"
+        },
+        "translationEdited": {
+          "default": false,
+          "description": "A person wrote or corrected it: polishing never overwrites it.",
+          "title": "Translationedited",
+          "type": "boolean"
+        },
+        "typeset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TypesetStyle"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Manual lettering adjustments (font, size, colour…)."
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "origin",
+        "bubbleBox",
+        "textBox",
+        "score"
+      ],
+      "title": "ReviewRegion",
+      "type": "object"
+    },
+    "ReviewState": {
+      "enum": [
+        "pending",
+        "confirmed"
+      ],
+      "title": "ReviewState",
+      "type": "string"
+    },
+    "StripLayout": {
+      "additionalProperties": false,
+      "description": "A chapter of webtoon slices stacked top to bottom into one virtual strip.",
+      "properties": {
+        "height": {
+          "description": "Total strip height in pixels.",
+          "minimum": 1,
+          "title": "Height",
+          "type": "integer"
+        },
+        "root": {
+          "description": "Absolute chapter folder.",
+          "title": "Root",
+          "type": "string"
+        },
+        "skipped": {
+          "description": "Files that looked like images but could not be read.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Skipped",
+          "type": "array"
+        },
+        "slices": {
+          "items": {
+            "$ref": "#/$defs/StripSlice"
+          },
+          "title": "Slices",
+          "type": "array"
+        },
+        "width": {
+          "description": "Common strip width in pixels.",
+          "minimum": 1,
+          "title": "Width",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "root",
+        "width",
+        "height",
+        "slices",
+        "skipped"
+      ],
+      "title": "StripLayout",
+      "type": "object"
+    },
+    "StripSlice": {
+      "additionalProperties": false,
+      "description": "One source image placed on the virtual strip.\n\nStrip coordinates are in the strip's common width; a slice whose native\nwidth differs is scaled by `scale` (strip px = native px * scale).",
+      "properties": {
+        "file": {
+          "description": "File name relative to the chapter folder.",
+          "title": "File",
+          "type": "string"
+        },
+        "height": {
+          "description": "Native pixel height.",
+          "minimum": 1,
+          "title": "Height",
+          "type": "integer"
+        },
+        "index": {
+          "minimum": 0,
+          "title": "Index",
+          "type": "integer"
+        },
+        "offsetY": {
+          "description": "Top edge on the strip, in strip pixels.",
+          "minimum": 0,
+          "title": "Offsety",
+          "type": "integer"
+        },
+        "scale": {
+          "exclusiveMinimum": 0,
+          "title": "Scale",
+          "type": "number"
+        },
+        "stripHeight": {
+          "description": "Height on the strip, in strip pixels.",
+          "minimum": 1,
+          "title": "Stripheight",
+          "type": "integer"
+        },
+        "width": {
+          "description": "Native pixel width.",
+          "minimum": 1,
+          "title": "Width",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "index",
+        "file",
+        "width",
+        "height",
+        "scale",
+        "offsetY",
+        "stripHeight"
+      ],
+      "title": "StripSlice",
+      "type": "object"
+    },
+    "TypesetStyle": {
+      "additionalProperties": false,
+      "description": "Manual lettering adjustments for one region (set in the 译图 view); unset fields stay automatic.",
+      "properties": {
+        "color": {
+          "anyOf": [
+            {
+              "pattern": "^#[0-9A-Fa-f]{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Fill colour.",
+          "title": "Color"
+        },
+        "direction": {
+          "anyOf": [
+            {
+              "enum": [
+                "horizontal",
+                "vertical",
+                "rotated"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "SFX arrangement set by hand (overrides sfx_direction).",
+          "title": "Direction"
+        },
+        "font": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "PostScript font name.",
+          "title": "Font"
+        },
+        "jitter": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Hand-drawn feel: characters turned/scaled a little.",
+          "title": "Jitter"
+        },
+        "lineSpacing": {
+          "anyOf": [
+            {
+              "maximum": 3,
+              "minimum": 0.6,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Line height as a multiple of the size.",
+          "title": "Linespacing"
+        },
+        "lines": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 60,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Line breaks fixed by hand (drawn exactly so, no re-wrapping); dropped when the text changes.",
+          "title": "Lines"
+        },
+        "offsetX": {
+          "anyOf": [
+            {
+              "maximum": 5000,
+              "minimum": -5000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Text moved right, strip pixels.",
+          "title": "Offsetx"
+        },
+        "offsetY": {
+          "anyOf": [
+            {
+              "maximum": 5000,
+              "minimum": -5000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Text moved down, strip pixels.",
+          "title": "Offsety"
+        },
+        "opacity": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0.05,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Fill opacity (translucent lettering).",
+          "title": "Opacity"
+        },
+        "rotation": {
+          "anyOf": [
+            {
+              "maximum": 180,
+              "minimum": -180,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Degrees, clockwise on screen.",
+          "title": "Rotation"
+        },
+        "size": {
+          "anyOf": [
+            {
+              "maximum": 600,
+              "minimum": 4,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Font size in strip pixels.",
+          "title": "Size"
+        },
+        "strokeColor": {
+          "anyOf": [
+            {
+              "pattern": "^(#[0-9A-Fa-f]{6}|none)$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Outline colour or none.",
+          "title": "Strokecolor"
+        },
+        "strokeWidth": {
+          "anyOf": [
+            {
+              "maximum": 0.5,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Outline width as a fraction of the size.",
+          "title": "Strokewidth"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "maximum": 5000,
+              "minimum": 4,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Wrap width set by hand (strip px): the text re-wrapped to it at its size.",
+          "title": "Width"
+        }
+      },
+      "title": "TypesetStyle",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "layout": {
+      "$ref": "#/$defs/StripLayout"
+    },
+    "regions": {
+      "$ref": "#/$defs/ChapterRegions"
+    },
+    "stale": {
+      "description": "Slices changed since the regions were saved.",
+      "title": "Stale",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "layout",
+    "regions",
+    "stale"
+  ],
+  "title": "ChapterState",
+  "type": "object"
+}

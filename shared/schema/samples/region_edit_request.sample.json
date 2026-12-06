@@ -1,0 +1,89 @@
+{
+  "path": "/Users/example/Comics/Series/ep001",
+  "baseRevision": 7,
+  "ops": [
+    {
+      "op": "update",
+      "id": "a1b2c3d4e5f6",
+      "kind": null,
+      "bubbleBox": [
+        100.0,
+        2000.0,
+        420.0,
+        2210.5
+      ],
+      "textBox": null,
+      "clearBubbleBox": false,
+      "clearTextBox": false,
+      "review": "confirmed",
+      "sourceText": "고친 원문",
+      "sfxHint": null,
+      "draftText": "改好的初译",
+      "translation": "改好的译文",
+      "sfxReading": null,
+      "typeset": {
+        "font": "PingFangSC-Regular",
+        "size": 48.0,
+        "color": "#202020",
+        "opacity": null,
+        "direction": null,
+        "jitter": null,
+        "strokeColor": "none",
+        "strokeWidth": null,
+        "rotation": -8.0,
+        "offsetX": 0.0,
+        "offsetY": 12.0,
+        "lineSpacing": null,
+        "width": null,
+        "lines": [
+          "嗯，",
+          "好的"
+        ]
+      },
+      "clearTypeset": false
+    },
+    {
+      "op": "create",
+      "region": {
+        "id": "manual-0001",
+        "kind": "sfx",
+        "origin": "manual",
+        "bubbleBox": null,
+        "textBox": [
+          610.0,
+          5100.0,
+          860.0,
+          5260.0
+        ],
+        "score": null,
+        "review": "confirmed",
+        "edited": false,
+        "sourceText": null,
+        "ocrConfidence": null,
+        "textEdited": false,
+        "sfxHint": false,
+        "draftText": null,
+        "draftSource": null,
+        "draftEdited": false,
+        "translation": null,
+        "translationEdited": false,
+        "sfxReading": null,
+        "sfxGuessed": false,
+        "sfxDirection": null,
+        "sfxStyle": null,
+        "cleanMethod": null,
+        "sfxTranslator": null,
+        "sfxRead": null,
+        "sfxReadRaw": null,
+        "typeset": null,
+        "polishNote": null,
+        "polishMeaning": null,
+        "polishChange": null
+      }
+    },
+    {
+      "op": "delete",
+      "id": "0f0e0d0c0b0a"
+    }
+  ]
+}

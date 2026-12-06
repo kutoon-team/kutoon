@@ -1,0 +1,10 @@
+{
+  "id": "3f9a1c2b7d10",
+  "kind": "detect",
+  "path": "/Users/example/Comics/Series/ep001",
+  "state": "running",
+  "stage": "detect",
+  "done": 120,
+  "total": 301,
+  "error": null
+}

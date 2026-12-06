@@ -1,0 +1,7 @@
+{
+  "path": "/Users/me/Comics/作品/第01话",
+  "baseRevision": 3,
+  "rules": [
+    {"find": "英儿", "replace": "小英", "regex": false, "enabled": true}
+  ]
+}

@@ -1,0 +1,109 @@
+{
+  "$defs": {
+    "CategoryDefaults": {
+      "additionalProperties": false,
+      "description": "Lettering defaults of one kind of text in a work; unset fields keep the built-in automatic values.",
+      "properties": {
+        "lineSpacing": {
+          "anyOf": [
+            {
+              "maximum": 3,
+              "minimum": 0.6,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Linespacing"
+        },
+        "sizeRatio": {
+          "anyOf": [
+            {
+              "maximum": 0.2,
+              "minimum": 0.01,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Dialogue: largest size, as a share of the page width.",
+          "title": "Sizeratio"
+        },
+        "strokeColor": {
+          "anyOf": [
+            {
+              "pattern": "^(#[0-9A-Fa-f]{6}|none)$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Strokecolor"
+        },
+        "strokeWidth": {
+          "anyOf": [
+            {
+              "maximum": 0.5,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Fraction of the font size.",
+          "title": "Strokewidth"
+        }
+      },
+      "title": "CategoryDefaults",
+      "type": "object"
+    },
+    "TypesetDefaults": {
+      "additionalProperties": false,
+      "description": "Work-wide lettering defaults; a region's own adjustments win over these.",
+      "properties": {
+        "caption": {
+          "$ref": "#/$defs/CategoryDefaults"
+        },
+        "dialogue": {
+          "$ref": "#/$defs/CategoryDefaults"
+        },
+        "sfx": {
+          "$ref": "#/$defs/CategoryDefaults"
+        }
+      },
+      "title": "TypesetDefaults",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "baseRevision": {
+      "minimum": 0,
+      "title": "Baserevision",
+      "type": "integer"
+    },
+    "path": {
+      "description": "Absolute chapter folder.",
+      "title": "Path",
+      "type": "string"
+    },
+    "typesetDefaults": {
+      "$ref": "#/$defs/TypesetDefaults"
+    }
+  },
+  "required": [
+    "path",
+    "baseRevision",
+    "typesetDefaults"
+  ],
+  "title": "TypesetDefaultsEditRequest",
+  "type": "object"
+}

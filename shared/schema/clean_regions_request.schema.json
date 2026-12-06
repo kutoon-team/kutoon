@@ -1,0 +1,36 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "method": {
+      "description": "How these regions are erased from now on.",
+      "enum": [
+        "auto",
+        "nano_banana",
+        "glow"
+      ],
+      "title": "Method",
+      "type": "string"
+    },
+    "path": {
+      "description": "Absolute chapter folder.",
+      "title": "Path",
+      "type": "string"
+    },
+    "regionIds": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 500,
+      "minItems": 1,
+      "title": "Regionids",
+      "type": "array"
+    }
+  },
+  "required": [
+    "path",
+    "regionIds",
+    "method"
+  ],
+  "title": "CleanRegionsRequest",
+  "type": "object"
+}

@@ -1,0 +1,45 @@
+# macOS
+.DS_Store
+
+# Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Xcode (project is generated from app/project.yml by XcodeGen)
+app/*.xcodeproj/
+DerivedData/
+.build/
+.swiftpm/
+build/
+*.xcuserstate
+xcuserdata/
+
+# Models and test material (never committed)
+/models/
+*.safetensors
+*.onnx
+*.mlpackage
+*.ckpt
+/samples/
+
+# AI tooling and local agent state (private; never published)
+.agentsroom/
+.claude/
+.mcp.json
+
+# Local tool config
+.claude/settings.local.json
+.mcp.json
+.agentsroom/handoff-transcript-*.txt
+.agentsroom/fork-context-*.txt
+.agentsroom/transfer-context-*.txt
+.agentsroom/handoff-context-*.txt
+
+# Secrets and local data
+.env
+*.env
+*.pem
+*.key

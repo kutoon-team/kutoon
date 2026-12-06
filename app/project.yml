@@ -1,0 +1,62 @@
+# Source of truth for the Xcode project. Generate with:  make app-project  (or: cd app && xcodegen)
+name: Kutoon
+options:
+  bundleIdPrefix: com.kutoon
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MACOSX_DEPLOYMENT_TARGET: "15.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+packages:
+  EngineKit:
+    path: EngineKit
+targets:
+  Kutoon:
+    type: application
+    platform: macOS
+    sources:
+      - Kutoon
+    dependencies:
+      - package: EngineKit
+    info:
+      path: Kutoon/Info.plist
+      properties:
+        CFBundleDisplayName: 咕咚汉化
+        # The app UI is Chinese: declare it so AppKit also shows system controls
+        # (sidebar toggle, menus, panels) and their tooltips in Chinese.
+        CFBundleDevelopmentRegion: zh-Hans
+        CFBundleLocalizations: [zh-Hans]
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        LSApplicationCategoryType: public.app-category.graphics-design
+        NSHumanReadableCopyright: ""
+        # Debug builds run the engine straight from the source tree (engine/.venv).
+        CTEngineRoot: $(ENGINE_ROOT)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kutoon.app
+        PRODUCT_NAME: Kutoon
+        GENERATE_INFOPLIST_FILE: NO
+        # The app spawns a Python interpreter outside its bundle; the sandbox
+        # would forbid that. Revisit with the embedded runtime at M3.
+        ENABLE_APP_SANDBOX: NO
+        ENABLE_HARDENED_RUNTIME: NO
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+      configs:
+        Debug:
+          ENGINE_ROOT: $(SRCROOT)/../engine
+        Release:
+          ENGINE_ROOT: ""
+schemes:
+  Kutoon:
+    build:
+      targets:
+        Kutoon: all
+    run:
+      config: Debug
+    test:
+      config: Debug

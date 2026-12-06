@@ -1,0 +1,176 @@
+{
+  "$defs": {
+    "CategoryDefaults": {
+      "additionalProperties": false,
+      "description": "Lettering defaults of one kind of text in a work; unset fields keep the built-in automatic values.",
+      "properties": {
+        "lineSpacing": {
+          "anyOf": [
+            {
+              "maximum": 3,
+              "minimum": 0.6,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Linespacing"
+        },
+        "sizeRatio": {
+          "anyOf": [
+            {
+              "maximum": 0.2,
+              "minimum": 0.01,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Dialogue: largest size, as a share of the page width.",
+          "title": "Sizeratio"
+        },
+        "strokeColor": {
+          "anyOf": [
+            {
+              "pattern": "^(#[0-9A-Fa-f]{6}|none)$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Strokecolor"
+        },
+        "strokeWidth": {
+          "anyOf": [
+            {
+              "maximum": 0.5,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Fraction of the font size.",
+          "title": "Strokewidth"
+        }
+      },
+      "title": "CategoryDefaults",
+      "type": "object"
+    },
+    "LanguageOption": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "supported": {
+          "title": "Supported",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "name",
+        "supported"
+      ],
+      "title": "LanguageOption",
+      "type": "object"
+    },
+    "TypesetDefaults": {
+      "additionalProperties": false,
+      "description": "Work-wide lettering defaults; a region's own adjustments win over these.",
+      "properties": {
+        "caption": {
+          "$ref": "#/$defs/CategoryDefaults"
+        },
+        "dialogue": {
+          "$ref": "#/$defs/CategoryDefaults"
+        },
+        "sfx": {
+          "$ref": "#/$defs/CategoryDefaults"
+        }
+      },
+      "title": "TypesetDefaults",
+      "type": "object"
+    },
+    "WorkSettings": {
+      "additionalProperties": false,
+      "description": "`<series>/.comic_translate/work.json`: languages and lettering defaults of one work.",
+      "properties": {
+        "revision": {
+          "default": 0,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "schemaVersion": {
+          "default": 1,
+          "title": "Schemaversion",
+          "type": "integer"
+        },
+        "sourceLanguage": {
+          "default": "ko",
+          "description": "Language of the comic (ko, ja, en, zh).",
+          "title": "Sourcelanguage",
+          "type": "string"
+        },
+        "targetLanguage": {
+          "default": "zh-Hans",
+          "description": "zh-Hans, zh-Hant, zh-TW or zh-HK.",
+          "title": "Targetlanguage",
+          "type": "string"
+        },
+        "typesetDefaults": {
+          "$ref": "#/$defs/TypesetDefaults"
+        }
+      },
+      "title": "WorkSettings",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "saved": {
+      "description": "False: nothing stored yet for this work (defaults shown).",
+      "title": "Saved",
+      "type": "boolean"
+    },
+    "settings": {
+      "$ref": "#/$defs/WorkSettings"
+    },
+    "sources": {
+      "items": {
+        "$ref": "#/$defs/LanguageOption"
+      },
+      "title": "Sources",
+      "type": "array"
+    },
+    "targets": {
+      "items": {
+        "$ref": "#/$defs/LanguageOption"
+      },
+      "title": "Targets",
+      "type": "array"
+    }
+  },
+  "required": [
+    "settings",
+    "saved",
+    "sources",
+    "targets"
+  ],
+  "title": "WorkSettingsState",
+  "type": "object"
+}

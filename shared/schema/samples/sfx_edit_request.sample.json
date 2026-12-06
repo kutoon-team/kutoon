@@ -1,0 +1,9 @@
+{
+  "language": "ko",
+  "baseRevision": 2,
+  "ops": [
+    {"op": "upsert", "ko": "하아", "zh": "呻吟……", "meaning": "娇喘"},
+    {"op": "delete", "ko": "츕", "zh": "啾"},
+    {"op": "delete", "ko": "파스스", "zh": null}
+  ]
+}

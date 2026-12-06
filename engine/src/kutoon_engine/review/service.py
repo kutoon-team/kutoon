@@ -1,0 +1,1120 @@
+"""Chapter-level operations used by the HTTP API."""
+
+from __future__ import annotations
+
+import gc
+import logging
+import os
+import shutil
+import threading
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Protocol
+
+import numpy as np
+from PIL import Image
+
+from kutoon_engine.assets import AssetError, ModelStore
+from kutoon_engine.detect import RtDetrDetector, detect_strip, group_regions, postfilter
+from kutoon_engine.glossary import GlossaryStore, chapter_key, series_root
+from kutoon_engine.glossary.edits import apply_glossary_ops
+from kutoon_engine.glossary.extract import extract as extract_glossary
+from kutoon_engine.inpaint.patch import HISTORY_DIR
+from kutoon_engine.language import SOURCES, convert, convert_any
+from kutoon_engine.llm import ChatClient, LLMRejected, LLMUnavailable, deepseek_client, polish_client
+from kutoon_engine.llm.gemini import SfxAnswer, gemini_client
+from kutoon_engine.ocr import looks_like_sfx, recognize_region
+from kutoon_engine.ocr.vision import ENGINE_NAME as OCR_ENGINE
+from kutoon_engine.ocr.vision import Recognizer, VisionRecognizer, VisionUnavailable
+from kutoon_engine.review.edits import apply_ops
+from kutoon_engine.review.merge import merge_detection
+from kutoon_engine.review.store import RegionStore, layout_hash
+from kutoon_engine.rules import RulesStore, apply_rules
+from kutoon_engine.runtime.jobs import JobContext, JobFailure, JobManager
+from kutoon_engine.runtime.models import ModelRegistry
+from kutoon_engine.schemas import (
+    BrushStroke,
+    ChapterRegions,
+    ChapterState,
+    CleanInfo,
+    DetectionInfo,
+    DraftInfo,
+    ErrorCode,
+    Glossary,
+    GlossaryOp,
+    GlossaryState,
+    JobStatus,
+    MinorFlag,
+    ModelState,
+    OcrInfo,
+    PolishInfo,
+    RegionKind,
+    RegionOp,
+    ReplaceRule,
+    ReviewState,
+    SeriesRules,
+    StripLayout,
+    TypesetDefaults,
+    WorkSettings,
+    WorkSettingsState,
+)
+from kutoon_engine.sfx import SfxDictionaryStore
+from kutoon_engine.strip import StripReader, build_layout
+from kutoon_engine.translate import draft_region, mlx_client
+from kutoon_engine.translate.draft import local_draft_enabled
+from kutoon_engine.translate.polish import is_sfx
+from kutoon_engine.work import WorkStore
+
+log = logging.getLogger(__name__)
+
+#: "0" keeps LaMa for lettering on the artwork; anything else uses the generative eraser when installed.
+CLEAN_GENERATIVE_ENV = "COMIC_CLEAN_GENERATIVE"
+#: "0" keeps the hand-made lettering masks (no segmentation model).
+TEXT_SEGMENT_ENV = "COMIC_TEXT_SEGMENT"
+
+
+def release_mlx() -> None:
+    """Return MLX memory after a job that loaded a model (the objects are already unreachable)."""
+    gc.collect()
+    try:
+        import mlx.core as mx
+
+        mx.clear_cache()
+    except Exception:
+        pass
+
+
+DETECTOR_MODEL = "ctbd-rtdetr-v2"
+DETECTOR_NORMALIZATION = "imagenet"
+
+
+class SfxReader(Protocol):
+    def read(self, image: Image.Image) -> str | None: ...
+    def close(self) -> None: ...
+
+
+def looks_like_sentence(reading: str | None) -> bool:
+    """A handwriting reading that is a line of dialogue rather than a sound effect: several words,
+    or five syllables and more ("그러니까 잠도 잘 오고…" next to a bubble, 1_1화 #70)."""
+    if not reading:
+        return False
+    syllables = sum(1 for ch in reading if "가" <= ch <= "힣")
+    return syllables >= 5 or (" " in reading.strip() and syllables >= 3)
+
+
+#: Close-up margin around a sound effect sent to Gemini (share of its long side), and the height of
+#: the scene around it (strip px above and below its centre).
+GEMINI_MARGIN = 0.15
+GEMINI_PARALLEL = 4  # sound effects asked at once
+GEMINI_SCENE = 700
+
+
+def gemini_views(reader: StripReader, region) -> tuple[Image.Image, Image.Image]:
+    """(close-up, scene) of a sound effect, as the user's Gemini comparison sent them (1화)."""
+    x0, y0, x1, y1 = (int(v) for v in (region.text_box or region.bubble_box))
+    m = int(max(x1 - x0, y1 - y0) * GEMINI_MARGIN)
+    top, bottom = max(0, y0 - m), min(reader.layout.height, y1 + m)
+    close = reader.crop(top, bottom).crop((max(0, x0 - m), 0, min(reader.layout.width, x1 + m), bottom - top))
+    centre = (y0 + y1) // 2
+    scene = reader.crop(max(0, centre - GEMINI_SCENE), min(reader.layout.height, centre + GEMINI_SCENE))
+    return close, scene
+
+
+def _gemini_sfx_update(region, answer: SfxAnswer) -> dict:
+    """Fields a Gemini translation sets on a sound effect at draft time (final: polish skips it)."""
+    return {
+        "sfx_translator": "gemini",
+        "translation": answer.translation,
+        "draft_text": answer.translation,
+        "draft_source": region.source_text,
+        "sfx_reading": answer.reading or region.sfx_reading or region.sfx_read,
+        "sfx_direction": answer.direction,
+        "sfx_style": answer.style,
+        "sfx_guessed": False,
+        "polish_meaning": answer.meaning,
+        "polish_note": None,
+        "translation_edited": False,
+        "draft_edited": False,
+    }
+
+
+def sfx_crop(reader: StripReader, region) -> Image.Image:
+    """The SFX text box with a little context, as the handwriting model was evaluated."""
+    from kutoon_engine.ocr.handwriting import CROP_MARGIN
+
+    x0, y0, x1, y1 = (int(v) for v in (region.text_box or region.bubble_box))
+    m = CROP_MARGIN
+    top, bottom = max(0, y0 - m), min(reader.layout.height, y1 + m)
+    return reader.crop(top, bottom).crop((max(0, x0 - m), 0, min(reader.layout.width, x1 + m), bottom - top))
+
+
+#: DeepSeek polish: items per request and requests in flight.
+
+
+class ChapterService:
+    def __init__(
+        self,
+        models: ModelRegistry,
+        jobs: JobManager | None = None,
+        store: RegionStore | None = None,
+        assets: ModelStore | None = None,
+        recognizer_factory: Callable[[tuple[str, ...]], Recognizer] | None = None,
+        deepseek_factory: Callable[[], ChatClient | None] | None = None,
+        polish_factory: Callable[[], ChatClient | None] | None = None,
+        mlx_factory: Callable[[], ChatClient] | None = None,
+        glossaries: GlossaryStore | None = None,
+        handwriting_factory: Callable[[], SfxReader | None] | None = None,
+        sfx: SfxDictionaryStore | None = None,
+        generative_factory: Callable[[], object] | None = None,
+        segmenter_factory: Callable[[], object] | None = None,
+        gemini_factory: Callable[[], object | None] | None = None,
+    ) -> None:
+        self.models = models
+        self.jobs = jobs or JobManager()
+        self.store = store or RegionStore()
+        self.assets = assets or ModelStore()
+        self._detector: RtDetrDetector | None = None
+        self._detector_lock = threading.Lock()
+        self._recognizer_factory = recognizer_factory or VisionRecognizer
+        self._recognizers: dict[tuple[str, ...], Recognizer] = {}
+        self._deepseek_factory = deepseek_factory or deepseek_client
+        # Polish has its own model (thinking by default); a test's fake DeepSeek serves both.
+        self._polish_factory = polish_factory or deepseek_factory or polish_client
+        # Sound effects are read and translated by Gemini looking at the picture when a key is set.
+        self._gemini_factory = gemini_factory if gemini_factory is not None else gemini_client
+        self._mlx_factory = mlx_factory or mlx_client
+        self.glossaries = glossaries or GlossaryStore()
+        self._handwriting_factory = handwriting_factory or self._default_handwriting
+        self.sfx = sfx or SfxDictionaryStore()
+        self._generative_factory = generative_factory
+        self._text_segmenter_factory = segmenter_factory
+        self.rules = RulesStore()
+        self.work = WorkStore()
+        models.register(DETECTOR_MODEL, "cpu", resident=False)
+        models.register(OCR_ENGINE, "ane", resident=False)
+
+    # -- reads / edits --------------------------------------------------------
+
+    @staticmethod
+    def layout(path: str) -> StripLayout:
+        return build_layout(path)
+
+    def state(self, path: str) -> ChapterState:
+        layout = self.layout(path)
+        regions = self.store.load(layout)
+        stale = regions.revision > 0 and regions.layout_hash != layout_hash(layout)
+        return ChapterState(layout=layout, regions=regions, stale=stale)
+
+    def edit(self, path: str, base_revision: int, ops: list[RegionOp]) -> ChapterRegions:
+        layout = self.layout(path)
+        return self.store.update(
+            layout, lambda doc: apply_ops(doc, ops, layout.width, layout.height), base_revision=base_revision
+        )
+
+    def set_review(self, path: str, base_revision: int, complete: bool) -> ChapterRegions:
+        """Finish (or reopen) the chapter review.
+
+        Finishing confirms every region, so later re-detection treats them all as human work.
+        Reopening only clears the chapter flag; regions keep their state.
+        """
+        layout = self.layout(path)
+
+        def change(doc: ChapterRegions) -> ChapterRegions:
+            if not complete:
+                return doc.model_copy(update={"reviewed_at": None})
+            regions = [r.model_copy(update={"review": ReviewState.CONFIRMED}) for r in doc.regions]
+            return doc.model_copy(update={"regions": regions, "reviewed_at": datetime.now(UTC)})
+
+        return self.store.update(layout, change, base_revision=base_revision)
+
+    # -- detection --------------------------------------------------------------
+
+    def _get_detector(self) -> RtDetrDetector:
+        with self._detector_lock:
+            if self._detector is None:
+                self.models.set_state(DETECTOR_MODEL, ModelState.LOADING)
+                try:
+                    path = self.assets.require(DETECTOR_MODEL, "detector.onnx")
+                    self._detector = RtDetrDetector(path, normalization=DETECTOR_NORMALIZATION)
+                except AssetError as exc:
+                    self.models.set_state(DETECTOR_MODEL, ModelState.FAILED)
+                    raise JobFailure(ErrorCode.NOT_FOUND, str(exc)) from None
+                self.models.set_state(DETECTOR_MODEL, ModelState.READY)
+            return self._detector
+
+    def start_detection(self, path: str, restore_deleted: bool = False) -> JobStatus:
+        """Detect and merge. With `restore_deleted`, the boxes the user deleted are forgotten first,
+        so detection may bring them back (user report 2026-11-06: deleted boxes never came back)."""
+        layout = self.layout(path)  # validate the path before queueing
+
+        def run(ctx: JobContext) -> None:
+            ctx.progress("loadModel")
+            detector = self._get_detector()
+            reader = StripReader(layout)
+            dets = detect_strip(reader, detector, progress=lambda done, total: ctx.progress("detect", done, total))
+            ctx.progress("group")
+            regions = group_regions(postfilter(dets, reader))
+            info = DetectionInfo(model=DETECTOR_MODEL, normalization=DETECTOR_NORMALIZATION, ran_at=datetime.now(UTC))
+            ctx.progress("save")
+
+            def merge(doc: ChapterRegions) -> ChapterRegions:
+                if restore_deleted:
+                    doc = doc.model_copy(update={"suppressed": []})
+                return merge_detection(doc, regions, info)
+
+            self.store.update(layout, merge)
+            log.info("detection finished: %d regions in %s", len(regions), Path(layout.root).name)
+
+        return self.jobs.submit("detect", layout.root, run)
+
+    # -- OCR ----------------------------------------------------------------------
+
+    def _get_recognizer(self, languages: tuple[str, ...]) -> Recognizer:
+        with self._detector_lock:
+            if languages not in self._recognizers:
+                try:
+                    self._recognizers[languages] = self._recognizer_factory(languages)
+                except VisionUnavailable as exc:
+                    self.models.set_state(OCR_ENGINE, ModelState.FAILED)
+                    raise JobFailure(ErrorCode.UNSUPPORTED, str(exc)) from None
+                self.models.set_state(OCR_ENGINE, ModelState.READY)
+            return self._recognizers[languages]
+
+    # -- work settings (languages) --------------------------------------------------------
+
+    def settings_for(self, layout: StripLayout) -> WorkSettings:
+        return self.work.load(series_root(layout.root))[0]
+
+    def work_state(self, path: str) -> WorkSettingsState:
+        return self.work.state(series_root(self.layout(path).root))
+
+    def save_work(self, path: str, base_revision: int, source: str, target: str) -> WorkSettingsState:
+        return self.work.save(series_root(self.layout(path).root), base_revision, source, target)
+
+    def save_typeset_defaults(self, path: str, base_revision: int, defaults: TypesetDefaults) -> WorkSettingsState:
+        return self.work.save_typeset(series_root(self.layout(path).root), base_revision, defaults)
+
+    def convert_chapter(self, path: str, target: str) -> ChapterRegions:
+        """Converts this chapter's translations to the target script (after the work's target changed).
+
+        Keeps every flag as it is (a hand-edited translation stays hand-edited, a polished one can
+        still be re-polished)."""
+        layout = self.layout(path)
+
+        def change(current: ChapterRegions) -> ChapterRegions:
+            regions = [
+                r.model_copy(update={"translation": convert_any(r.translation, target)}) if r.translation else r
+                for r in current.regions
+            ]
+            return current.model_copy(update={"regions": regions})
+
+        return self.store.update(layout, change)
+
+    def _default_handwriting(self) -> SfxReader | None:
+        """The SFX reader, or None when its model is not installed (OCR then works as before)."""
+        from kutoon_engine.ocr.handwriting import MODEL_NAME, HandwritingReader
+
+        if not self.assets.is_installed(MODEL_NAME):
+            log.warning("%s not installed: hand-drawn SFX are left to the polish step", MODEL_NAME)
+            return None
+        return HandwritingReader(self.assets.path(MODEL_NAME, "config.json").parent)
+
+    def start_ocr(self, path: str) -> JobStatus:
+        """Recognize source text of a reviewed chapter.
+
+        Skips SFX regions (not translated in this milestone) and regions whose text a person
+        corrected. Free-text regions get `sfxHint` when the result looks like a sound effect.
+        """
+        layout = self.layout(path)
+        if self.store.load(layout).reviewed_at is None:
+            raise JobFailure(ErrorCode.REVIEW_REQUIRED, "请先完成这一话的审查，再识别文字")
+
+        settings = self.settings_for(layout)
+        source = SOURCES[settings.source_language]
+
+        def run(ctx: JobContext) -> None:
+            recognizer = self._get_recognizer(source.vision)
+            reader = StripReader(layout)
+            snapshot = self.store.load(layout)
+            todo = [r for r in snapshot.regions if r.kind is not RegionKind.SFX and not r.text_edited]
+            results: dict[str, tuple[str | None, float | None, bool]] = {}
+            for i, region in enumerate(todo, 1):
+                ctx.progress("ocr", i - 1, len(todo))
+                text, confidence = recognize_region(recognizer, reader, region)
+                results[region.id] = (text, confidence, looks_like_sfx(region.kind, text))
+
+            # Hand-drawn SFX: Vision misses them, the handwriting model reads them (as a hint).
+            sfx = [
+                r
+                for r in snapshot.regions
+                if r.kind is RegionKind.SFX or (r.id in results and results[r.id][2]) or (r.sfx_hint and r.text_edited)
+            ]
+            # Handwritten lines Vision reads nothing from (dialogue written beside a bubble, 1_1화
+            # #70): the handwriting model reads them as their source text.
+            sfx_ids = {r.id for r in sfx}
+            blank = [r for r in todo if r.id not in sfx_ids and not (results[r.id][0] or "").strip()]
+            readings: dict[str, str | None] = {}
+            handwritten: dict[str, str] = {}
+            # The handwriting model reads Hangul only.
+            handwriting = self._handwriting_factory() if (sfx or blank) and source.code == "ko" else None
+            if handwriting is not None:
+                try:
+                    for i, region in enumerate(sfx, 1):
+                        ctx.progress("sfxRead", i - 1, len(sfx) + len(blank))
+                        reading = handwriting.read(sfx_crop(reader, region))
+                        if region.kind is RegionKind.TEXT and region.id in results and looks_like_sentence(reading):
+                            handwritten[region.id] = reading.strip()  # handwritten dialogue, not an SFX
+                        else:
+                            readings[region.id] = reading
+                    for i, region in enumerate(blank, len(sfx) + 1):
+                        ctx.progress("sfxRead", i - 1, len(sfx) + len(blank))
+                        text = handwriting.read(sfx_crop(reader, region))
+                        if text and len(text.strip()) >= 2:
+                            handwritten[region.id] = text.strip()
+                finally:
+                    handwriting.close()
+            ctx.progress("save", len(todo), len(todo))
+
+            def change(doc: ChapterRegions) -> ChapterRegions:
+                # Apply by id onto the *current* document: the reviewer may have edited meanwhile.
+                regions = []
+                for r in doc.regions:
+                    if r.id in results and not r.text_edited and r.kind is not RegionKind.SFX:
+                        text, confidence, hint = results[r.id]
+                        if r.id in handwritten:
+                            text, confidence = handwritten[r.id], None
+                            hint = looks_like_sfx(r.kind, text)
+                        r = r.model_copy(update={"source_text": text, "ocr_confidence": confidence, "sfx_hint": hint})
+                    if r.id in readings:
+                        raw = readings[r.id]
+                        snapped = self.sfx.snap(source.code, raw)
+                        r = r.model_copy(update={"sfx_read": snapped, "sfx_read_raw": raw if snapped != raw else None})
+                    regions.append(r)
+                info = OcrInfo(
+                    engine=recognizer.name,
+                    language="ko",
+                    ran_at=datetime.now(UTC),
+                    sfx_reader=getattr(handwriting, "name", "handwriting") if handwriting is not None else None,
+                )
+                return doc.model_copy(update={"regions": regions, "ocr": info})
+
+            self.store.update(layout, change)
+            log.info("ocr finished: %d regions in %s", len(results), Path(layout.root).name)
+
+        return self.jobs.submit("ocr", layout.root, run)
+
+    # -- glossary (series level) -----------------------------------------------------
+
+    def glossary_state(self, path: str) -> GlossaryState:
+        layout = self.layout(path)  # validates the chapter path
+        root = series_root(layout.root)
+        return GlossaryState(
+            series_root=str(root), chapter_key=chapter_key(layout.root), glossary=self.glossaries.load(root)
+        )
+
+    def edit_glossary(self, path: str, base_revision: int, ops: list[GlossaryOp]) -> Glossary:
+        root = series_root(self.layout(path).root)
+        return self.glossaries.update(root, lambda g: apply_glossary_ops(g, ops), base_revision=base_revision)
+
+    # -- replacement rules (per work) ----------------------------------------------------
+
+    def rules_state(self, path: str) -> SeriesRules:
+        return self.rules.load(series_root(self.layout(path).root))
+
+    def save_rules(self, path: str, base_revision: int, rules: list[ReplaceRule]) -> SeriesRules:
+        return self.rules.save(series_root(self.layout(path).root), base_revision, rules)
+
+    def start_glossary(self, path: str) -> JobStatus:
+        """Extract characters, terms and forms of address of this chapter with DeepSeek."""
+        layout = self.layout(path)
+        doc = self.store.load(layout)
+        if doc.reviewed_at is None:
+            raise JobFailure(ErrorCode.REVIEW_REQUIRED, "请先完成这一话的审查")
+        if doc.ocr is None:
+            raise JobFailure(ErrorCode.REVIEW_REQUIRED, "请先识别文字")
+        client = self._deepseek_factory()
+        if client is None:
+            raise JobFailure(ErrorCode.NOT_CONFIGURED, "未设置 DeepSeek API Key（在 App 设置里填写）")
+        root, key = series_root(layout.root), chapter_key(layout.root)
+
+        def run(ctx: JobContext) -> None:
+            ctx.progress("glossary")
+            regions = self.store.load(layout).regions
+            current = self.glossaries.load(root)
+            try:
+                merged, usage = extract_glossary(client, current, regions, key)
+            except LLMRejected as exc:
+                raise JobFailure(ErrorCode.UPSTREAM, str(exc)) from None
+            except LLMUnavailable as exc:
+                raise JobFailure(ErrorCode.UPSTREAM, f"{exc}（稍后重试）") from None
+            ctx.progress("save")
+
+            def change(latest: Glossary) -> Glossary:
+                # Re-merge onto the latest file if a person edited it while DeepSeek was thinking:
+                # keep their edits, add only what is new.
+                if latest.revision == current.revision:
+                    return merged
+                fresh = merged.model_copy(deep=True)
+                fresh.characters = latest.characters + [
+                    c for c in merged.characters if c.id not in {x.id for x in current.characters}
+                ]
+                fresh.terms = latest.terms + [t for t in merged.terms if t.id not in {x.id for x in current.terms}]
+                fresh.addresses = latest.addresses + [
+                    a for a in merged.addresses if a.id not in {x.id for x in current.addresses}
+                ]
+                return fresh
+
+            self.glossaries.update(root, change)
+            log.info("glossary extracted for %s (%s tokens)", key, usage.get("total_tokens"))
+
+        return self.jobs.submit("glossary", layout.root, run)
+
+    # -- draft translation (local Hy-MT2) ------------------------------------------------
+
+    def _translation_gate(self, layout: StripLayout) -> tuple[Path, str]:
+        """Safety and order checks shared by draft and polish. Fails closed on the minors check."""
+        doc = self.store.load(layout)
+        if doc.reviewed_at is None:
+            raise JobFailure(ErrorCode.REVIEW_REQUIRED, "请先完成这一话的审查")
+        if doc.ocr is None:
+            raise JobFailure(ErrorCode.REVIEW_REQUIRED, "请先识别文字")
+        root, key = series_root(layout.root), chapter_key(layout.root)
+        check = self.glossaries.load(root).chapters.get(key)
+        if check is None:
+            raise JobFailure(ErrorCode.REVIEW_REQUIRED, "请先提取这一话的人物与术语（也是翻译前的内容安全检查）")
+        if check.minor is MinorFlag.HIT:
+            raise JobFailure(ErrorCode.BLOCKED, "这一话命中未成年人内容检查，不进行翻译")
+        return root, key
+
+    @staticmethod
+    def needs_draft(region) -> bool:
+        """Regions with real source text; SFX (and unconfirmed SFX guesses) are handled at polish time."""
+        return (
+            bool((region.source_text or "").strip())
+            and region.kind is not RegionKind.SFX
+            and not region.sfx_hint
+            and not region.draft_edited
+        )
+
+    def start_draft(self, path: str, concurrency: int = 2, region_ids: list[str] | None = None) -> JobStatus:
+        """Draft every region with source text, or just `region_ids` (redone even if edited by hand)."""
+        only = set(region_ids) if region_ids else None
+        layout = self.layout(path)
+        root, _key = self._translation_gate(layout)
+        # Without the local model the dialogue is left to polish (DeepSeek translates it directly);
+        # the draft step then only has Gemini read the sound effects.
+        local = local_draft_enabled()
+        client = self._mlx_factory() if local else None
+
+        def run(ctx: JobContext) -> None:
+            from concurrent.futures import ThreadPoolExecutor
+
+            doc = self.store.load(layout)
+            glossary = self.glossaries.load(root)
+            regions = doc.regions
+            if not local:
+                todo = []
+            elif only is None:
+                todo = [i for i, r in enumerate(regions) if self.needs_draft(r)]
+            else:
+                todo = [i for i, r in enumerate(regions) if r.id in only and (r.source_text or "").strip()]
+            # Sound effects: Gemini reads each one from the picture and translates it, alongside the
+            # local model's drafts of the dialogue (user's split, 2026-11-07). Polish keeps them.
+            gemini = self._gemini_factory() if self._gemini_factory else None
+            sfx_todo = []
+            if gemini is not None:
+                sfx_todo = [
+                    r
+                    for r in regions
+                    if is_sfx(r)
+                    and (r.id in only if only is not None else not (r.translation_edited or r.sfx_translator))
+                ]
+                todo = [i for i in todo if not is_sfx(regions[i])]  # a selected SFX: Gemini, not the local model
+            total = len(todo) + len(sfx_todo)
+            results: dict[str, tuple[str | None, str | None]] = {}
+            sfx_results: dict[str, SfxAnswer] = {}
+            done = [0]
+            done_lock = threading.Lock()
+            ctx.progress("draft", 0, total)
+
+            def tick() -> None:
+                with done_lock:
+                    done[0] += 1
+                    ctx.progress("draft", done[0], total)
+
+            def work(index: int):
+                region = regions[index]
+                previous = [r for r in regions[max(0, index - 3) : index] if r.source_text and not r.sfx_hint]
+                return region, draft_region(client, region, previous, glossary)
+
+            def ask_gemini(region):
+                close, scene = gemini_views(reader, region)
+                try:
+                    answer = gemini.sfx(close, scene)
+                    log.info("Gemini SFX %s: %s", region.id, answer.full.replace("\n", " ")[:300])
+                    # "Not lettering" is not trusted: it also said so of a faint 두근 and of the
+                    # small SFX the user had to report as missed (1화 #58, #115). Left as before.
+                    return region, answer if answer.translation else None
+                except (LLMUnavailable, LLMRejected) as exc:
+                    log.warning("Gemini SFX %s failed (polish will guess it): %s", region.id, exc)
+                    return region, None
+                finally:
+                    tick()
+
+            reader = StripReader(layout)
+            with (
+                ThreadPoolExecutor(max_workers=GEMINI_PARALLEL) as sfx_pool,
+                ThreadPoolExecutor(max_workers=max(1, concurrency)) as pool,
+            ):
+                sfx_futures = [sfx_pool.submit(ask_gemini, r) for r in sfx_todo]
+                for region, result in pool.map(work, todo):
+                    results[region.id] = (result.text, region.source_text)
+                    if result.error:
+                        log.warning("draft failed for a region: %s", result.error)
+                    tick()
+                for future in sfx_futures:
+                    region, answer = future.result()
+                    if answer is not None:
+                        sfx_results[region.id] = answer
+            if todo and all(text is None for text, _ in results.values()) and not sfx_results:
+                raise JobFailure(ErrorCode.UPSTREAM, "本地翻译服务没有返回结果（检查 omlx 是否运行、模型是否已加载）")
+
+            def change(current):
+                updated = []
+                for r in current.regions:
+                    if r.id in results and (only is not None or not r.draft_edited):
+                        text, source = results[r.id]
+                        if text is not None and r.source_text == source:
+                            r = r.model_copy(update={"draft_text": text, "draft_source": source, "draft_edited": False})
+                    answer = sfx_results.get(r.id)
+                    if answer is not None and (only is not None or not r.translation_edited):
+                        r = r.model_copy(update=_gemini_sfx_update(r, answer))
+                    updated.append(r)
+                ok = sum(1 for text, _ in results.values() if text) + len(sfx_results)
+                parts = [client.model] if client is not None else ["无本地初译"]
+                model = " + ".join(parts + ([gemini.model] if sfx_todo else []))
+                info = DraftInfo(model=model, ran_at=datetime.now(UTC), drafted=ok, failed=total - ok)
+                if only is not None and current.draft is not None:
+                    info = current.draft  # one sentence redone: the chapter's draft record stands
+                return current.model_copy(update={"regions": updated, "draft": info})
+
+            ctx.progress("save", total, total)
+            self.store.update(layout, change)
+
+        return self.jobs.submit("draft", layout.root, run)
+
+    # -- polish (DeepSeek) ------------------------------------------------------------------
+
+    def start_polish(self, path: str, region_ids: list[str] | None = None) -> JobStatus:
+        """Polish dialogue and infer SFX for the whole chapter (or just `region_ids`) with DeepSeek.
+
+        Selected regions are redone even if a person edited them (the reviewer asked for it) and
+        still see the whole chapter as context.
+        """
+        only = set(region_ids) if region_ids else None
+        from kutoon_engine.translate.polish import (
+            UNREADABLE_SFX_NOTE,
+            Polished,
+            batch_plan,
+            batches,
+            chapter_text,
+            is_sfx,
+            needs_polish,
+            polish_batch,
+        )
+
+        layout = self.layout(path)
+        root, _key = self._translation_gate(layout)
+        client = self._polish_factory()
+        if client is None:
+            raise JobFailure(ErrorCode.NOT_CONFIGURED, "未设置 DeepSeek API Key（在 App 设置里填写）")
+
+        def run(ctx: JobContext) -> None:
+            doc = self.store.load(layout)
+            glossary = self.glossaries.load(root)
+            reader = StripReader(layout)
+            numbers = {r.id: i for i, r in enumerate(doc.regions, 1)}
+            if only is None:
+                todo = [r for r in doc.regions if needs_polish(r)]
+            else:
+                todo = [
+                    r
+                    for r in doc.regions
+                    if r.id in only and needs_polish(r.model_copy(update={"translation_edited": False}))
+                ]
+            # The handwriting model saw no letters and Vision read nothing: probably a misdetection
+            # (a lamp, a flower). Not guessed, so 去字 does not erase artwork; the reviewer decides.
+            unreadable = {}
+            if only is None and doc.ocr is not None and doc.ocr.sfx_reader:
+                for r in todo:
+                    if is_sfx(r) and not r.sfx_read and not (r.source_text or "").strip():
+                        unreadable[r.id] = Polished(translation=None, note=UNREADABLE_SFX_NOTE)
+                todo = [r for r in todo if r.id not in unreadable]
+            chapter = chapter_text(doc.regions, numbers)
+            settings = self.settings_for(layout)
+            sfx_lookup = self.sfx.lookup(settings.source_language)
+            rules = self.rules.load(root).rules
+            target = settings.target_language
+            size, parallel = batch_plan(client.model)
+            groups = batches(todo, size)
+            results = dict(unreadable)
+            failures: list[str] = []
+            # Progress counts answered items as they stream in. Until the first one arrives the
+            # model is still thinking: reported as "think" with no total (the app shows a busy bar).
+            answered = [0] * len(groups)
+            progress_lock = threading.Lock()
+            ctx.progress("think")
+
+            def report(index: int, count: int) -> None:
+                with progress_lock:
+                    if count <= answered[index]:
+                        return
+                    answered[index] = count
+                    ctx.progress("polish", sum(answered), len(todo))
+
+            # Batches run in parallel: every batch already sees the whole chapter's source, so
+            # waiting for the previous batch's translations only cost time (2026-11-04: ~4× faster).
+            def work(index, group):
+                return polish_batch(
+                    client,
+                    group,
+                    numbers,
+                    glossary,
+                    [],
+                    reader,
+                    chapter,
+                    sfx_lookup,
+                    on_items=lambda n: report(index, n),
+                )
+
+            with ThreadPoolExecutor(parallel) as pool:
+                futures = [pool.submit(work, i, group) for i, group in enumerate(groups)]
+                for future in as_completed(futures):
+                    try:
+                        results.update(future.result())
+                    except LLMRejected as exc:
+                        raise JobFailure(ErrorCode.UPSTREAM, str(exc)) from None
+                    except LLMUnavailable as exc:
+                        log.warning("polish batch failed: %s", exc)
+                        failures.append(str(exc))
+            if failures and not results:
+                raise JobFailure(ErrorCode.UPSTREAM, f"{failures[0]}（稍后重试）")
+            ctx.progress("save", len(todo), len(todo))
+
+            def change(current):
+                updated = []
+                for r in current.regions:
+                    res = results.get(r.id)
+                    if res is not None and (only is not None or not r.translation_edited):
+                        r = r.model_copy(
+                            update={
+                                # Internally simplified; traditional targets converted, then the
+                                # work's rules (written in the target script) applied.
+                                "translation": apply_rules(convert(res.translation, target), rules),
+                                "sfx_reading": res.sfx_reading,
+                                "sfx_guessed": res.sfx_guessed,
+                                "polish_note": res.note,
+                                "polish_meaning": res.meaning,
+                                "polish_change": res.change,
+                                "translation_edited": False,
+                            }
+                        )
+                    updated.append(r)
+                ok = sum(1 for v in results.values() if v.translation)
+                info = PolishInfo(model=client.model, ran_at=datetime.now(UTC), polished=ok, failed=len(todo) - ok)
+                if only is not None and current.polish is not None:
+                    info = current.polish  # one sentence redone: the chapter's polish record stands
+                return current.model_copy(update={"regions": updated, "polish": info})
+
+            self.store.update(layout, change)
+
+        return self.jobs.submit("polish", layout.root, run)
+
+    # -- erase source text (去字) --------------------------------------------------------------
+
+    def start_clean(self, path: str) -> JobStatus:
+        """Write one clean image per slice into `<chapter>/.comic_translate/clean/`."""
+        from kutoon_engine.inpaint.clean import CLEAN_DIR, clean_chapter
+        from kutoon_engine.inpaint.lama import LamaInpainter
+        from kutoon_engine.review.store import DATA_DIR
+
+        layout = self.layout(path)
+        if self.store.load(layout).reviewed_at is None:
+            raise JobFailure(ErrorCode.REVIEW_REQUIRED, "请先完成这一话的审查")
+
+        def lama() -> LamaInpainter:
+            try:
+                return LamaInpainter(self.assets.require("lama-fp32", "lama.onnx"))
+            except AssetError as exc:
+                raise JobFailure(ErrorCode.NOT_FOUND, str(exc)) from None
+
+        def run(ctx: JobContext) -> None:
+            doc = self.store.load(layout)
+            ctx.progress("clean", 0, 1)
+            try:
+                canvas, report = clean_chapter(
+                    layout,
+                    doc.regions,
+                    lama,
+                    lambda d, t: ctx.progress("clean", d, t),
+                    self._eraser_factory(),
+                    self._segmenter_factory(),
+                    self._gemini_factory,
+                )
+            finally:
+                release_mlx()  # the generative model's weights and cache (~3.5 GB)
+            log.info(
+                "clean: %d filled, %d inpainted (%d generative), %d escalated, %d flagged %s",
+                report.solid,
+                report.inpainted,
+                report.generated,
+                report.escalated,
+                len(report.flagged),
+                report.flagged,
+            )
+            ctx.progress("save")
+            folder = Path(layout.root) / DATA_DIR / CLEAN_DIR
+            canvas.save(folder)
+            shutil.rmtree(folder / HISTORY_DIR, ignore_errors=True)  # touch-ups of the old images
+            info = CleanInfo(
+                ran_at=datetime.now(UTC),
+                solid=report.solid,
+                inpainted=report.inpainted,
+                folder=f"{DATA_DIR}/{CLEAN_DIR}",
+            )
+            self.store.update(layout, lambda current: current.model_copy(update={"clean": info}))
+
+        return self.jobs.submit("clean", layout.root, run)
+
+    def _segmenter_factory(self):
+        """Loader for the text segmentation model, or None when not installed (hand-made masks)."""
+        from kutoon_engine.inpaint.segment import MODEL, TextSegmenter
+
+        if self._text_segmenter_factory is not None:
+            return self._text_segmenter_factory
+        if os.environ.get(TEXT_SEGMENT_ENV, "1").strip() == "0":
+            return None
+        if not self.assets.is_installed(MODEL):
+            log.warning("text segmenter %s not installed; hand-made masks only", MODEL)
+            return None
+        path = self.assets.path(MODEL, "model.pt")
+        return lambda: TextSegmenter(path)
+
+    def _eraser_factory(self):
+        """Loader for the generative eraser, or None when it is switched off or not installed.
+
+        `COMIC_CLEAN_GENERATIVE=0` (Settings) keeps LaMa for everything."""
+        from kutoon_engine.inpaint.generative import MODEL, GenerativeEraser
+
+        if self._generative_factory is not None:
+            return self._generative_factory
+        if os.environ.get(CLEAN_GENERATIVE_ENV, "1").strip() == "0":
+            return None
+        if not self.assets.is_installed(MODEL):
+            log.warning("generative eraser %s not installed; LaMa only", MODEL)
+            return None
+        model_dir = self.assets.path(MODEL, "")
+        return lambda: GenerativeEraser(model_dir)
+
+    def _lama(self):
+        from kutoon_engine.inpaint.lama import LamaInpainter
+
+        try:
+            return LamaInpainter(self.assets.require("lama-fp32", "lama.onnx"))
+        except AssetError as exc:
+            raise JobFailure(ErrorCode.NOT_FOUND, str(exc)) from None
+
+    def _clean_folder(self, layout: StripLayout) -> Path:
+        from kutoon_engine.inpaint.clean import CLEAN_DIR
+        from kutoon_engine.review.store import DATA_DIR
+
+        doc = self.store.load(layout)
+        if doc.clean is None:
+            raise JobFailure(ErrorCode.REVIEW_REQUIRED, "请先去字，再用画笔修补")
+        return Path(layout.root) / (doc.clean.folder or f"{DATA_DIR}/{CLEAN_DIR}")
+
+    def start_clean_patch(
+        self,
+        path: str,
+        mode: str,
+        strokes: list[BrushStroke],
+        color: str | None = None,
+        translucent: bool | None = None,
+    ) -> JobStatus:
+        """Brush touch-up of the clean images: LaMa on the painted area, the original put back, or a colour."""
+        from kutoon_engine.inpaint.patch import apply_patch, history
+
+        layout = self.layout(path)
+        folder = self._clean_folder(layout)
+        # 智能去字 is Nano Banana only (user's choice, 2026-11-11): without it nothing is changed.
+        nano = self._gemini_factory() if mode == "smart" and self._gemini_factory else None
+        if mode == "smart" and nano is None:
+            raise JobFailure(ErrorCode.NOT_CONFIGURED, "智能去字使用 Nano Banana，请先在 App 设置里填写 Gemini API Key")
+
+        def run(ctx: JobContext) -> None:
+            ctx.progress("patch", 0, 1)
+            from kutoon_engine.inpaint.patch import NanoRejected, SmartUnclear
+
+            probability = None
+            if nano is not None and (factory := self._segmenter_factory()) is not None:
+                try:
+                    probability = factory().probability
+                except Exception:
+                    log.exception("text segmenter unavailable: Nano Banana unchecked")
+            try:
+                touched = apply_patch(layout, folder, mode, strokes, self._lama, color, translucent, nano, probability)
+            except SmartUnclear as exc:
+                raise JobFailure(ErrorCode.INVALID_REQUEST, str(exc)) from None
+            except NanoRejected as exc:
+                log.info("smart erase rejected: %s", exc)
+                raise JobFailure(ErrorCode.UPSTREAM, str(exc)) from None
+            except LLMRejected as exc:
+                log.warning("smart erase: %s", exc)
+                raise JobFailure(
+                    ErrorCode.UPSTREAM,
+                    f"{exc}，图片没有修改。这类画面可以改用右键「按颜色去发光字」或「用默认方式重新去字」",
+                ) from None
+            except LLMUnavailable as exc:
+                log.warning("smart erase: Nano Banana failed: %s", exc)
+                raise JobFailure(ErrorCode.UPSTREAM, f"Nano Banana 调用失败（{exc}），图片没有修改") from None
+            if mode == "smart":
+                log.info("smart erase applied to slices %s", touched)
+            ctx.progress("save", 1, 1)
+            if not touched:
+                return
+
+            def change(current):
+                if current.clean is None:
+                    return current
+                info = current.clean.model_copy(
+                    update={
+                        "patches": current.clean.patches + 1,
+                        "patched_at": datetime.now(UTC),
+                        "undoable": len(history(folder)),
+                    }
+                )
+                return current.model_copy(update={"clean": info})
+
+            self.store.update(layout, change)
+
+        return self.jobs.submit("patch", layout.root, run)
+
+    def start_clean_restore(self, path: str, region_ids: list[str]) -> JobStatus:
+        """Puts the original back in the boxes of `region_ids`, except where their letters are."""
+        from kutoon_engine.inpaint.patch import history, restore_around_text
+
+        layout = self.layout(path)
+        folder = self._clean_folder(layout)
+
+        def run(ctx: JobContext) -> None:
+            ctx.progress("patch", 0, 1)
+            doc = self.store.load(layout)
+            boxes = [
+                r.text_box or r.bubble_box
+                for r in doc.regions
+                if r.id in set(region_ids) and (r.text_box or r.bubble_box) is not None
+            ]
+            factory = self._segmenter_factory()
+            segmenter = None
+            if factory is not None:
+                try:
+                    segmenter = factory()
+                except Exception:
+                    log.exception("text segmenter unavailable; hand-made masks only")
+            touched = restore_around_text(layout, folder, boxes, segmenter)
+            ctx.progress("save", 1, 1)
+            if not touched:
+                raise JobFailure(ErrorCode.INVALID_REQUEST, "没有找到文字，框内没有可还原的地方")
+
+            def change(current):
+                if current.clean is None:
+                    return current
+                info = current.clean.model_copy(
+                    update={
+                        "patches": current.clean.patches + 1,
+                        "patched_at": datetime.now(UTC),
+                        "undoable": len(history(folder)),
+                    }
+                )
+                return current.model_copy(update={"clean": info})
+
+            self.store.update(layout, change)
+
+        return self.jobs.submit("patch", layout.root, run)
+
+    def start_sfx_look(self, path: str, region_ids: list[str] | None = None) -> JobStatus:
+        """Ask Gemini how translated sound effects are drawn (arrangement, closest art style) where
+        that is not known yet (drafted before it was asked), or for `region_ids` again. The
+        translations are left as they are."""
+        layout = self.layout(path)
+        gemini = self._gemini_factory() if self._gemini_factory else None
+        if gemini is None:
+            raise JobFailure(ErrorCode.NOT_CONFIGURED, "未设置 Gemini API Key（在 App 设置里填写），无法补问拟声词排列")
+        doc = self.store.load(layout)
+        wanted = set(region_ids) if region_ids is not None else None
+        todo = [
+            r
+            for r in doc.regions
+            if is_sfx(r)
+            and (r.text_box or r.bubble_box) is not None
+            and (r.id in wanted if wanted is not None else (r.sfx_direction is None or r.sfx_style is None))
+        ]
+
+        def run(ctx: JobContext) -> None:
+            reader = StripReader(layout)
+            answers: dict[str, SfxAnswer] = {}
+            done = [0]
+            lock = threading.Lock()
+            ctx.progress("look", 0, len(todo))
+
+            def ask(region):
+                close, scene = gemini_views(reader, region)
+                try:
+                    answer = gemini.look(close, scene)
+                    log.info("Gemini look %s: %s", region.id, answer.full.replace("\n", " ")[:200])
+                    return region.id, answer
+                except (LLMUnavailable, LLMRejected) as exc:
+                    log.warning("Gemini look %s failed: %s", region.id, exc)
+                    return region.id, None
+                finally:
+                    with lock:
+                        done[0] += 1
+                        ctx.progress("look", done[0], len(todo))
+
+            with ThreadPoolExecutor(max_workers=GEMINI_PARALLEL) as pool:
+                for rid, answer in pool.map(ask, todo):
+                    if answer is not None:
+                        answers[rid] = answer
+
+            def change(current):
+                regions = []
+                for r in current.regions:
+                    a = answers.get(r.id)
+                    if a is not None:
+                        r = r.model_copy(
+                            update={
+                                "sfx_direction": a.direction or r.sfx_direction,
+                                "sfx_style": a.style or r.sfx_style,
+                            }
+                        )
+                    regions.append(r)
+                return current.model_copy(update={"regions": regions})
+
+            ctx.progress("save", len(todo), len(todo))
+            self.store.update(layout, change)
+
+        return self.jobs.submit("draft", layout.root, run)  # part of the draft: Gemini on the SFX
+
+    def start_clean_regions(self, path: str, region_ids: list[str], method: str) -> JobStatus:
+        """Set how 去字 erases `region_ids` (auto / nano_banana) and erase them again now, from the
+        original, into the current clean images (undoable like a brush touch-up). Before the first
+        去字 it only records the choice."""
+        from kutoon_engine.inpaint.clean import SliceCanvas, _text_area, clean_chapter
+        from kutoon_engine.inpaint.lama import LamaInpainter
+        from kutoon_engine.inpaint.patch import CleanCanvas, backup, clean_path, history
+
+        layout = self.layout(path)
+        # Before the first 去字 the choice is only remembered: the whole-chapter erase uses it.
+        folder = self._clean_folder(layout) if self.store.load(layout).clean is not None else None
+        wanted = None if method == "auto" else method
+        if wanted == "nano_banana" and self._gemini_factory() is None:
+            raise JobFailure(
+                ErrorCode.NOT_CONFIGURED, "未设置 Gemini API Key（在 App 设置里填写），无法用 Nano Banana 去字"
+            )
+
+        def run(ctx: JobContext) -> None:
+            ctx.progress("clean", 0, 1)
+
+            def mark(current):
+                regions = [
+                    r.model_copy(update={"clean_method": wanted}) if r.id in set(region_ids) else r
+                    for r in current.regions
+                ]
+                return current.model_copy(update={"regions": regions})
+
+            doc = self.store.update(layout, mark)
+            todo = [r for r in doc.regions if r.id in set(region_ids) and _text_area(r) is not None]
+            if not todo or folder is None:
+                return
+            try:
+                erased, _report = clean_chapter(
+                    layout,
+                    todo,
+                    lambda: LamaInpainter(self.assets.require("lama-fp32", "lama.onnx")),
+                    lambda d, t: ctx.progress("clean", d, t),
+                    self._eraser_factory(),
+                    self._segmenter_factory(),
+                    self._gemini_factory,
+                    doc.regions,
+                )
+            finally:
+                release_mlx()
+            canvas = CleanCanvas(layout, folder)
+            # Other regions' text is theirs: its erased state in the clean images stays (a box drawn
+            # over a bubble used to paste that bubble's original letters back, 1화 않아서요).
+            others = [a for r in doc.regions if r.id not in set(region_ids) and (a := _text_area(r)) is not None]
+            touched = set()
+            for r in todo:
+                x0, y0, x1, y1 = (round(v) for v in _text_area(r))
+                m = 48  # the erase may reach a little past the box (halo, feathering)
+                cx0, cy0 = max(0, x0 - m), max(0, y0 - m)
+                cx1, cy1 = min(layout.width, x1 + m), min(layout.height, y1 + m)
+                new = erased.crop(cy0, cy1, cx0, cx1)
+                original = SliceCanvas(layout).crop(cy0, cy1, cx0, cx1)
+                changed = (np.abs(new.astype(np.int16) - original.astype(np.int16)).max(axis=2) > 0).astype(np.uint8)
+                box = np.zeros_like(changed)
+                box[y0 - cy0 : y1 - cy0, x0 - cx0 : x1 - cx0] = 1
+                mask = np.maximum(changed, box)
+                for ox0, oy0, ox1, oy1 in others:
+                    fx0, fy0 = max(0, round(ox0) - cx0), max(0, round(oy0) - cy0)
+                    fx1, fy1 = min(cx1 - cx0, round(ox1) - cx0), min(cy1 - cy0, round(oy1) - cy0)
+                    if fx1 > fx0 and fy1 > fy0:
+                        mask[fy0:fy1, fx0:fx1] = 0
+                mask = mask * 255
+                touched.update(canvas.touched(cy0, cy1))
+                canvas.paste(cy0, cx0, new, mask)
+            files = sorted(touched)
+            backup(folder, [clean_path(folder, layout.slices[i].file) for i in files])
+            canvas.save_slices(files)
+            ctx.progress("save", 1, 1)
+
+            def change(current):
+                if current.clean is None:
+                    return current
+                info = current.clean.model_copy(
+                    update={
+                        "patches": current.clean.patches + 1,
+                        "patched_at": datetime.now(UTC),
+                        "undoable": len(history(folder)),
+                    }
+                )
+                return current.model_copy(update={"clean": info})
+
+            self.store.update(layout, change)
+
+        return self.jobs.submit("patch", layout.root, run)
+
+    def undo_clean_patch(self, path: str) -> ChapterRegions:
+        """Puts back the clean images as they were before the newest touch-up."""
+        from kutoon_engine.inpaint.patch import history, undo_last
+
+        layout = self.layout(path)
+        folder = self._clean_folder(layout)
+        if not undo_last(folder):
+            raise JobFailure(ErrorCode.INVALID_REQUEST, "没有可以撤销的修补")
+
+        def change(current):
+            if current.clean is None:
+                return current
+            info = current.clean.model_copy(
+                update={
+                    "patches": max(0, current.clean.patches - 1),
+                    "patched_at": datetime.now(UTC),
+                    "undoable": len(history(folder)),
+                }
+            )
+            return current.model_copy(update={"clean": info})
+
+        return self.store.update(layout, change)

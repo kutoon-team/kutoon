@@ -1,0 +1,63 @@
+{
+  "seriesRoot": "/Users/example/Comics/Series",
+  "chapterKey": "第01话/raw",
+  "glossary": {
+    "schemaVersion": 1,
+    "revision": 2,
+    "characters": [
+      {
+        "id": "c-1",
+        "ko": "김미도",
+        "zh": "金美度",
+        "gender": "f",
+        "role": "女主角，餐馆打工",
+        "aliases": [
+          {
+            "ko": "미도",
+            "zh": "美度"
+          }
+        ],
+        "firstChapter": "第01话/raw",
+        "locked": false
+      },
+      {
+        "id": "c-2",
+        "ko": "이영",
+        "zh": "李英",
+        "gender": "unknown",
+        "role": "美度的家人",
+        "aliases": [],
+        "firstChapter": "第01话/raw",
+        "locked": true
+      }
+    ],
+    "terms": [
+      {
+        "id": "t-1",
+        "ko": "수원반점",
+        "zh": "水原饭店",
+        "type": "place",
+        "firstChapter": "第01话/raw",
+        "locked": false
+      }
+    ],
+    "addresses": [
+      {
+        "id": "a-1",
+        "fromId": "c-2",
+        "toId": "c-1",
+        "ko": "미도야",
+        "zh": "美度啊",
+        "locked": false
+      }
+    ],
+    "chapters": {
+      "第01话/raw": {
+        "extractedAt": "2026-11-05T03:00:00Z",
+        "minor": "none",
+        "minorWho": "",
+        "minorEvidence": ""
+      }
+    }
+  }
+}

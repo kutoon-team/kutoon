@@ -1,0 +1,98 @@
+{
+  "$defs": {
+    "BrushStroke": {
+      "additionalProperties": false,
+      "properties": {
+        "points": {
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "maxItems": 5000,
+          "minItems": 1,
+          "title": "Points",
+          "type": "array"
+        },
+        "radius": {
+          "description": "Brush radius in strip pixels.",
+          "maximum": 400,
+          "minimum": 1,
+          "title": "Radius",
+          "type": "number"
+        }
+      },
+      "required": [
+        "points",
+        "radius"
+      ],
+      "title": "BrushStroke",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "color": {
+      "anyOf": [
+        {
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "paint: the colour, #RRGGBB.",
+      "title": "Color"
+    },
+    "mode": {
+      "description": "inpaint: repair the painted area with LaMa; restore: put the original pixels back; paint: fill it with `color`; smart: erase the letters found inside the painted area.",
+      "enum": [
+        "inpaint",
+        "restore",
+        "paint",
+        "smart"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "path": {
+      "description": "Absolute chapter folder.",
+      "title": "Path",
+      "type": "string"
+    },
+    "strokes": {
+      "items": {
+        "$ref": "#/$defs/BrushStroke"
+      },
+      "maxItems": 200,
+      "minItems": 1,
+      "title": "Strokes",
+      "type": "array"
+    },
+    "translucent": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "smart: the letters are translucent (unblend them); null: decided automatically.",
+      "title": "Translucent"
+    }
+  },
+  "required": [
+    "path",
+    "mode",
+    "strokes"
+  ],
+  "title": "CleanPatchRequest",
+  "type": "object"
+}

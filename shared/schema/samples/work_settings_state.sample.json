@@ -1,0 +1,53 @@
+{
+  "settings": {
+    "schemaVersion": 1,
+    "revision": 2,
+    "sourceLanguage": "ko",
+    "targetLanguage": "zh-TW",
+    "typesetDefaults": {
+      "dialogue": {
+        "sizeRatio": 0.06,
+        "strokeColor": null,
+        "strokeWidth": null,
+        "lineSpacing": 1.25
+      },
+      "sfx": {
+        "sizeRatio": null,
+        "strokeColor": "#FFFFFF",
+        "strokeWidth": 0.1,
+        "lineSpacing": null
+      },
+      "caption": {
+        "sizeRatio": null,
+        "strokeColor": null,
+        "strokeWidth": null,
+        "lineSpacing": null
+      }
+    }
+  },
+  "saved": true,
+  "sources": [
+    {
+      "code": "ko",
+      "name": "韩语",
+      "supported": true
+    },
+    {
+      "code": "ja",
+      "name": "日语",
+      "supported": false
+    }
+  ],
+  "targets": [
+    {
+      "code": "zh-Hans",
+      "name": "简体中文",
+      "supported": true
+    },
+    {
+      "code": "zh-TW",
+      "name": "繁體中文（台灣用語）",
+      "supported": true
+    }
+  ]
+}

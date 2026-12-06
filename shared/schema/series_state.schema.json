@@ -1,0 +1,131 @@
+{
+  "$defs": {
+    "ChapterSummary": {
+      "additionalProperties": false,
+      "description": "Where one chapter of a work stands (read from its files, no image decoding).",
+      "properties": {
+        "clean": {
+          "title": "Clean",
+          "type": "boolean"
+        },
+        "detected": {
+          "title": "Detected",
+          "type": "boolean"
+        },
+        "draft": {
+          "title": "Draft",
+          "type": "boolean"
+        },
+        "exportName": {
+          "description": "Its folder under 译图 (translated name, e.g. 1_1화 → 第1话).",
+          "title": "Exportname",
+          "type": "string"
+        },
+        "exportedAt": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Exportedat"
+        },
+        "glossary": {
+          "description": "Characters/terms extracted (also the minors check).",
+          "title": "Glossary",
+          "type": "boolean"
+        },
+        "images": {
+          "title": "Images",
+          "type": "integer"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "minorHit": {
+          "title": "Minorhit",
+          "type": "boolean"
+        },
+        "ocr": {
+          "title": "Ocr",
+          "type": "boolean"
+        },
+        "path": {
+          "description": "Chapter folder holding the slices (…/第01话 or …/第01话/raw).",
+          "title": "Path",
+          "type": "string"
+        },
+        "pendingSfx": {
+          "description": "SFX still needing a person (guessed, untranslated, flagged).",
+          "title": "Pendingsfx",
+          "type": "integer"
+        },
+        "polish": {
+          "title": "Polish",
+          "type": "boolean"
+        },
+        "regions": {
+          "title": "Regions",
+          "type": "integer"
+        },
+        "reviewed": {
+          "title": "Reviewed",
+          "type": "boolean"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "key",
+        "title",
+        "exportName",
+        "images",
+        "detected",
+        "regions",
+        "reviewed",
+        "ocr",
+        "glossary",
+        "minorHit",
+        "draft",
+        "polish",
+        "clean",
+        "exportedAt",
+        "pendingSfx"
+      ],
+      "title": "ChapterSummary",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "chapters": {
+      "items": {
+        "$ref": "#/$defs/ChapterSummary"
+      },
+      "title": "Chapters",
+      "type": "array"
+    },
+    "seriesRoot": {
+      "title": "Seriesroot",
+      "type": "string"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    }
+  },
+  "required": [
+    "seriesRoot",
+    "title",
+    "chapters"
+  ],
+  "title": "SeriesState",
+  "type": "object"
+}

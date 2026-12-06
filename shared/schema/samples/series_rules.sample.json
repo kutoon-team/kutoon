@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "revision": 3,
+  "rules": [
+    {"find": "英儿", "replace": "小英", "regex": false, "enabled": true},
+    {"find": "……+", "replace": "……", "regex": true, "enabled": true}
+  ]
+}

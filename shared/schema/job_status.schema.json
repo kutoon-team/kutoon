@@ -1,0 +1,120 @@
+{
+  "$defs": {
+    "ErrorBody": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ErrorCode"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "retryable": {
+          "default": false,
+          "title": "Retryable",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "ErrorBody",
+      "type": "object"
+    },
+    "ErrorCode": {
+      "enum": [
+        "unauthorized",
+        "forbiddenHost",
+        "notFound",
+        "invalidRequest",
+        "noImages",
+        "conflict",
+        "reviewRequired",
+        "unsupported",
+        "notConfigured",
+        "upstream",
+        "blocked",
+        "busy",
+        "internal"
+      ],
+      "title": "ErrorCode",
+      "type": "string"
+    },
+    "JobState": {
+      "enum": [
+        "queued",
+        "running",
+        "succeeded",
+        "failed"
+      ],
+      "title": "JobState",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "done": {
+      "minimum": 0,
+      "title": "Done",
+      "type": "integer"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ErrorBody"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "detect",
+        "ocr",
+        "glossary",
+        "draft",
+        "polish",
+        "clean",
+        "patch"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "path": {
+      "title": "Path",
+      "type": "string"
+    },
+    "stage": {
+      "description": "Human-readable current stage key, e.g. 'loadModel', 'detect', 'save'.",
+      "title": "Stage",
+      "type": "string"
+    },
+    "state": {
+      "$ref": "#/$defs/JobState"
+    },
+    "total": {
+      "minimum": 0,
+      "title": "Total",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "id",
+    "kind",
+    "path",
+    "state",
+    "stage",
+    "done",
+    "total"
+  ],
+  "title": "JobStatus",
+  "type": "object"
+}

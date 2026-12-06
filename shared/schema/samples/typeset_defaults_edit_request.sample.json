@@ -1,0 +1,24 @@
+{
+  "path": "/Users/me/Comics/作品/第01话",
+  "baseRevision": 2,
+  "typesetDefaults": {
+    "dialogue": {
+      "sizeRatio": 0.06,
+      "strokeColor": null,
+      "strokeWidth": null,
+      "lineSpacing": 1.25
+    },
+    "sfx": {
+      "sizeRatio": null,
+      "strokeColor": "#FFFFFF",
+      "strokeWidth": 0.1,
+      "lineSpacing": null
+    },
+    "caption": {
+      "sizeRatio": null,
+      "strokeColor": null,
+      "strokeWidth": null,
+      "lineSpacing": null
+    }
+  }
+}

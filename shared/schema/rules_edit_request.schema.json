@@ -1,0 +1,66 @@
+{
+  "$defs": {
+    "ReplaceRule": {
+      "additionalProperties": false,
+      "description": "A find/replace applied to final translations (e.g. a catchphrase the user always renders one way).",
+      "properties": {
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "find": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Find",
+          "type": "string"
+        },
+        "regex": {
+          "default": false,
+          "title": "Regex",
+          "type": "boolean"
+        },
+        "replace": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Replace",
+          "type": "string"
+        }
+      },
+      "required": [
+        "find"
+      ],
+      "title": "ReplaceRule",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "baseRevision": {
+      "minimum": 0,
+      "title": "Baserevision",
+      "type": "integer"
+    },
+    "path": {
+      "description": "Absolute chapter folder.",
+      "title": "Path",
+      "type": "string"
+    },
+    "rules": {
+      "description": "The whole new list (order matters).",
+      "items": {
+        "$ref": "#/$defs/ReplaceRule"
+      },
+      "maxItems": 500,
+      "title": "Rules",
+      "type": "array"
+    }
+  },
+  "required": [
+    "path",
+    "baseRevision",
+    "rules"
+  ],
+  "title": "RulesEditRequest",
+  "type": "object"
+}

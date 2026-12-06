@@ -1,0 +1,723 @@
+"""Wire contract between the engine and the Swift app.
+
+Every model here is exported to `shared/schema/` (see `kutoon_engine.schema_export`)
+and mirrored by a `Codable` type in the app. Field names are camelCase on the wire.
+"""
+
+import re
+from datetime import datetime
+from enum import StrEnum
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic.alias_generators import to_camel
+
+
+class WireModel(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
+
+
+class EngineStatus(StrEnum):
+    STARTING = "starting"  # process is up, models still loading / warming up
+    READY = "ready"  # every resident model is warmed up; jobs are accepted
+
+
+class ModelState(StrEnum):
+    UNLOADED = "unloaded"
+    LOADING = "loading"
+    WARMING_UP = "warmingUp"
+    READY = "ready"
+    FAILED = "failed"
+
+
+class ModelInfo(WireModel):
+    name: str = Field(description="Stable model identifier, e.g. 'hy-mt2-7b-8bit'.")
+    device: str = Field(description="Execution device: 'mlx', 'mps', 'cpu' or 'coreml'.")
+    state: ModelState
+
+
+class MemoryInfo(WireModel):
+    rss_bytes: int = Field(ge=0, description="Resident memory of the engine process.")
+    system_total_bytes: int = Field(ge=0)
+    system_available_bytes: int = Field(ge=0)
+
+
+class HealthResponse(WireModel):
+    status: EngineStatus
+    version: str
+    api_version: int = Field(ge=1)
+    pid: int
+    uptime_seconds: float = Field(ge=0)
+    models: list[ModelInfo]
+    memory: MemoryInfo
+
+
+class ErrorCode(StrEnum):
+    UNAUTHORIZED = "unauthorized"
+    FORBIDDEN_HOST = "forbiddenHost"
+    NOT_FOUND = "notFound"
+    INVALID_REQUEST = "invalidRequest"
+    NO_IMAGES = "noImages"
+    CONFLICT = "conflict"  # baseRevision is stale: reload and re-apply
+    REVIEW_REQUIRED = "reviewRequired"  # finish the chapter review first
+    UNSUPPORTED = "unsupported"  # e.g. Apple Vision on a non-macOS host
+    NOT_CONFIGURED = "notConfigured"  # e.g. no DeepSeek API key
+    UPSTREAM = "upstream"  # a model service failed (DeepSeek overloaded, omlx down)
+    BLOCKED = "blocked"  # safety: the chapter was flagged and will not be translated
+    BUSY = "busy"  # another job is already running for this chapter
+    INTERNAL = "internal"
+
+
+class ErrorBody(WireModel):
+    code: ErrorCode
+    message: str
+    retryable: bool = False
+
+
+class ErrorResponse(WireModel):
+    error: ErrorBody
+
+
+class StripLayoutRequest(WireModel):
+    path: str = Field(description="Absolute path of a chapter folder (slices) or a single image file.")
+
+
+class StripSlice(WireModel):
+    """One source image placed on the virtual strip.
+
+    Strip coordinates are in the strip's common width; a slice whose native
+    width differs is scaled by `scale` (strip px = native px * scale).
+    """
+
+    index: int = Field(ge=0)
+    file: str = Field(description="File name relative to the chapter folder.")
+    width: int = Field(ge=1, description="Native pixel width.")
+    height: int = Field(ge=1, description="Native pixel height.")
+    scale: float = Field(gt=0)
+    offset_y: int = Field(ge=0, description="Top edge on the strip, in strip pixels.")
+    strip_height: int = Field(ge=1, description="Height on the strip, in strip pixels.")
+
+
+class StripLayout(WireModel):
+    """A chapter of webtoon slices stacked top to bottom into one virtual strip."""
+
+    root: str = Field(description="Absolute chapter folder.")
+    width: int = Field(ge=1, description="Common strip width in pixels.")
+    height: int = Field(ge=1, description="Total strip height in pixels.")
+    slices: list[StripSlice]
+    skipped: list[str] = Field(description="Files that looked like images but could not be read.")
+
+
+# -- region review ------------------------------------------------------------------
+
+#: (x0, y0, x1, y1) in strip pixels, end-exclusive.
+Box = Annotated[list[float], Field(min_length=4, max_length=4)]
+
+
+class RegionKind(StrEnum):
+    BUBBLE = "bubble"  # speech bubble: dialogue
+    TEXT = "text"  # text outside bubbles: narration, captions
+    SFX = "sfx"  # sound effects: tagged now, translated in a later milestone
+
+
+class RegionOrigin(StrEnum):
+    AUTO = "auto"
+    MANUAL = "manual"
+
+
+class ReviewState(StrEnum):
+    PENDING = "pending"
+    CONFIRMED = "confirmed"
+
+
+#: How SFX lettering runs: a level line, upright characters stacked downwards, or the whole line
+#: turned along the original's slant (作品W2 1화 쾅탕탕탕 at 81°).
+SfxDirection = Literal["horizontal", "vertical", "rotated"]
+
+
+class TypesetStyle(WireModel):
+    """Manual lettering adjustments for one region (set in the 译图 view); unset fields stay automatic."""
+
+    font: str | None = Field(None, max_length=120, description="PostScript font name.")
+    size: float | None = Field(None, ge=4, le=600, description="Font size in strip pixels.")
+    color: str | None = Field(None, pattern=r"^#[0-9A-Fa-f]{6}$", description="Fill colour.")
+    opacity: float | None = Field(None, ge=0.05, le=1, description="Fill opacity (translucent lettering).")
+    direction: SfxDirection | None = Field(None, description="SFX arrangement set by hand (overrides sfx_direction).")
+    jitter: float | None = Field(None, ge=0, le=1, description="Hand-drawn feel: characters turned/scaled a little.")
+    stroke_color: str | None = Field(None, pattern=r"^(#[0-9A-Fa-f]{6}|none)$", description="Outline colour or none.")
+    stroke_width: float | None = Field(None, ge=0, le=0.5, description="Outline width as a fraction of the size.")
+    rotation: float | None = Field(None, ge=-180, le=180, description="Degrees, clockwise on screen.")
+    offset_x: float | None = Field(None, ge=-5000, le=5000, description="Text moved right, strip pixels.")
+    offset_y: float | None = Field(None, ge=-5000, le=5000, description="Text moved down, strip pixels.")
+    line_spacing: float | None = Field(None, ge=0.6, le=3, description="Line height as a multiple of the size.")
+    width: float | None = Field(
+        None, ge=4, le=5000, description="Wrap width set by hand (strip px): the text re-wrapped to it at its size."
+    )
+    lines: list[str] | None = Field(
+        None,
+        max_length=60,
+        description="Line breaks fixed by hand (drawn exactly so, no re-wrapping); dropped when the text changes.",
+    )
+
+
+class ReviewRegion(WireModel):
+    id: str = Field(min_length=1, max_length=64, description="Stable id; clients may choose it (undo of delete).")
+    kind: RegionKind
+    origin: RegionOrigin
+    bubble_box: Box | None = Field(description="Bubble outline box; required for kind=bubble unless unknown.")
+    text_box: Box | None = Field(description="Text box; null for a bubble whose text was not detected.")
+    score: float | None = Field(description="Detector confidence; null for manual regions.")
+    review: ReviewState = ReviewState.PENDING
+    edited: bool = Field(False, description="An auto region the user changed: never replaced by re-detection.")
+    source_text: str | None = Field(None, description="Recognized (or typed) source text; lines joined by \\n.")
+    ocr_confidence: float | None = Field(None, description="Lowest line confidence from OCR; null if typed or not run.")
+    text_edited: bool = Field(False, description="A person corrected the source text: OCR never overwrites it.")
+    sfx_hint: bool = Field(
+        False, description="OCR suggests this free-text region is a sound effect; pending a decision."
+    )
+    draft_text: str | None = Field(None, description="Local machine draft (Hy-MT2), input of the polish step.")
+    draft_source: str | None = Field(None, description="Source text the draft was made from (stale if it changed).")
+    draft_edited: bool = Field(False, description="A person corrected the draft: re-drafting never overwrites it.")
+    translation: str | None = Field(
+        None, description="Final Chinese text (DeepSeek polish or a person); lines = render lines."
+    )
+    translation_edited: bool = Field(
+        False, description="A person wrote or corrected it: polishing never overwrites it."
+    )
+    sfx_reading: str | None = Field(None, description="SFX: the Korean word DeepSeek believes is drawn there.")
+    sfx_guessed: bool = Field(
+        False, description="SFX translation inferred from context (OCR unreadable): worth a look."
+    )
+    sfx_direction: SfxDirection | None = Field(
+        None, description="How the original SFX lettering runs (Gemini at draft time); null: unknown."
+    )
+    sfx_style: str | None = Field(
+        None, max_length=40, description="Art style id closest to the original SFX lettering (Gemini); null: unknown."
+    )
+    clean_method: Literal["auto", "nano_banana", "glow"] | None = Field(
+        None, description="How 去字 erases this region: null/auto the usual cascade; nano_banana the image model."
+    )
+    sfx_translator: str | None = Field(
+        None,
+        description="Who translated this SFX at draft time ('gemini': from the picture); polish keeps it.",
+    )
+    polish_note: str | None = Field(None, description="Automatic check remark (e.g. a glossary name went missing).")
+    polish_meaning: str | None = Field(
+        None, description="DeepSeek's one-line reading: who says it to whom, what it means."
+    )
+    sfx_read: str | None = Field(
+        None,
+        description="SFX: Hangul read from the drawing (handwriting model, snapped to the SFX dictionary when close).",
+    )
+    sfx_read_raw: str | None = Field(
+        None, description="SFX: the handwriting model's own reading, when snapping changed it."
+    )
+    typeset: TypesetStyle | None = Field(None, description="Manual lettering adjustments (font, size, colour…).")
+    polish_change: str | None = Field(
+        None, description="Why the polish changed the draft (None: the draft was kept as is)."
+    )
+
+
+class DetectionInfo(WireModel):
+    model: str
+    normalization: str
+    ran_at: datetime
+
+
+class OcrInfo(WireModel):
+    engine: str
+    language: str
+    ran_at: datetime
+    sfx_reader: str | None = Field(None, description="Handwriting model that read the SFX, if it ran.")
+
+
+class CleanInfo(WireModel):
+    ran_at: datetime
+    solid: int = Field(ge=0, description="Regions erased by filling the bubble colour.")
+    inpainted: int = Field(ge=0, description="Regions repaired with LaMa.")
+    folder: str = Field(description="Folder (relative to the chapter) holding one clean image per slice.")
+    patches: int = Field(0, ge=0, description="Brush touch-ups applied since the last full clean.")
+    patched_at: datetime | None = Field(None, description="Last brush touch-up (or undo).")
+    undoable: int = Field(0, ge=0, description="Touch-ups that can still be undone.")
+
+
+class PolishInfo(WireModel):
+    model: str
+    ran_at: datetime
+    polished: int = Field(ge=0)
+    failed: int = Field(ge=0)
+
+
+class DraftInfo(WireModel):
+    model: str
+    ran_at: datetime
+    drafted: int = Field(ge=0)
+    failed: int = Field(ge=0)
+
+
+class ChapterRegions(WireModel):
+    """`<chapter>/.comic_translate/regions.json`; regions are kept in reading order."""
+
+    schema_version: Literal[1] = 1
+    revision: int = Field(ge=0, description="Incremented on every write; edits must send it back.")
+    layout_hash: str = Field(description="Fingerprint of the slice files; a mismatch means the chapter changed.")
+    detection: DetectionInfo | None
+    regions: list[ReviewRegion]
+    suppressed: list[Box] = Field(description="Boxes of auto regions the user deleted; re-detection skips them.")
+    reviewed_at: datetime | None = Field(
+        None, description="Set when a person finished reviewing the whole chapter; cleared if new regions appear."
+    )
+    ocr: OcrInfo | None = None
+    draft: DraftInfo | None = None
+    polish: PolishInfo | None = None
+    clean: CleanInfo | None = None
+
+
+class ChapterRequest(WireModel):
+    path: str = Field(description="Absolute chapter folder.")
+
+
+class DetectRequest(ChapterRequest):
+    restore_deleted: bool = Field(
+        False, description="Forget the boxes the user deleted first, so detection may bring them back."
+    )
+
+
+class ReplaceRule(WireModel):
+    """A find/replace applied to final translations (e.g. a catchphrase the user always renders one way)."""
+
+    find: str = Field(min_length=1, max_length=200)
+    replace: str = Field("", max_length=200)
+    regex: bool = False
+    enabled: bool = True
+
+    @model_validator(mode="after")
+    def _valid_pattern(self):
+        if self.regex:
+            try:
+                re.compile(self.find)
+            except re.error as exc:
+                raise ValueError(f"正则表达式有误：{self.find}（{exc}）") from None
+        return self
+
+
+class SeriesRules(WireModel):
+    """`<series>/.comic_translate/rules.json`: replacement rules of one work, shared by its chapters."""
+
+    schema_version: int = 1
+    revision: int = 0
+    rules: list[ReplaceRule] = Field(default_factory=list, max_length=500)
+
+
+class RulesEditRequest(ChapterRequest):
+    base_revision: int = Field(ge=0)
+    rules: list[ReplaceRule] = Field(max_length=500, description="The whole new list (order matters).")
+
+
+class BrushStroke(WireModel):
+    points: list[Annotated[list[float], Field(min_length=2, max_length=2)]] = Field(min_length=1, max_length=5000)
+    radius: float = Field(ge=1, le=400, description="Brush radius in strip pixels.")
+
+
+class CleanPatchRequest(ChapterRequest):
+    mode: Literal["inpaint", "restore", "paint", "smart"] = Field(
+        description="inpaint: repair the painted area with LaMa; restore: put the original pixels back; "
+        "paint: fill it with `color`; smart: erase the letters found inside the painted area."
+    )
+    strokes: list[BrushStroke] = Field(min_length=1, max_length=200)
+    color: str | None = Field(None, pattern=r"^#[0-9A-Fa-f]{6}$", description="paint: the colour, #RRGGBB.")
+    translucent: bool | None = Field(
+        None, description="smart: the letters are translucent (unblend them); null: decided automatically."
+    )
+
+    @model_validator(mode="after")
+    def _paint_needs_a_color(self) -> "CleanPatchRequest":
+        if self.mode == "paint" and self.color is None:
+            raise ValueError("paint needs a color")
+        return self
+
+
+class CleanRegionsRequest(ChapterRequest):
+    region_ids: list[str] = Field(min_length=1, max_length=500)
+    method: Literal["auto", "nano_banana", "glow"] = Field(description="How these regions are erased from now on.")
+
+
+class CategoryDefaults(WireModel):
+    """Lettering defaults of one kind of text in a work; unset fields keep the built-in automatic values."""
+
+    size_ratio: float | None = Field(
+        None, ge=0.01, le=0.2, description="Dialogue: largest size, as a share of the page width."
+    )
+    stroke_color: str | None = Field(None, pattern=r"^(#[0-9A-Fa-f]{6}|none)$")
+    stroke_width: float | None = Field(None, ge=0, le=0.5, description="Fraction of the font size.")
+    line_spacing: float | None = Field(None, ge=0.6, le=3)
+
+
+class TypesetDefaults(WireModel):
+    """Work-wide lettering defaults; a region's own adjustments win over these."""
+
+    dialogue: CategoryDefaults = Field(default_factory=CategoryDefaults)
+    sfx: CategoryDefaults = Field(default_factory=CategoryDefaults)
+    caption: CategoryDefaults = Field(default_factory=CategoryDefaults)
+
+
+class WorkSettings(WireModel):
+    """`<series>/.comic_translate/work.json`: languages and lettering defaults of one work."""
+
+    schema_version: int = 1
+    revision: int = 0
+    source_language: str = Field("ko", description="Language of the comic (ko, ja, en, zh).")
+    target_language: str = Field("zh-Hans", description="zh-Hans, zh-Hant, zh-TW or zh-HK.")
+    typeset_defaults: TypesetDefaults = Field(default_factory=TypesetDefaults)
+
+
+class LanguageOption(WireModel):
+    code: str
+    name: str
+    supported: bool
+
+
+class WorkSettingsState(WireModel):
+    settings: WorkSettings
+    saved: bool = Field(description="False: nothing stored yet for this work (defaults shown).")
+    sources: list[LanguageOption]
+    targets: list[LanguageOption]
+
+
+class WorkSettingsEditRequest(ChapterRequest):
+    base_revision: int = Field(ge=0)
+    source_language: str
+    target_language: str
+
+
+class TypesetDefaultsEditRequest(ChapterRequest):
+    base_revision: int = Field(ge=0)
+    typeset_defaults: TypesetDefaults
+
+
+class ConvertRequest(WireModel):
+    texts: list[str] = Field(max_length=1000)
+    target_language: str
+
+
+class ChapterConvertRequest(ChapterRequest):
+    target_language: str
+
+
+class ConvertResponse(WireModel):
+    texts: list[str]
+
+
+class ChapterSummary(WireModel):
+    """Where one chapter of a work stands (read from its files, no image decoding)."""
+
+    path: str = Field(description="Chapter folder holding the slices (…/第01话 or …/第01话/raw).")
+    key: str
+    title: str
+    export_name: str = Field(description="Its folder under 译图 (translated name, e.g. 1_1화 → 第1话).")
+    images: int
+    detected: bool
+    regions: int
+    reviewed: bool
+    ocr: bool
+    glossary: bool = Field(description="Characters/terms extracted (also the minors check).")
+    minor_hit: bool
+    draft: bool
+    polish: bool
+    clean: bool
+    exported_at: datetime | None
+    pending_sfx: int = Field(description="SFX still needing a person (guessed, untranslated, flagged).")
+
+
+class SeriesState(WireModel):
+    series_root: str
+    title: str
+    chapters: list[ChapterSummary]
+
+
+class SeriesRequest(WireModel):
+    path: str = Field(description="The work's folder, or any chapter folder inside it.")
+
+
+class ChapterJobRequest(ChapterRequest):
+    region_ids: list[str] | None = Field(
+        None,
+        max_length=500,
+        description="Only these regions (re-translate one sentence). They are redone even if a person edited them.",
+    )
+
+
+class ChapterState(WireModel):
+    layout: StripLayout
+    regions: ChapterRegions
+    stale: bool = Field(description="Slices changed since the regions were saved.")
+
+
+class RegionCreate(WireModel):
+    op: Literal["create"] = "create"
+    region: ReviewRegion
+
+
+class RegionUpdate(WireModel):
+    """Only the fields that are present are changed."""
+
+    op: Literal["update"] = "update"
+    id: str
+    kind: RegionKind | None = None
+    bubble_box: Box | None = None
+    text_box: Box | None = None
+    clear_bubble_box: bool = False
+    clear_text_box: bool = False
+    review: ReviewState | None = None
+    source_text: str | None = Field(None, description="Corrected source text; marks the region text_edited.")
+    sfx_hint: bool | None = Field(None, description="False dismisses an SFX suggestion.")
+    draft_text: str | None = Field(None, description="Corrected draft; marks the region draft_edited.")
+    translation: str | None = Field(None, description="Corrected final translation; marks translation_edited.")
+    sfx_reading: str | None = Field(None, description="SFX: the Korean a person confirmed for this drawing.")
+    typeset: TypesetStyle | None = Field(None, description="Replaces the region's manual lettering adjustments.")
+    clear_typeset: bool = Field(False, description="Back to fully automatic lettering.")
+
+
+# -- SFX dictionary (per language) ---------------------------------------------------
+
+
+class SfxOrigin(StrEnum):
+    BUILTIN = "builtin"  # shipped with the engine
+    USER = "user"  # entered or confirmed by the user (wins over builtin)
+
+
+class SfxEntry(WireModel):
+    ko: str = Field(min_length=1, max_length=40, description="The SFX as written (in the source language).")
+    zh: str = Field(min_length=1, max_length=40, description="Chinese rendering used on the page.")
+    meaning: str = Field("", max_length=60, description="What the sound is (helps choosing).")
+    origin: SfxOrigin = SfxOrigin.USER
+
+
+class SfxKey(WireModel):
+    ko: str
+    zh: str
+
+
+class SfxUserFile(WireModel):
+    """`<user data>/sfx/<language>.json`: the user's renderings (latest last) and hidden built-in ones.
+
+    One SFX may have several renderings (하아 → 哈啊 / 呻吟……); each (ko, zh) pair is an entry.
+    """
+
+    schema_version: int = 2
+    language: str
+    revision: int = 0
+    entries: list[SfxEntry] = Field(default_factory=list)
+    hidden: list[SfxKey] = Field(default_factory=list, description="Built-in renderings the user removed.")
+
+
+class SfxDictionaryState(WireModel):
+    language: str
+    revision: int = Field(description="Revision of the user's entries (for optimistic locking).")
+    entries: list[SfxEntry] = Field(
+        description="One entry per (ko, zh) rendering: the user's (most recent first), then built-in ones."
+    )
+
+
+class SfxUpsert(WireModel):
+    op: Literal["upsert"] = "upsert"
+    ko: str = Field(min_length=1, max_length=40)
+    zh: str = Field(min_length=1, max_length=40)
+    meaning: str = Field("", max_length=60)
+
+
+class SfxDelete(WireModel):
+    op: Literal["delete"] = "delete"
+    ko: str = Field(min_length=1, max_length=40)
+    zh: str | None = Field(None, max_length=40, description="The rendering to remove; omitted: all of this SFX.")
+
+
+SfxOp = Annotated[SfxUpsert | SfxDelete, Field(discriminator="op")]
+
+
+class SfxDictionaryRequest(WireModel):
+    language: str = Field("ko", pattern=r"^[a-z]{2}$")
+
+
+class SfxEditRequest(WireModel):
+    language: str = Field("ko", pattern=r"^[a-z]{2}$")
+    base_revision: int = Field(ge=0)
+    ops: list[SfxOp] = Field(min_length=1, max_length=200)
+
+
+class RegionDelete(WireModel):
+    op: Literal["delete"] = "delete"
+    id: str
+
+
+RegionOp = Annotated[RegionCreate | RegionUpdate | RegionDelete, Field(discriminator="op")]
+
+
+class RegionEditRequest(WireModel):
+    path: str
+    base_revision: int = Field(ge=0)
+    ops: list[RegionOp] = Field(min_length=1, max_length=500)
+
+
+# -- glossary (per series) -----------------------------------------------------------
+
+
+class Gender(StrEnum):
+    MALE = "m"
+    FEMALE = "f"
+    UNKNOWN = "unknown"
+
+
+class GlossaryAlias(WireModel):
+    ko: str
+    zh: str
+
+
+class GlossaryCharacter(WireModel):
+    id: str
+    ko: str = Field(description="Canonical Korean name as written in the comic.")
+    zh: str = Field(description="Chinese name used in every translation.")
+    gender: Gender = Gender.UNKNOWN
+    role: str = ""
+    aliases: list[GlossaryAlias] = Field(default_factory=list)
+    first_chapter: str = ""
+    locked: bool = Field(False, description="A person edited this entry: extraction never changes it.")
+
+
+class TermType(StrEnum):
+    PLACE = "place"
+    ORG = "org"
+    ITEM = "item"
+    TITLE = "title"
+    OTHER = "other"
+
+
+class GlossaryTerm(WireModel):
+    id: str
+    ko: str
+    zh: str
+    type: TermType = TermType.OTHER
+    first_chapter: str = ""
+    locked: bool = False
+
+
+class GlossaryAddress(WireModel):
+    """How one character addresses another in speech (Korean honorifics and kinship terms)."""
+
+    id: str
+    from_id: str
+    to_id: str
+    ko: str = Field(description="The word used, e.g. 오빠, 미도 씨, 사장님.")
+    zh: str = Field(description="Natural Chinese for it, e.g. 哥哥, 美度小姐, 老板.")
+    locked: bool = False
+
+
+class MinorFlag(StrEnum):
+    NONE = "none"
+    HIT = "hit"
+
+
+class ChapterCheck(WireModel):
+    """Per-chapter extraction record, including the minors safety check."""
+
+    extracted_at: datetime
+    minor: MinorFlag = MinorFlag.NONE
+    minor_who: str = ""
+    minor_evidence: str = ""
+
+
+class Glossary(WireModel):
+    """`<series>/.comic_translate/glossary.json`: names and terms shared by every chapter of a series."""
+
+    schema_version: Literal[1] = 1
+    revision: int = Field(0, ge=0)
+    characters: list[GlossaryCharacter] = Field(default_factory=list)
+    terms: list[GlossaryTerm] = Field(default_factory=list)
+    addresses: list[GlossaryAddress] = Field(default_factory=list)
+    chapters: dict[str, ChapterCheck] = Field(default_factory=dict, description="Keyed by chapter path in the series.")
+
+
+class GlossaryState(WireModel):
+    series_root: str
+    chapter_key: str
+    glossary: Glossary
+
+
+class GlossaryEntryKind(StrEnum):
+    CHARACTER = "character"
+    TERM = "term"
+    ADDRESS = "address"
+
+
+class GlossaryUpsert(WireModel):
+    """Create or replace one entry (send the whole entry); marks it locked."""
+
+    op: Literal["upsert"] = "upsert"
+    kind: GlossaryEntryKind
+    character: GlossaryCharacter | None = None
+    term: GlossaryTerm | None = None
+    address: GlossaryAddress | None = None
+
+
+class GlossaryDelete(WireModel):
+    op: Literal["delete"] = "delete"
+    kind: GlossaryEntryKind
+    id: str
+
+
+GlossaryOp = Annotated[GlossaryUpsert | GlossaryDelete, Field(discriminator="op")]
+
+
+class GlossaryEditRequest(WireModel):
+    path: str = Field(description="Any chapter folder of the series.")
+    base_revision: int = Field(ge=0)
+    ops: list[GlossaryOp] = Field(min_length=1, max_length=200)
+
+
+class ChapterReviewRequest(WireModel):
+    """Mark the chapter reviewed (every region becomes human-approved) or reopen it."""
+
+    path: str
+    base_revision: int = Field(ge=0)
+    complete: bool
+
+
+class JobState(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+
+
+class JobStatus(WireModel):
+    id: str
+    kind: Literal["detect", "ocr", "glossary", "draft", "polish", "clean", "patch"]
+    path: str
+    state: JobState
+    stage: str = Field(description="Human-readable current stage key, e.g. 'loadModel', 'detect', 'save'.")
+    done: int = Field(ge=0)
+    total: int = Field(ge=0)
+    error: ErrorBody | None = None
+
+
+#: Models exported to JSON Schema, keyed by file stem.
+EXPORTED_MODELS: dict[str, type[BaseModel]] = {
+    "health": HealthResponse,
+    "error": ErrorResponse,
+    "strip_layout": StripLayout,
+    "chapter_state": ChapterState,
+    "region_edit_request": RegionEditRequest,
+    "job_status": JobStatus,
+    "glossary_state": GlossaryState,
+    "glossary_edit_request": GlossaryEditRequest,
+    "sfx_dictionary_state": SfxDictionaryState,
+    "sfx_edit_request": SfxEditRequest,
+    "series_rules": SeriesRules,
+    "clean_patch_request": CleanPatchRequest,
+    "clean_regions_request": CleanRegionsRequest,
+    "work_settings_state": WorkSettingsState,
+    "work_settings_edit_request": WorkSettingsEditRequest,
+    "typeset_defaults_edit_request": TypesetDefaultsEditRequest,
+    "series_state": SeriesState,
+    "rules_edit_request": RulesEditRequest,
+}

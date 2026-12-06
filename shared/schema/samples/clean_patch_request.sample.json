@@ -1,0 +1,25 @@
+{
+  "path": "/Users/me/Comics/作品/第01话",
+  "mode": "inpaint",
+  "strokes": [
+    {
+      "points": [
+        [
+          120.0,
+          3400.5
+        ],
+        [
+          140.0,
+          3410.0
+        ],
+        [
+          160.0,
+          3415.0
+        ]
+      ],
+      "radius": 12.0
+    }
+  ],
+  "color": null,
+  "translucent": null
+}

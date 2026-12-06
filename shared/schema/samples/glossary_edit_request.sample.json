@@ -1,0 +1,32 @@
+{
+  "path": "/Users/example/Comics/Series/第01话/raw",
+  "baseRevision": 2,
+  "ops": [
+    {
+      "op": "upsert",
+      "kind": "character",
+      "character": {
+        "id": "c-1",
+        "ko": "김미도",
+        "zh": "金美度",
+        "gender": "f",
+        "role": "女主角，餐馆打工",
+        "aliases": [
+          {
+            "ko": "미도",
+            "zh": "美度"
+          }
+        ],
+        "firstChapter": "第01话/raw",
+        "locked": false
+      },
+      "term": null,
+      "address": null
+    },
+    {
+      "op": "delete",
+      "kind": "term",
+      "id": "t-1"
+    }
+  ]
+}

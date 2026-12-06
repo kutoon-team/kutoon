@@ -1,0 +1,11 @@
+{
+  "root": "/Users/example/Comics/Series/ep001",
+  "width": 690,
+  "height": 26340,
+  "slices": [
+    {"index": 0, "file": "001.jpg", "width": 690, "height": 12000, "scale": 1.0, "offsetY": 0, "stripHeight": 12000},
+    {"index": 1, "file": "002.jpg", "width": 1380, "height": 24000, "scale": 0.5, "offsetY": 12000, "stripHeight": 12000},
+    {"index": 2, "file": "003.jpg", "width": 690, "height": 2340, "scale": 1.0, "offsetY": 24000, "stripHeight": 2340}
+  ],
+  "skipped": ["004.jpg"]
+}

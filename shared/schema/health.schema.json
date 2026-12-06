@@ -1,0 +1,121 @@
+{
+  "$defs": {
+    "EngineStatus": {
+      "enum": [
+        "starting",
+        "ready"
+      ],
+      "title": "EngineStatus",
+      "type": "string"
+    },
+    "MemoryInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "rssBytes": {
+          "description": "Resident memory of the engine process.",
+          "minimum": 0,
+          "title": "Rssbytes",
+          "type": "integer"
+        },
+        "systemAvailableBytes": {
+          "minimum": 0,
+          "title": "Systemavailablebytes",
+          "type": "integer"
+        },
+        "systemTotalBytes": {
+          "minimum": 0,
+          "title": "Systemtotalbytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "rssBytes",
+        "systemTotalBytes",
+        "systemAvailableBytes"
+      ],
+      "title": "MemoryInfo",
+      "type": "object"
+    },
+    "ModelInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "device": {
+          "description": "Execution device: 'mlx', 'mps', 'cpu' or 'coreml'.",
+          "title": "Device",
+          "type": "string"
+        },
+        "name": {
+          "description": "Stable model identifier, e.g. 'hy-mt2-7b-8bit'.",
+          "title": "Name",
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/ModelState"
+        }
+      },
+      "required": [
+        "name",
+        "device",
+        "state"
+      ],
+      "title": "ModelInfo",
+      "type": "object"
+    },
+    "ModelState": {
+      "enum": [
+        "unloaded",
+        "loading",
+        "warmingUp",
+        "ready",
+        "failed"
+      ],
+      "title": "ModelState",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "apiVersion": {
+      "minimum": 1,
+      "title": "Apiversion",
+      "type": "integer"
+    },
+    "memory": {
+      "$ref": "#/$defs/MemoryInfo"
+    },
+    "models": {
+      "items": {
+        "$ref": "#/$defs/ModelInfo"
+      },
+      "title": "Models",
+      "type": "array"
+    },
+    "pid": {
+      "title": "Pid",
+      "type": "integer"
+    },
+    "status": {
+      "$ref": "#/$defs/EngineStatus"
+    },
+    "uptimeSeconds": {
+      "minimum": 0,
+      "title": "Uptimeseconds",
+      "type": "number"
+    },
+    "version": {
+      "title": "Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "status",
+    "version",
+    "apiVersion",
+    "pid",
+    "uptimeSeconds",
+    "models",
+    "memory"
+  ],
+  "title": "HealthResponse",
+  "type": "object"
+}

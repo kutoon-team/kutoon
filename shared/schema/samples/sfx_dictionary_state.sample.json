@@ -1,0 +1,8 @@
+{
+  "language": "ko",
+  "revision": 2,
+  "entries": [
+    {"ko": "츕", "zh": "啾", "meaning": "吮吸、亲吻", "origin": "user"},
+    {"ko": "하아", "zh": "哈啊", "meaning": "喘息", "origin": "builtin"}
+  ]
+}

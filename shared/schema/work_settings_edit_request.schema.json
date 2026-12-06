@@ -1,0 +1,31 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "baseRevision": {
+      "minimum": 0,
+      "title": "Baserevision",
+      "type": "integer"
+    },
+    "path": {
+      "description": "Absolute chapter folder.",
+      "title": "Path",
+      "type": "string"
+    },
+    "sourceLanguage": {
+      "title": "Sourcelanguage",
+      "type": "string"
+    },
+    "targetLanguage": {
+      "title": "Targetlanguage",
+      "type": "string"
+    }
+  },
+  "required": [
+    "path",
+    "baseRevision",
+    "sourceLanguage",
+    "targetLanguage"
+  ],
+  "title": "WorkSettingsEditRequest",
+  "type": "object"
+}

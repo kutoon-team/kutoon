@@ -1,0 +1,250 @@
+{
+ "version": 1,
+ "models": {
+  "ctbd-rtdetr-v2": {
+   "description": "Comic text & bubble detector, RT-DETR-v2 r50vd, FP32 ONNX. Classes: bubble, text_bubble, text_free.",
+   "license": "Apache-2.0",
+   "source": "https://huggingface.co/ogkalu/comic-text-and-bubble-detector",
+   "files": {
+    "detector.onnx": {
+     "urls": [
+      "https://huggingface.co/ogkalu/comic-text-and-bubble-detector/resolve/16e8a622f91fabc6b5b65c96d32d1183f8843546/detector.onnx"
+     ],
+     "sha256": "065744e91c0594ad8663aa8b870ce3fb27222942eded5a3cc388ce23421bd195",
+     "size": 168481531
+    }
+   }
+  },
+  "ctbd-v4-s-int8": {
+   "description": "Same repo, undocumented 'detector-v4-s' INT8 ONNX (smaller, newer). Evaluated against ctbd-rtdetr-v2.",
+   "license": "Apache-2.0",
+   "source": "https://huggingface.co/ogkalu/comic-text-and-bubble-detector",
+   "files": {
+    "detector.onnx": {
+     "urls": [
+      "https://huggingface.co/ogkalu/comic-text-and-bubble-detector/resolve/16e8a622f91fabc6b5b65c96d32d1183f8843546/detector-v4-s_int8.onnx"
+     ],
+     "sha256": "5fe9e4f576e49d4e7e8b0e029d6d3cdc252abd4694113e1cae120e62c931ea79",
+     "size": 11120765
+    }
+   }
+  },
+  "lama-fp32": {
+   "description": "LaMa (big-lama) inpainting, ONNX fp32, fixed 512x512 input. Used for text on artwork (SFX, captions).",
+   "license": "Apache-2.0",
+   "source": "https://huggingface.co/Carve/LaMa-ONNX",
+   "files": {
+    "lama.onnx": {
+     "urls": [
+      "https://huggingface.co/Carve/LaMa-ONNX/resolve/c3c0c9e468934d62e79c329e35d82dd09ff8c444/lama_fp32.onnx"
+     ],
+     "sha256": "1faef5301d78db7dda502fe59966957ec4b79dd64e16f03ed96913c7a4eb68d6",
+     "size": 208044816
+    }
+   }
+  },
+  "ko-hand-ocr-vl": {
+   "description": "Korean handwriting OCR VLM (Qwen3.5-0.8B fine-tune, pruned vocab), run with mlx-vlm. Reads hand-drawn SFX that Apple Vision misses: 17/31 exact, 82% jamo similarity on 第01话 (2026-11-04).",
+   "license": "Apache-2.0",
+   "source": "https://huggingface.co/localdeel/ko-hand-ocr-vl",
+   "files": {
+    "config.json": {
+     "urls": [
+      "https://huggingface.co/localdeel/ko-hand-ocr-vl/resolve/5beb32e1c3f8c26888db19d223fe4e0cfeb4f5f2/config.json"
+     ],
+     "sha256": "a7f2366932defb888c9163d1f4acf0bb5f7a329976ea1dd7deb82de7abdad6d1",
+     "size": 2902
+    },
+    "generation_config.json": {
+     "urls": [
+      "https://huggingface.co/localdeel/ko-hand-ocr-vl/resolve/5beb32e1c3f8c26888db19d223fe4e0cfeb4f5f2/generation_config.json"
+     ],
+     "sha256": "d84c9dfe5689c370f211391c5d83b3d70cf35e63e7bc2667091e343cce164171",
+     "size": 148
+    },
+    "chat_template.jinja": {
+     "urls": [
+      "https://huggingface.co/localdeel/ko-hand-ocr-vl/resolve/5beb32e1c3f8c26888db19d223fe4e0cfeb4f5f2/chat_template.jinja"
+     ],
+     "sha256": "0d158f349ca965f7eea9db0eb45cd177b85bb0e4ae05dcdd0f060da8f7d41812",
+     "size": 7622
+    },
+    "preprocessor_config.json": {
+     "urls": [
+      "https://huggingface.co/localdeel/ko-hand-ocr-vl/resolve/5beb32e1c3f8c26888db19d223fe4e0cfeb4f5f2/preprocessor_config.json"
+     ],
+     "sha256": "a82b8d33f2dc3debdc1e0eaa6f5e64c224ae96bb8e8a814368bd55316b269862",
+     "size": 390
+    },
+    "video_preprocessor_config.json": {
+     "urls": [
+      "https://huggingface.co/localdeel/ko-hand-ocr-vl/resolve/5beb32e1c3f8c26888db19d223fe4e0cfeb4f5f2/video_preprocessor_config.json"
+     ],
+     "sha256": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13",
+     "size": 385
+    },
+    "tokenizer.json": {
+     "urls": [
+      "https://huggingface.co/localdeel/ko-hand-ocr-vl/resolve/5beb32e1c3f8c26888db19d223fe4e0cfeb4f5f2/tokenizer.json"
+     ],
+     "sha256": "2d03a9c195e67884cb3d624663cb0f91edcd61b6d0f5d660ba722e8d2190dc6b",
+     "size": 2475668
+    },
+    "tokenizer_config.json": {
+     "urls": [
+      "https://huggingface.co/localdeel/ko-hand-ocr-vl/resolve/5beb32e1c3f8c26888db19d223fe4e0cfeb4f5f2/tokenizer_config.json"
+     ],
+     "sha256": "3302657d10ac0ef24454877a90e9b7704e75f7ee6334f6ba679d8fa4fa5f8b48",
+     "size": 16539
+    },
+    "vocab.json": {
+     "urls": [
+      "https://huggingface.co/localdeel/ko-hand-ocr-vl/resolve/5beb32e1c3f8c26888db19d223fe4e0cfeb4f5f2/vocab.json"
+     ],
+     "sha256": "1a16cafd8670d31c44a423857479ae41bb0e36110d53d77a84f5aea23426b2f9",
+     "size": 1052625
+    },
+    "merges.txt": {
+     "urls": [
+      "https://huggingface.co/localdeel/ko-hand-ocr-vl/resolve/5beb32e1c3f8c26888db19d223fe4e0cfeb4f5f2/merges.txt"
+     ],
+     "sha256": "1ed851e305c60e9857e0e85b0b463e09a531d87408681a013e8a355bbaf55fc3",
+     "size": 526669
+    },
+    "model.safetensors": {
+     "urls": [
+      "https://huggingface.co/localdeel/ko-hand-ocr-vl/resolve/5beb32e1c3f8c26888db19d223fe4e0cfeb4f5f2/model.safetensors"
+     ],
+     "sha256": "6ea72c27d5c98398c47888837a6757309cfe62ff0be652c62d66669345794b62",
+     "size": 1360142792
+    },
+    "LICENSE": {
+     "urls": [
+      "https://huggingface.co/localdeel/ko-hand-ocr-vl/resolve/5beb32e1c3f8c26888db19d223fe4e0cfeb4f5f2/LICENSE"
+     ],
+     "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+     "size": 11358
+    },
+    "NOTICE": {
+     "urls": [
+      "https://huggingface.co/localdeel/ko-hand-ocr-vl/resolve/5beb32e1c3f8c26888db19d223fe4e0cfeb4f5f2/NOTICE"
+     ],
+     "sha256": "845456629c36565acdeb347409289fabd09019be021c35a5ffdfa1b9d7c34551",
+     "size": 1163
+    }
+   }
+  },
+  "flux2-klein-4b-4bit": {
+   "description": "FLUX.2 [klein] 4B, 4-bit MLX (mflux). Generative text removal for lettering drawn on artwork (SFX, captions): redraws hair, liquids, patterns that LaMa smears (1_1화 #15, 作品W1 #62, 2026-11-06). ~5 s per region, ~3.5 GB peak.",
+   "license": "Apache-2.0",
+   "source": "https://huggingface.co/Runpod/FLUX.2-klein-4B-mflux-4bit",
+   "files": {
+    "README.md": {
+     "urls": [
+      "https://huggingface.co/Runpod/FLUX.2-klein-4B-mflux-4bit/resolve/7ee1b3aa8178a1240050490072196a57da2bf2a9/README.md"
+     ],
+     "sha256": "ac78bf64699ae716ca9b1d1da5b37cdd929235c59e2b1e7b617c5960d2f33dc8",
+     "size": 2836
+    },
+    "config.json": {
+     "urls": [
+      "https://huggingface.co/Runpod/FLUX.2-klein-4B-mflux-4bit/resolve/7ee1b3aa8178a1240050490072196a57da2bf2a9/config.json"
+     ],
+     "sha256": "2d09aef957ff45cccacf0bd4b9daae0684d1b802232343b387f5aee00b5fe238",
+     "size": 455
+    },
+    "text_encoder/0.safetensors": {
+     "urls": [
+      "https://huggingface.co/Runpod/FLUX.2-klein-4B-mflux-4bit/resolve/7ee1b3aa8178a1240050490072196a57da2bf2a9/text_encoder/0.safetensors"
+     ],
+     "sha256": "4425bbe79bdf4d171dfa16117d61a174a22bdfab971478bd9eb7962eea855212",
+     "size": 2135435091
+    },
+    "text_encoder/1.safetensors": {
+     "urls": [
+      "https://huggingface.co/Runpod/FLUX.2-klein-4B-mflux-4bit/resolve/7ee1b3aa8178a1240050490072196a57da2bf2a9/text_encoder/1.safetensors"
+     ],
+     "sha256": "941c6099f3014d6e4eb6af7deba890e1423b41e0fe4a9a218afb6b17d61c8bc8",
+     "size": 127582109
+    },
+    "text_encoder/model.safetensors.index.json": {
+     "urls": [
+      "https://huggingface.co/Runpod/FLUX.2-klein-4B-mflux-4bit/resolve/7ee1b3aa8178a1240050490072196a57da2bf2a9/text_encoder/model.safetensors.index.json"
+     ],
+     "sha256": "594c9b5f3fbe132406a1ca3551b14226db1010053aa546f372dc0b5dd03a6f19",
+     "size": 51332
+    },
+    "tokenizer/chat_template.jinja": {
+     "urls": [
+      "https://huggingface.co/Runpod/FLUX.2-klein-4B-mflux-4bit/resolve/7ee1b3aa8178a1240050490072196a57da2bf2a9/tokenizer/chat_template.jinja"
+     ],
+     "sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8",
+     "size": 4168
+    },
+    "tokenizer/tokenizer.json": {
+     "urls": [
+      "https://huggingface.co/Runpod/FLUX.2-klein-4B-mflux-4bit/resolve/7ee1b3aa8178a1240050490072196a57da2bf2a9/tokenizer/tokenizer.json"
+     ],
+     "sha256": "be75606093db2094d7cd20f3c2f385c212750648bd6ea4fb2bf507a6a4c55506",
+     "size": 11422650
+    },
+    "tokenizer/tokenizer_config.json": {
+     "urls": [
+      "https://huggingface.co/Runpod/FLUX.2-klein-4B-mflux-4bit/resolve/7ee1b3aa8178a1240050490072196a57da2bf2a9/tokenizer/tokenizer_config.json"
+     ],
+     "sha256": "579073f506a3f85caed232bb91617cfb93028408d1f43ffaf66f3fc1aee9a9af",
+     "size": 348
+    },
+    "transformer/0.safetensors": {
+     "urls": [
+      "https://huggingface.co/Runpod/FLUX.2-klein-4B-mflux-4bit/resolve/7ee1b3aa8178a1240050490072196a57da2bf2a9/transformer/0.safetensors"
+     ],
+     "sha256": "b8b21514b059d129cf27ea0650ede92608ae05b8c99ab7239148c69da954f82b",
+     "size": 2145323701
+    },
+    "transformer/1.safetensors": {
+     "urls": [
+      "https://huggingface.co/Runpod/FLUX.2-klein-4B-mflux-4bit/resolve/7ee1b3aa8178a1240050490072196a57da2bf2a9/transformer/1.safetensors"
+     ],
+     "sha256": "a85ce666eaa791dd7d8082352a61a9f3e24b36e04604bbe3856e7bebd5d61589",
+     "size": 34727730
+    },
+    "transformer/model.safetensors.index.json": {
+     "urls": [
+      "https://huggingface.co/Runpod/FLUX.2-klein-4B-mflux-4bit/resolve/7ee1b3aa8178a1240050490072196a57da2bf2a9/transformer/model.safetensors.index.json"
+     ],
+     "sha256": "ca07f4f1b921c373d2e6323100c22dd7c7cd3ae9b6ef8fbe9b56e8f1883a9a93",
+     "size": 26908
+    },
+    "vae/0.safetensors": {
+     "urls": [
+      "https://huggingface.co/Runpod/FLUX.2-klein-4B-mflux-4bit/resolve/7ee1b3aa8178a1240050490072196a57da2bf2a9/vae/0.safetensors"
+     ],
+     "sha256": "5053e0f1a87db7b97dc9f43ddba152c0d77858e87ab515fdf2ed9e6ca0374fab",
+     "size": 165107912
+    },
+    "vae/model.safetensors.index.json": {
+     "urls": [
+      "https://huggingface.co/Runpod/FLUX.2-klein-4B-mflux-4bit/resolve/7ee1b3aa8178a1240050490072196a57da2bf2a9/vae/model.safetensors.index.json"
+     ],
+     "sha256": "404dcd01ec193bef1504a24ec3935bfbbb360c75365e17b241a00f9ec007c86b",
+     "size": 17547
+    }
+   }
+  },
+  "comic-text-mask": {
+   "description": "Comic text segmentation (U-Net, resnet18, TorchScript with normalisation baked in, 384 input): pixel text masks for 去字. Used when it finds the letters and the hand-made mask over-reaches (gradient letters with glows, titles, text over busy art). Misses dark-on-dark, light-on-cream and outline-only letters (2026-11-06).",
+   "license": "MIT",
+   "source": "https://huggingface.co/TareHimself/comic-text-mask",
+   "files": {
+    "model.pt": {
+     "urls": [
+      "https://huggingface.co/TareHimself/comic-text-mask/resolve/ebd37f1a9ae9298519678fb96a796573fb602977/model.pt"
+     ],
+     "sha256": "c1de7cd35c5cce1c5eca4e03696129dc9649db6ebe7d03fe1b995d7aca73e605",
+     "size": 57593864
+    }
+   }
+  }
+ }
+}

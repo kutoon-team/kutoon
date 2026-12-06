@@ -1,0 +1,836 @@
+{
+  "$defs": {
+    "RegionCreate": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "create",
+          "default": "create",
+          "title": "Op",
+          "type": "string"
+        },
+        "region": {
+          "$ref": "#/$defs/ReviewRegion"
+        }
+      },
+      "required": [
+        "region"
+      ],
+      "title": "RegionCreate",
+      "type": "object"
+    },
+    "RegionDelete": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "op": {
+          "const": "delete",
+          "default": "delete",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "RegionDelete",
+      "type": "object"
+    },
+    "RegionKind": {
+      "enum": [
+        "bubble",
+        "text",
+        "sfx"
+      ],
+      "title": "RegionKind",
+      "type": "string"
+    },
+    "RegionOrigin": {
+      "enum": [
+        "auto",
+        "manual"
+      ],
+      "title": "RegionOrigin",
+      "type": "string"
+    },
+    "RegionUpdate": {
+      "additionalProperties": false,
+      "description": "Only the fields that are present are changed.",
+      "properties": {
+        "bubbleBox": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 4,
+              "minItems": 4,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bubblebox"
+        },
+        "clearBubbleBox": {
+          "default": false,
+          "title": "Clearbubblebox",
+          "type": "boolean"
+        },
+        "clearTextBox": {
+          "default": false,
+          "title": "Cleartextbox",
+          "type": "boolean"
+        },
+        "clearTypeset": {
+          "default": false,
+          "description": "Back to fully automatic lettering.",
+          "title": "Cleartypeset",
+          "type": "boolean"
+        },
+        "draftText": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Corrected draft; marks the region draft_edited.",
+          "title": "Drafttext"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RegionKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "op": {
+          "const": "update",
+          "default": "update",
+          "title": "Op",
+          "type": "string"
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReviewState"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "sfxHint": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "False dismisses an SFX suggestion.",
+          "title": "Sfxhint"
+        },
+        "sfxReading": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "SFX: the Korean a person confirmed for this drawing.",
+          "title": "Sfxreading"
+        },
+        "sourceText": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Corrected source text; marks the region text_edited.",
+          "title": "Sourcetext"
+        },
+        "textBox": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 4,
+              "minItems": 4,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Textbox"
+        },
+        "translation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Corrected final translation; marks translation_edited.",
+          "title": "Translation"
+        },
+        "typeset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TypesetStyle"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Replaces the region's manual lettering adjustments."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "RegionUpdate",
+      "type": "object"
+    },
+    "ReviewRegion": {
+      "additionalProperties": false,
+      "properties": {
+        "bubbleBox": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 4,
+              "minItems": 4,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Bubble outline box; required for kind=bubble unless unknown.",
+          "title": "Bubblebox"
+        },
+        "cleanMethod": {
+          "anyOf": [
+            {
+              "enum": [
+                "auto",
+                "nano_banana",
+                "glow"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How 去字 erases this region: null/auto the usual cascade; nano_banana the image model.",
+          "title": "Cleanmethod"
+        },
+        "draftEdited": {
+          "default": false,
+          "description": "A person corrected the draft: re-drafting never overwrites it.",
+          "title": "Draftedited",
+          "type": "boolean"
+        },
+        "draftSource": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Source text the draft was made from (stale if it changed).",
+          "title": "Draftsource"
+        },
+        "draftText": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Local machine draft (Hy-MT2), input of the polish step.",
+          "title": "Drafttext"
+        },
+        "edited": {
+          "default": false,
+          "description": "An auto region the user changed: never replaced by re-detection.",
+          "title": "Edited",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Stable id; clients may choose it (undo of delete).",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/RegionKind"
+        },
+        "ocrConfidence": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Lowest line confidence from OCR; null if typed or not run.",
+          "title": "Ocrconfidence"
+        },
+        "origin": {
+          "$ref": "#/$defs/RegionOrigin"
+        },
+        "polishChange": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why the polish changed the draft (None: the draft was kept as is).",
+          "title": "Polishchange"
+        },
+        "polishMeaning": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "DeepSeek's one-line reading: who says it to whom, what it means.",
+          "title": "Polishmeaning"
+        },
+        "polishNote": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Automatic check remark (e.g. a glossary name went missing).",
+          "title": "Polishnote"
+        },
+        "review": {
+          "$ref": "#/$defs/ReviewState",
+          "default": "pending"
+        },
+        "score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Detector confidence; null for manual regions.",
+          "title": "Score"
+        },
+        "sfxDirection": {
+          "anyOf": [
+            {
+              "enum": [
+                "horizontal",
+                "vertical",
+                "rotated"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How the original SFX lettering runs (Gemini at draft time); null: unknown.",
+          "title": "Sfxdirection"
+        },
+        "sfxGuessed": {
+          "default": false,
+          "description": "SFX translation inferred from context (OCR unreadable): worth a look.",
+          "title": "Sfxguessed",
+          "type": "boolean"
+        },
+        "sfxHint": {
+          "default": false,
+          "description": "OCR suggests this free-text region is a sound effect; pending a decision.",
+          "title": "Sfxhint",
+          "type": "boolean"
+        },
+        "sfxRead": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "SFX: Hangul read from the drawing (handwriting model, snapped to the SFX dictionary when close).",
+          "title": "Sfxread"
+        },
+        "sfxReadRaw": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "SFX: the handwriting model's own reading, when snapping changed it.",
+          "title": "Sfxreadraw"
+        },
+        "sfxReading": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "SFX: the Korean word DeepSeek believes is drawn there.",
+          "title": "Sfxreading"
+        },
+        "sfxStyle": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Art style id closest to the original SFX lettering (Gemini); null: unknown.",
+          "title": "Sfxstyle"
+        },
+        "sfxTranslator": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Who translated this SFX at draft time ('gemini': from the picture); polish keeps it.",
+          "title": "Sfxtranslator"
+        },
+        "sourceText": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Recognized (or typed) source text; lines joined by \\n.",
+          "title": "Sourcetext"
+        },
+        "textBox": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 4,
+              "minItems": 4,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Text box; null for a bubble whose text was not detected.",
+          "title": "Textbox"
+        },
+        "textEdited": {
+          "default": false,
+          "description": "A person corrected the source text: OCR never overwrites it.",
+          "title": "Textedited",
+          "type": "boolean"
+        },
+        "translation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Final Chinese text (DeepSeek polish or a person); lines = render lines.",
+          "title": "Translation"
+        },
+        "translationEdited": {
+          "default": false,
+          "description": "A person wrote or corrected it: polishing never overwrites it.",
+          "title": "Translationedited",
+          "type": "boolean"
+        },
+        "typeset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TypesetStyle"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Manual lettering adjustments (font, size, colour…)."
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "origin",
+        "bubbleBox",
+        "textBox",
+        "score"
+      ],
+      "title": "ReviewRegion",
+      "type": "object"
+    },
+    "ReviewState": {
+      "enum": [
+        "pending",
+        "confirmed"
+      ],
+      "title": "ReviewState",
+      "type": "string"
+    },
+    "TypesetStyle": {
+      "additionalProperties": false,
+      "description": "Manual lettering adjustments for one region (set in the 译图 view); unset fields stay automatic.",
+      "properties": {
+        "color": {
+          "anyOf": [
+            {
+              "pattern": "^#[0-9A-Fa-f]{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Fill colour.",
+          "title": "Color"
+        },
+        "direction": {
+          "anyOf": [
+            {
+              "enum": [
+                "horizontal",
+                "vertical",
+                "rotated"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "SFX arrangement set by hand (overrides sfx_direction).",
+          "title": "Direction"
+        },
+        "font": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "PostScript font name.",
+          "title": "Font"
+        },
+        "jitter": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Hand-drawn feel: characters turned/scaled a little.",
+          "title": "Jitter"
+        },
+        "lineSpacing": {
+          "anyOf": [
+            {
+              "maximum": 3,
+              "minimum": 0.6,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Line height as a multiple of the size.",
+          "title": "Linespacing"
+        },
+        "lines": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 60,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Line breaks fixed by hand (drawn exactly so, no re-wrapping); dropped when the text changes.",
+          "title": "Lines"
+        },
+        "offsetX": {
+          "anyOf": [
+            {
+              "maximum": 5000,
+              "minimum": -5000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Text moved right, strip pixels.",
+          "title": "Offsetx"
+        },
+        "offsetY": {
+          "anyOf": [
+            {
+              "maximum": 5000,
+              "minimum": -5000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Text moved down, strip pixels.",
+          "title": "Offsety"
+        },
+        "opacity": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0.05,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Fill opacity (translucent lettering).",
+          "title": "Opacity"
+        },
+        "rotation": {
+          "anyOf": [
+            {
+              "maximum": 180,
+              "minimum": -180,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Degrees, clockwise on screen.",
+          "title": "Rotation"
+        },
+        "size": {
+          "anyOf": [
+            {
+              "maximum": 600,
+              "minimum": 4,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Font size in strip pixels.",
+          "title": "Size"
+        },
+        "strokeColor": {
+          "anyOf": [
+            {
+              "pattern": "^(#[0-9A-Fa-f]{6}|none)$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Outline colour or none.",
+          "title": "Strokecolor"
+        },
+        "strokeWidth": {
+          "anyOf": [
+            {
+              "maximum": 0.5,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Outline width as a fraction of the size.",
+          "title": "Strokewidth"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "maximum": 5000,
+              "minimum": 4,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Wrap width set by hand (strip px): the text re-wrapped to it at its size.",
+          "title": "Width"
+        }
+      },
+      "title": "TypesetStyle",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "baseRevision": {
+      "minimum": 0,
+      "title": "Baserevision",
+      "type": "integer"
+    },
+    "ops": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "create": "#/$defs/RegionCreate",
+            "delete": "#/$defs/RegionDelete",
+            "update": "#/$defs/RegionUpdate"
+          },
+          "propertyName": "op"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/RegionCreate"
+          },
+          {
+            "$ref": "#/$defs/RegionUpdate"
+          },
+          {
+            "$ref": "#/$defs/RegionDelete"
+          }
+        ]
+      },
+      "maxItems": 500,
+      "minItems": 1,
+      "title": "Ops",
+      "type": "array"
+    },
+    "path": {
+      "title": "Path",
+      "type": "string"
+    }
+  },
+  "required": [
+    "path",
+    "baseRevision",
+    "ops"
+  ],
+  "title": "RegionEditRequest",
+  "type": "object"
+}

@@ -1,0 +1,284 @@
+{
+  "$defs": {
+    "ChapterCheck": {
+      "additionalProperties": false,
+      "description": "Per-chapter extraction record, including the minors safety check.",
+      "properties": {
+        "extractedAt": {
+          "format": "date-time",
+          "title": "Extractedat",
+          "type": "string"
+        },
+        "minor": {
+          "$ref": "#/$defs/MinorFlag",
+          "default": "none"
+        },
+        "minorEvidence": {
+          "default": "",
+          "title": "Minorevidence",
+          "type": "string"
+        },
+        "minorWho": {
+          "default": "",
+          "title": "Minorwho",
+          "type": "string"
+        }
+      },
+      "required": [
+        "extractedAt"
+      ],
+      "title": "ChapterCheck",
+      "type": "object"
+    },
+    "Gender": {
+      "enum": [
+        "m",
+        "f",
+        "unknown"
+      ],
+      "title": "Gender",
+      "type": "string"
+    },
+    "Glossary": {
+      "additionalProperties": false,
+      "description": "`<series>/.comic_translate/glossary.json`: names and terms shared by every chapter of a series.",
+      "properties": {
+        "addresses": {
+          "items": {
+            "$ref": "#/$defs/GlossaryAddress"
+          },
+          "title": "Addresses",
+          "type": "array"
+        },
+        "chapters": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ChapterCheck"
+          },
+          "description": "Keyed by chapter path in the series.",
+          "title": "Chapters",
+          "type": "object"
+        },
+        "characters": {
+          "items": {
+            "$ref": "#/$defs/GlossaryCharacter"
+          },
+          "title": "Characters",
+          "type": "array"
+        },
+        "revision": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "schemaVersion": {
+          "const": 1,
+          "default": 1,
+          "title": "Schemaversion",
+          "type": "integer"
+        },
+        "terms": {
+          "items": {
+            "$ref": "#/$defs/GlossaryTerm"
+          },
+          "title": "Terms",
+          "type": "array"
+        }
+      },
+      "title": "Glossary",
+      "type": "object"
+    },
+    "GlossaryAddress": {
+      "additionalProperties": false,
+      "description": "How one character addresses another in speech (Korean honorifics and kinship terms).",
+      "properties": {
+        "fromId": {
+          "title": "Fromid",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "ko": {
+          "description": "The word used, e.g. 오빠, 미도 씨, 사장님.",
+          "title": "Ko",
+          "type": "string"
+        },
+        "locked": {
+          "default": false,
+          "title": "Locked",
+          "type": "boolean"
+        },
+        "toId": {
+          "title": "Toid",
+          "type": "string"
+        },
+        "zh": {
+          "description": "Natural Chinese for it, e.g. 哥哥, 美度小姐, 老板.",
+          "title": "Zh",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "fromId",
+        "toId",
+        "ko",
+        "zh"
+      ],
+      "title": "GlossaryAddress",
+      "type": "object"
+    },
+    "GlossaryAlias": {
+      "additionalProperties": false,
+      "properties": {
+        "ko": {
+          "title": "Ko",
+          "type": "string"
+        },
+        "zh": {
+          "title": "Zh",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ko",
+        "zh"
+      ],
+      "title": "GlossaryAlias",
+      "type": "object"
+    },
+    "GlossaryCharacter": {
+      "additionalProperties": false,
+      "properties": {
+        "aliases": {
+          "items": {
+            "$ref": "#/$defs/GlossaryAlias"
+          },
+          "title": "Aliases",
+          "type": "array"
+        },
+        "firstChapter": {
+          "default": "",
+          "title": "Firstchapter",
+          "type": "string"
+        },
+        "gender": {
+          "$ref": "#/$defs/Gender",
+          "default": "unknown"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "ko": {
+          "description": "Canonical Korean name as written in the comic.",
+          "title": "Ko",
+          "type": "string"
+        },
+        "locked": {
+          "default": false,
+          "description": "A person edited this entry: extraction never changes it.",
+          "title": "Locked",
+          "type": "boolean"
+        },
+        "role": {
+          "default": "",
+          "title": "Role",
+          "type": "string"
+        },
+        "zh": {
+          "description": "Chinese name used in every translation.",
+          "title": "Zh",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ko",
+        "zh"
+      ],
+      "title": "GlossaryCharacter",
+      "type": "object"
+    },
+    "GlossaryTerm": {
+      "additionalProperties": false,
+      "properties": {
+        "firstChapter": {
+          "default": "",
+          "title": "Firstchapter",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "ko": {
+          "title": "Ko",
+          "type": "string"
+        },
+        "locked": {
+          "default": false,
+          "title": "Locked",
+          "type": "boolean"
+        },
+        "type": {
+          "$ref": "#/$defs/TermType",
+          "default": "other"
+        },
+        "zh": {
+          "title": "Zh",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ko",
+        "zh"
+      ],
+      "title": "GlossaryTerm",
+      "type": "object"
+    },
+    "MinorFlag": {
+      "enum": [
+        "none",
+        "hit"
+      ],
+      "title": "MinorFlag",
+      "type": "string"
+    },
+    "TermType": {
+      "enum": [
+        "place",
+        "org",
+        "item",
+        "title",
+        "other"
+      ],
+      "title": "TermType",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "chapterKey": {
+      "title": "Chapterkey",
+      "type": "string"
+    },
+    "glossary": {
+      "$ref": "#/$defs/Glossary"
+    },
+    "seriesRoot": {
+      "title": "Seriesroot",
+      "type": "string"
+    }
+  },
+  "required": [
+    "seriesRoot",
+    "chapterKey",
+    "glossary"
+  ],
+  "title": "GlossaryState",
+  "type": "object"
+}

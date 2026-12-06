@@ -1,0 +1,118 @@
+{
+  "$defs": {
+    "SfxDelete": {
+      "additionalProperties": false,
+      "properties": {
+        "ko": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Ko",
+          "type": "string"
+        },
+        "op": {
+          "const": "delete",
+          "default": "delete",
+          "title": "Op",
+          "type": "string"
+        },
+        "zh": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The rendering to remove; omitted: all of this SFX.",
+          "title": "Zh"
+        }
+      },
+      "required": [
+        "ko"
+      ],
+      "title": "SfxDelete",
+      "type": "object"
+    },
+    "SfxUpsert": {
+      "additionalProperties": false,
+      "properties": {
+        "ko": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Ko",
+          "type": "string"
+        },
+        "meaning": {
+          "default": "",
+          "maxLength": 60,
+          "title": "Meaning",
+          "type": "string"
+        },
+        "op": {
+          "const": "upsert",
+          "default": "upsert",
+          "title": "Op",
+          "type": "string"
+        },
+        "zh": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Zh",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ko",
+        "zh"
+      ],
+      "title": "SfxUpsert",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "baseRevision": {
+      "minimum": 0,
+      "title": "Baserevision",
+      "type": "integer"
+    },
+    "language": {
+      "default": "ko",
+      "pattern": "^[a-z]{2}$",
+      "title": "Language",
+      "type": "string"
+    },
+    "ops": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "delete": "#/$defs/SfxDelete",
+            "upsert": "#/$defs/SfxUpsert"
+          },
+          "propertyName": "op"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/SfxUpsert"
+          },
+          {
+            "$ref": "#/$defs/SfxDelete"
+          }
+        ]
+      },
+      "maxItems": 200,
+      "minItems": 1,
+      "title": "Ops",
+      "type": "array"
+    }
+  },
+  "required": [
+    "baseRevision",
+    "ops"
+  ],
+  "title": "SfxEditRequest",
+  "type": "object"
+}

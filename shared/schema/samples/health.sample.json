@@ -1,0 +1,16 @@
+{
+  "status": "ready",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "pid": 4242,
+  "uptimeSeconds": 12.5,
+  "models": [
+    {"name": "hy-mt2-7b-8bit", "device": "mlx", "state": "ready"},
+    {"name": "lama-large-512", "device": "mps", "state": "unloaded"}
+  ],
+  "memory": {
+    "rssBytes": 8589934592,
+    "systemTotalBytes": 51539607552,
+    "systemAvailableBytes": 30000000000
+  }
+}
