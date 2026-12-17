@@ -84,6 +84,7 @@ final class FontDownloader {
         do {
             _ = try TypesetFonts.add(panel.urls)
             installed += 1
+            FontCache.refresh()
         } catch {
             lastError = error.localizedDescription
         }
@@ -109,6 +110,7 @@ final class FontDownloader {
         }
         if !failed.isEmpty { lastError = "字体下载失败 — " + failed.joined(separator: "；") }
         installed += 1
+        FontCache.refresh()
     }
 
     private func fetch(_ source: Source) async throws {
