@@ -35,7 +35,7 @@ public struct Watermark: Sendable, Equatable {
         ctx.fill(CGRect(x: 0, y: band - 1, width: w, height: 1))  // a hairline between page and band
 
         let size = CGFloat(band) * 0.5
-        let font = CTFontCreateWithName(fontName as CFString, size, nil)
+        let font = FontCache.font(fontName, size: size)
         let attrs: [CFString: Any] = [kCTFontAttributeName: font, kCTForegroundColorAttributeName: CGColor(gray: 0.45, alpha: 1)]
         let line = CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, text as CFString, attrs as CFDictionary))
         let bounds = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)

@@ -202,6 +202,6 @@ enum TypesetFonts {
     }
 
     static func isInstalled(_ name: String) -> Bool {
-        CTFontCopyPostScriptName(CTFontCreateWithName(name as CFString, 12, nil)) as String == name
+        FontCache.isInstalled(name)
     }
 }

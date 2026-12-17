@@ -163,7 +163,7 @@ final class FontDownloader {
             }
             if !started { finish(false) }
         }
-        guard ok, CTFontCopyPostScriptName(CTFontCreateWithName(font as CFString, 12, nil)) as String == font else {
+        guard ok, FontCache.isInstalled(font) else {
             throw DownloadError.notAvailable
         }
     }
