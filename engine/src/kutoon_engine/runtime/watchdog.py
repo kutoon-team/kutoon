@@ -1,6 +1,6 @@
 """Exit the engine when the app that launched it goes away.
 
-If the app crashes or is force-quit, macOS reparents us to launchd; without
+If the app crashes or is force-quit, the OS reparents us (launchd on macOS); without
 this watchdog the engine would linger holding several GB of model memory.
 """
 
@@ -11,6 +11,8 @@ import os
 import threading
 from collections.abc import Callable
 
+import psutil
+
 log = logging.getLogger(__name__)
 
 #: Grace period between asking the server to stop and forcing the process out.
@@ -18,13 +20,8 @@ FORCE_EXIT_AFTER_SECONDS = 3.0
 
 
 def _pid_alive(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:  # exists but owned by someone else
-        return True
-    return True
+    # Not os.kill(pid, 0): on Windows that terminates the process instead of probing it.
+    return psutil.pid_exists(pid)
 
 
 class ParentWatchdog:

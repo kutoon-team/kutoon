@@ -22,13 +22,13 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-import resource
 import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+import psutil
 from PIL import Image, ImageDraw
 
 from kutoon_engine.inpaint.clean import CONTEXT, GENERATIVE_MARGIN, SliceCanvas, _text_area, clean_chapter
@@ -264,6 +264,16 @@ def _sheets(rows: list[Image.Image], path: Path, per: int = 12) -> list[Path]:
     return out
 
 
+def _peak_memory() -> int:
+    """Peak resident memory of this process, in bytes."""
+    if sys.platform == "win32":
+        return psutil.Process().memory_info().peak_wset
+    import resource
+
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return peak if sys.platform == "darwin" else peak * 1024  # Linux reports KiB
+
+
 def run(bench: Path, label: str, against: str | None, generative: bool, only: str | None, resume: bool = False) -> dict:
     """Erase every case, keep the results (view windows) under runs/<label>/, then `assess`."""
     cases = [c for c in load(bench) if only is None or only in c.name or only in c.style]
@@ -277,7 +287,7 @@ def run(bench: Path, label: str, against: str | None, generative: bool, only: st
         t0 = time.perf_counter()
         Image.fromarray(view(erase(case, t), case.box)).save(out / f"{case.name}.png")
         seconds[case.name] = round(time.perf_counter() - t0, 1)
-        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**30  # bytes on macOS
+        peak = _peak_memory() / 2**30
         print(f"[{i}/{len(cases)}] {case.name} {seconds[case.name]}s peak {peak:.1f} GB", file=sys.stderr, flush=True)
     return assess(bench, label, against, cases, t, seconds)
 
