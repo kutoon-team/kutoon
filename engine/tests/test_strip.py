@@ -23,7 +23,7 @@ def chapter(tmp_path: Path) -> Path:
     _save(tmp_path / "ep1_10.webp", (100, 30), BLUE, "WEBP")
     _save(tmp_path / "ep1_1.png", (100, 40), RED)
     (tmp_path / ".hidden.png").write_bytes(b"ignored")
-    (tmp_path / "notes.txt").write_text("not an image")
+    (tmp_path / "notes.txt").write_text("not an image", encoding="utf-8")
     return tmp_path
 
 

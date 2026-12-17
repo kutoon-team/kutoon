@@ -1,0 +1,4 @@
+# Same bytes on every platform: the schema check and fixtures compare text exactly.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf

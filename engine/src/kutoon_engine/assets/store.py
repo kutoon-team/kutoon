@@ -85,7 +85,7 @@ class ModelSpec:
 
 
 def load_lock(text: str | None = None) -> dict[str, ModelSpec]:
-    raw = json.loads(text or resources.files(__package__).joinpath("models.lock.json").read_text())
+    raw = json.loads(text or resources.files(__package__).joinpath("models.lock.json").read_text(encoding="utf-8"))
     specs: dict[str, ModelSpec] = {}
     for name, entry in raw["models"].items():
         files = tuple(

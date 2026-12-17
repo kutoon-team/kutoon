@@ -166,11 +166,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd == "refset":
         rows = build_refset(args.chapter.resolve())
-        args.out.write_text(json.dumps(rows, ensure_ascii=False, indent=1))
+        args.out.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"{len(rows)} bubbles, {sum(1 for r in rows if not r['ref'].strip())} without reference text")
     elif args.cmd == "snapshot":
         data = snapshot(args.chapter_raw.resolve())
-        args.out.write_text(json.dumps(data, ensure_ascii=False))
+        args.out.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         print(f"{len(data)} translations")
     else:
         base = deepseek_client()
@@ -178,9 +178,9 @@ def main(argv: list[str] | None = None) -> int:
             print("set COMIC_DEEPSEEK_API_KEY", file=sys.stderr)
             return 2
         client = ChatClient(base=base.base, model="deepseek-reasoner", key=base.key, first_token=180, idle=90)
-        candidates = {p.stem: json.loads(p.read_text()) for p in args.candidates}
-        report = judge(json.loads(args.refset.read_text()), candidates, client)
-        args.out.write_text(json.dumps(report, ensure_ascii=False, indent=1))
+        candidates = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in args.candidates}
+        report = judge(json.loads(args.refset.read_text(encoding="utf-8")), candidates, client)
+        args.out.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"judged {report['judged']}/{report['items']}")
         for name, s in report["summary"].items():
             print(

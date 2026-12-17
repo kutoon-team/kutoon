@@ -34,11 +34,11 @@ def main(argv: list[str] | None = None) -> int:
     for name, text in render().items():
         path = args.out / name
         if args.check:
-            if not path.exists() or path.read_text() != text:
+            if not path.exists() or path.read_text(encoding="utf-8").replace("\r\n", "\n") != text:
                 stale.append(name)
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text)
+            path.write_text(text, encoding="utf-8", newline="\n")
             print(f"wrote {path}")
 
     if stale:

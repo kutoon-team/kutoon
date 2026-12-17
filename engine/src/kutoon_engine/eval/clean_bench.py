@@ -133,7 +133,7 @@ def add(bench: Path, chapter: Path, every: bool, per_style: int, numbers: set[in
             "style": style,
             "region": moved.model_dump(mode="json", by_alias=True),
         }
-        (folder / CASE_FILE).write_text(json.dumps(meta, ensure_ascii=False, indent=1))
+        (folder / CASE_FILE).write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
         added += 1
     return added
 
@@ -141,7 +141,7 @@ def add(bench: Path, chapter: Path, every: bool, per_style: int, numbers: set[in
 def load(bench: Path) -> list[Case]:
     cases = []
     for case_file in sorted(bench.glob(f"*/{CASE_FILE}")):
-        meta = json.loads(case_file.read_text())
+        meta = json.loads(case_file.read_text(encoding="utf-8"))
         region = ReviewRegion.model_validate(meta["region"])
         cases.append(Case(case_file.parent, region, meta["style"], meta["source"]))
     return cases
@@ -289,7 +289,7 @@ def assess(
     out = bench / "runs" / label
     if seconds is None:  # rescoring: keep the erase times of the run
         old = out / "report.json"
-        prev = json.loads(old.read_text())["results"] if old.exists() else {}
+        prev = json.loads(old.read_text(encoding="utf-8"))["results"] if old.exists() else {}
         seconds = {n: r.get("seconds", 0.0) for n, r in prev.items()}
     cases = [c for c in cases if (out / f"{c.name}.png").exists()]
     results: dict[str, dict] = {}
@@ -320,7 +320,7 @@ def assess(
 
     if against:
         ref_dir = bench / "runs" / against
-        ref = json.loads((ref_dir / "report.json").read_text())["results"]
+        ref = json.loads((ref_dir / "report.json").read_text(encoding="utf-8"))["results"]
         worse, better, rows = {}, {}, []
         for case in cases:
             if case.name not in ref:
@@ -340,7 +340,7 @@ def assess(
         report["better"] = better
         report["diff_sheets"] = [str(p) for p in _sheets(rows, out / f"vs_{against}.png")] if rows else []
 
-    (out / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1))
+    (out / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     return report
 
 

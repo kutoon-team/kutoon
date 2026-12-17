@@ -154,7 +154,7 @@ def test_store_bumps_revision_and_detects_conflicts(chapter: Path) -> None:
     assert store.load(layout).revision == 0
     first = store.update(layout, lambda d: d, base_revision=0)
     assert first.revision == 1
-    assert json.loads(RegionStore.path(chapter).read_text())["revision"] == 1
+    assert json.loads(RegionStore.path(chapter).read_text(encoding="utf-8"))["revision"] == 1
     with pytest.raises(RevisionConflict) as info:
         store.update(layout, lambda d: d, base_revision=0)
     assert info.value.current.revision == 1
