@@ -373,6 +373,8 @@ omlx（127.0.0.1:8999，模型 `Hy-MT2-7B-8bit`，本机无需 Key）；DeepSeek
 - [ ] 密钥改用 keyring（macOS 钥匙串 / Windows 凭据管理器），旧的钥匙串条目自动迁移。
 - [x] Windows 兼容（CI 发现，2026-12-16）：文本读写统一指定 UTF-8（Windows 默认是 ANSI 代码页，中文会出错）；用 `.gitattributes` 统一 LF 换行；看门狗改用 psutil 检查主程序是否存活（`os.kill(pid, 0)` 在 Windows 上会直接结束 App）；Unix 专用模块改为在平台判断里才导入；以上都有测试兜底。
 - [x] 排版字体卡死（CI 发现，2026-12-17）：多个线程同时首次加载字体会卡在系统字体服务；排版时按名字创建未下载的苹果按需字体（楷体 特粗、魏碑、行楷）会同步触发下载并无限等待。新增 `FontCache`：只创建已安装的字体（不触发下载），未安装时先用苹方显示；每种字体只在锁内创建一次；导入或下载字体后刷新。CI 三项（macOS 引擎、Windows 引擎、Mac App）全部通过。
+- [x] Windows 实测工具（2026-12-17）：`eval/windows_bench.py`（Mac 上 `pack` 导出测试包，Windows 上 `run`）+ `scripts/windows-bench.ps1` 一键运行（装 uv、按显卡下载固定版本 llama.cpp b13435 并校验、模型由 llama-server 下载、可选 CUDA 重画环境），结果打包发回。Mac 参照：PaddleOCR-VL-1.6 62/75 优于 Apple Vision 59/75；手写拟声词 GGUF 与 mlx-vlm 结果完全相同（21/28），速度快一倍。用法见 `docs/windows-bench.md`。
+- [ ] 用户在 Windows 测试机上运行实测，按结果确定 OCR、初译模型与量化、重画方案。
 - [ ] 新增 `/system/hardware`（检测结果 + 推荐档位）与档位配置接口。
 - [ ] CI：GitHub Actions 的 windows-latest 和 macos-latest 跑引擎测试。
 - 验收：Windows 上能用命令行或 HTTP 接口跑完整话流程（检测 → 识别 → 初译 → 润色 → 去字）；用户在 Windows 实机试一次。
