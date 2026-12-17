@@ -372,6 +372,7 @@ omlx（127.0.0.1:8999，模型 `Hy-MT2-7B-8bit`，本机无需 Key）；DeepSeek
 - [x] CI：`.github/workflows/ci.yml`，引擎在 macos-15 与 windows-latest 上跑 lint、schema 检查、测试；App 在 macOS 上跑 EngineKit 测试。系统 OCR 用渲染的英文行做跨平台实测。
 - [ ] 密钥改用 keyring（macOS 钥匙串 / Windows 凭据管理器），旧的钥匙串条目自动迁移。
 - [x] Windows 兼容（CI 发现，2026-12-16）：文本读写统一指定 UTF-8（Windows 默认是 ANSI 代码页，中文会出错）；用 `.gitattributes` 统一 LF 换行；看门狗改用 psutil 检查主程序是否存活（`os.kill(pid, 0)` 在 Windows 上会直接结束 App）；Unix 专用模块改为在平台判断里才导入；以上都有测试兜底。
+- [x] 排版字体卡死（CI 发现，2026-12-17）：多个线程同时首次加载字体会卡在系统字体服务；排版时按名字创建未下载的苹果按需字体（楷体 特粗、魏碑、行楷）会同步触发下载并无限等待。新增 `FontCache`：只创建已安装的字体（不触发下载），未安装时先用苹方显示；每种字体只在锁内创建一次；导入或下载字体后刷新。CI 三项（macOS 引擎、Windows 引擎、Mac App）全部通过。
 - [ ] 新增 `/system/hardware`（检测结果 + 推荐档位）与档位配置接口。
 - [ ] CI：GitHub Actions 的 windows-latest 和 macos-latest 跑引擎测试。
 - 验收：Windows 上能用命令行或 HTTP 接口跑完整话流程（检测 → 识别 → 初译 → 润色 → 去字）；用户在 Windows 实机试一次。
