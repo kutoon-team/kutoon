@@ -564,3 +564,27 @@ struct DetectRequest: Encodable {
     var path: String
     var restoreDeleted: Bool
 }
+
+// MARK: Optional components (models)
+
+/// A downloadable model: core ones the workflow needs, optional ones installed from Settings.
+public struct ComponentInfo: Codable, Sendable, Equatable, Identifiable {
+    public var id: String
+    public var title: String
+    public var description: String
+    public var license: String
+    /// Bytes to download.
+    public var size: Int
+    public var installed: Bool
+    public var optional: Bool
+    /// Runs on this computer's platform.
+    public var supported: Bool
+}
+
+public struct ModelsState: Codable, Sendable, Equatable {
+    public var models: [ComponentInfo]
+}
+
+struct ModelRequest: Encodable {
+    var id: String
+}

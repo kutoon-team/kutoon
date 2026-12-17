@@ -10,8 +10,9 @@ requires-python = ">=3.12"
 dependencies = [
     "certifi>=2026.10.23",
     "fastapi>=0.162.0",
-    "mflux>=0.24,<0.25",
-    "mlx-vlm>=0.7.12",
+    # Apple Silicon only (MLX): the generative redraw and the handwriting reader.
+    "mflux>=0.24,<0.25; sys_platform == 'darwin'",
+    "mlx-vlm>=0.7.12; sys_platform == 'darwin'",
     "numpy>=2.5.4",
     "onnxruntime>=1.31.1",
     "opencc-python-reimplemented>=0.1.7",
@@ -19,8 +20,18 @@ dependencies = [
     "pillow>=13.0.0",
     "psutil>=7.2.2",
     "pydantic>=2.14.2",
-    "pyobjc-framework-quartz>=13.0",
-    "pyobjc-framework-vision>=13.0",
+    # Apple Vision OCR (macOS) / the system OCR of Windows (Windows.Media.Ocr).
+    "pyobjc-framework-quartz>=13.0; sys_platform == 'darwin'",
+    "pyobjc-framework-vision>=13.0; sys_platform == 'darwin'",
+    "winrt-runtime>=3.2; sys_platform == 'win32'",
+    "winrt-Windows.Media.Ocr>=3.2; sys_platform == 'win32'",
+    "winrt-Windows.Globalization>=3.2; sys_platform == 'win32'",
+    "winrt-Windows.Graphics.Imaging>=3.2; sys_platform == 'win32'",
+    "winrt-Windows.Storage.Streams>=3.2; sys_platform == 'win32'",
+    "winrt-Windows.Foundation>=3.2; sys_platform == 'win32'",
+    "winrt-Windows.Foundation.Collections>=3.2; sys_platform == 'win32'",
+    # The text segmentation model (TorchScript); on macOS it comes with mflux.
+    "torch>=2.6; sys_platform == 'win32'",
     "uvicorn[standard]>=0.54.0",
 ]
 
@@ -56,6 +67,6 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 "**/prompts.py" = ["E501"]
 
 [tool.uv]
-# The engine is macOS-only (Apple Vision OCR, MLX models); resolving for Linux pulls CUDA builds
-# of mlx that conflict between mlx-vlm and mflux.
-environments = ["sys_platform == 'darwin'"]
+# macOS (Apple Silicon) and Windows. Linux is not a target: resolving for it pulls CUDA builds of
+# mlx that conflict between mlx-vlm and mflux.
+environments = ["sys_platform == 'darwin'", "sys_platform == 'win32'"]

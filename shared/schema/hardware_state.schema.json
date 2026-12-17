@@ -1,0 +1,105 @@
+{
+  "$defs": {
+    "GpuInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "apple",
+            "nvidia",
+            "other"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "memoryGb": {
+          "description": "Video memory (unified memory on Apple Silicon).",
+          "title": "Memorygb",
+          "type": "number"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "memoryGb",
+        "kind"
+      ],
+      "title": "GpuInfo",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "This computer and the tier recommended for it; the user decides (Settings).",
+  "properties": {
+    "arch": {
+      "title": "Arch",
+      "type": "string"
+    },
+    "cpu": {
+      "title": "Cpu",
+      "type": "string"
+    },
+    "gpu": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/GpuInfo"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "localDraft": {
+      "description": "Recommended: the local translation model.",
+      "title": "Localdraft",
+      "type": "boolean"
+    },
+    "localRedraw": {
+      "description": "Recommended: the generative redraw on this computer.",
+      "title": "Localredraw",
+      "type": "boolean"
+    },
+    "memoryGb": {
+      "title": "Memorygb",
+      "type": "number"
+    },
+    "os": {
+      "title": "Os",
+      "type": "string"
+    },
+    "reasons": {
+      "description": "Why, in the user's language.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Reasons",
+      "type": "array"
+    },
+    "tier": {
+      "description": "Recommended tier.",
+      "enum": [
+        "high",
+        "standard",
+        "light"
+      ],
+      "title": "Tier",
+      "type": "string"
+    }
+  },
+  "required": [
+    "os",
+    "arch",
+    "cpu",
+    "memoryGb",
+    "gpu",
+    "tier",
+    "reasons",
+    "localDraft",
+    "localRedraw"
+  ],
+  "title": "HardwareState",
+  "type": "object"
+}

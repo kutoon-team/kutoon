@@ -83,7 +83,8 @@
         "draft",
         "polish",
         "clean",
-        "patch"
+        "patch",
+        "install"
       ],
       "title": "Kind",
       "type": "string"

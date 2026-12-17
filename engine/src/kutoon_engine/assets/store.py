@@ -6,6 +6,8 @@ import hashlib
 import json
 import logging
 import os
+import shutil
+import sys
 import urllib.error
 import urllib.request
 from collections.abc import Callable
@@ -67,6 +69,19 @@ class ModelSpec:
     license: str
     source: str
     files: tuple[FileSpec, ...]
+    title: str = ""
+    #: Not needed for the core workflow: installed on request (Settings → 可选组件).
+    optional: bool = False
+    #: `sys.platform` values it runs on; empty = everywhere.
+    platforms: tuple[str, ...] = ()
+
+    @property
+    def size(self) -> int:
+        return sum(f.size for f in self.files)
+
+    @property
+    def supported(self) -> bool:
+        return not self.platforms or sys.platform in self.platforms
 
 
 def load_lock(text: str | None = None) -> dict[str, ModelSpec]:
@@ -83,6 +98,9 @@ def load_lock(text: str | None = None) -> dict[str, ModelSpec]:
             license=entry["license"],
             source=entry["source"],
             files=files,
+            title=entry.get("title", name),
+            optional=bool(entry.get("optional", False)),
+            platforms=tuple(entry.get("platforms", ())),
         )
     return specs
 
@@ -123,11 +141,17 @@ class ModelStore:
             raise AssetError(f"model {model!r} is not installed: run `python -m kutoon_engine.assets fetch {model}`")
         return self.path(model, file)
 
+    def remove(self, model: str) -> None:
+        """Deletes an installed model's folder (only its own files)."""
+        folder = self.root / self.spec(model).name
+        if folder.is_dir():
+            shutil.rmtree(folder)
+
     def fetch(self, model: str, progress: Progress | None = None) -> None:
         for spec in self.spec(model).files:
-            self._fetch_file(model, spec, progress)
+            self.fetch_file(model, spec, progress)
 
-    def _fetch_file(self, model: str, spec: FileSpec, progress: Progress | None) -> None:
+    def fetch_file(self, model: str, spec: FileSpec, progress: Progress | None) -> None:
         final = self.path(model, spec.name)
         if final.is_file() and final.stat().st_size == spec.size:
             return

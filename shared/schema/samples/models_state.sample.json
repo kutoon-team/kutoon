@@ -1,0 +1,14 @@
+{
+  "models": [
+    {
+      "id": "ko-hand-ocr-vl",
+      "title": "手写拟声词识别",
+      "description": "Korean handwriting OCR VLM, run with mlx-vlm.",
+      "license": "Apache-2.0",
+      "size": 1364000000,
+      "installed": false,
+      "optional": true,
+      "supported": true
+    }
+  ]
+}

@@ -155,6 +155,19 @@ public struct EngineClient: Sendable {
         try await post("chapters/detect", body: DetectRequest(path: path, restoreDeleted: restoreDeleted))
     }
 
+    public func models() async throws(EngineError) -> ModelsState {
+        try await get("models")
+    }
+
+    /// Downloads and verifies an optional component; progress comes through `jobEvents`.
+    public func installModel(_ id: String) async throws(EngineError) -> JobStatus {
+        try await post("models/install", body: ModelRequest(id: id))
+    }
+
+    public func removeModel(_ id: String) async throws(EngineError) -> ModelsState {
+        try await post("models/remove", body: ModelRequest(id: id))
+    }
+
     public func job(id: String) async throws(EngineError) -> JobStatus {
         try await get("jobs/\(id)")
     }

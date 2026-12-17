@@ -2,6 +2,8 @@
  "version": 1,
  "models": {
   "ctbd-rtdetr-v2": {
+   "title": "气泡与文字检测",
+   "optional": false,
    "description": "Comic text & bubble detector, RT-DETR-v2 r50vd, FP32 ONNX. Classes: bubble, text_bubble, text_free.",
    "license": "Apache-2.0",
    "source": "https://huggingface.co/ogkalu/comic-text-and-bubble-detector",
@@ -16,6 +18,8 @@
    }
   },
   "ctbd-v4-s-int8": {
+   "title": "气泡与文字检测（轻量）",
+   "optional": false,
    "description": "Same repo, undocumented 'detector-v4-s' INT8 ONNX (smaller, newer). Evaluated against ctbd-rtdetr-v2.",
    "license": "Apache-2.0",
    "source": "https://huggingface.co/ogkalu/comic-text-and-bubble-detector",
@@ -30,6 +34,8 @@
    }
   },
   "lama-fp32": {
+   "title": "去字修补（LaMa）",
+   "optional": false,
    "description": "LaMa (big-lama) inpainting, ONNX fp32, fixed 512x512 input. Used for text on artwork (SFX, captions).",
    "license": "Apache-2.0",
    "source": "https://huggingface.co/Carve/LaMa-ONNX",
@@ -44,6 +50,11 @@
    }
   },
   "ko-hand-ocr-vl": {
+   "title": "手写拟声词识别",
+   "optional": true,
+   "platforms": [
+    "darwin"
+   ],
    "description": "Korean handwriting OCR VLM (Qwen3.5-0.8B fine-tune, pruned vocab), run with mlx-vlm. Reads hand-drawn SFX that Apple Vision misses: 17/31 exact, 82% jamo similarity on 第01话 (2026-11-04).",
    "license": "Apache-2.0",
    "source": "https://huggingface.co/localdeel/ko-hand-ocr-vl",
@@ -135,6 +146,11 @@
    }
   },
   "flux2-klein-4b-4bit": {
+   "title": "生成式重画（FLUX.2 Klein）",
+   "optional": true,
+   "platforms": [
+    "darwin"
+   ],
    "description": "FLUX.2 [klein] 4B, 4-bit MLX (mflux). Generative text removal for lettering drawn on artwork (SFX, captions): redraws hair, liquids, patterns that LaMa smears (1_1화 #15, 作品W1 #62, 2026-11-06). ~5 s per region, ~3.5 GB peak.",
    "license": "Apache-2.0",
    "source": "https://huggingface.co/Runpod/FLUX.2-klein-4B-mflux-4bit",
@@ -233,6 +249,8 @@
    }
   },
   "comic-text-mask": {
+   "title": "文字分割（去字质量检查）",
+   "optional": false,
    "description": "Comic text segmentation (U-Net, resnet18, TorchScript with normalisation baked in, 384 input): pixel text masks for 去字. Used when it finds the letters and the hand-made mask over-reaches (gradient letters with glows, titles, text over busy art). Misses dark-on-dark, light-on-cream and outline-only letters (2026-11-06).",
    "license": "MIT",
    "source": "https://huggingface.co/TareHimself/comic-text-mask",

@@ -25,9 +25,10 @@ from kutoon_engine.inpaint.patch import HISTORY_DIR
 from kutoon_engine.language import SOURCES, convert, convert_any
 from kutoon_engine.llm import ChatClient, LLMRejected, LLMUnavailable, deepseek_client, polish_client
 from kutoon_engine.llm.gemini import SfxAnswer, gemini_client
-from kutoon_engine.ocr import looks_like_sfx, recognize_region
+from kutoon_engine.ocr import looks_like_sfx, recognize_region, system_recognizer
 from kutoon_engine.ocr.vision import ENGINE_NAME as OCR_ENGINE
-from kutoon_engine.ocr.vision import Recognizer, VisionRecognizer, VisionUnavailable
+from kutoon_engine.ocr.vision import Recognizer, VisionUnavailable
+from kutoon_engine.ocr.windows import WindowsOcrUnavailable
 from kutoon_engine.review.edits import apply_ops
 from kutoon_engine.review.merge import merge_detection
 from kutoon_engine.review.store import RegionStore, layout_hash
@@ -177,7 +178,7 @@ class ChapterService:
         self.assets = assets or ModelStore()
         self._detector: RtDetrDetector | None = None
         self._detector_lock = threading.Lock()
-        self._recognizer_factory = recognizer_factory or VisionRecognizer
+        self._recognizer_factory = recognizer_factory or system_recognizer
         self._recognizers: dict[tuple[str, ...], Recognizer] = {}
         self._deepseek_factory = deepseek_factory or deepseek_client
         # Polish has its own model (thinking by default); a test's fake DeepSeek serves both.
@@ -276,7 +277,7 @@ class ChapterService:
             if languages not in self._recognizers:
                 try:
                     self._recognizers[languages] = self._recognizer_factory(languages)
-                except VisionUnavailable as exc:
+                except (VisionUnavailable, WindowsOcrUnavailable) as exc:
                     self.models.set_state(OCR_ENGINE, ModelState.FAILED)
                     raise JobFailure(ErrorCode.UNSUPPORTED, str(exc)) from None
                 self.models.set_state(OCR_ENGINE, ModelState.READY)
@@ -316,8 +317,11 @@ class ChapterService:
         """The SFX reader, or None when its model is not installed (OCR then works as before)."""
         from kutoon_engine.ocr.handwriting import MODEL_NAME, HandwritingReader
 
+        if not self.assets.spec(MODEL_NAME).supported:  # MLX: Apple Silicon only
+            return None
         if not self.assets.is_installed(MODEL_NAME):
-            log.warning("%s not installed: hand-drawn SFX are left to the polish step", MODEL_NAME)
+            # Optional (Settings → 可选组件): Gemini reads the SFX; without it polish guesses them.
+            log.info("%s not installed: hand-drawn SFX are left to Gemini / the polish step", MODEL_NAME)
             return None
         return HandwritingReader(self.assets.path(MODEL_NAME, "config.json").parent)
 
@@ -811,6 +815,8 @@ class ChapterService:
         if self._generative_factory is not None:
             return self._generative_factory
         if os.environ.get(CLEAN_GENERATIVE_ENV, "1").strip() == "0":
+            return None
+        if not self.assets.spec(MODEL).supported:  # MLX: Apple Silicon only
             return None
         if not self.assets.is_installed(MODEL):
             log.warning("generative eraser %s not installed; LaMa only", MODEL)

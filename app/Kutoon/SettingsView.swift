@@ -143,6 +143,7 @@ struct SettingsView: View {
             } header: {
                 Text("去字")
             }
+            ComponentsSection()
             Section {
                 HStack {
                     Text(modelsDirty ? "模型设置已修改，重启引擎后生效" : "当前引擎正在使用上面的设置")

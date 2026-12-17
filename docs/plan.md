@@ -364,7 +364,11 @@ omlx（127.0.0.1:8999，模型 `Hy-MT2-7B-8bit`，本机无需 Key）；DeepSeek
   - 本地翻译：omlx（Mac）/ Ollama、LM Studio（Windows），都走 OpenAI 兼容接口；
   - 生成式重画：mflux / MLX（Mac）/ diffusers + CUDA（Windows）/ 关闭；
   - 手写拟声词：mlx-vlm（Mac）/ 交给 Gemini（Windows）。
-- [ ] 依赖分平台：pyobjc、mlx 只在 macOS 安装（pyproject 环境标记）。
+- [x] 依赖分平台：pyobjc、mflux、mlx-vlm 只在 macOS 安装；Windows 装 winrt OCR 绑定和 torch；`uv lock` 同时解析 macOS 与 Windows（2026-12-16）。
+- [x] OCR 后端：`ocr.system_recognizer` 按系统选 Apple Vision / Windows.Media.Ocr（`ocr/windows.py`，系统自带、无需模型；缺语言包时提示去「设置 → 时间和语言」添加）。Windows OCR 不给置信度，统一记 0.9。RapidOCR（PP-OCRv5）在第 1 话评测丢字较多，仅作备选。
+- [x] 可选组件：模型锁文件标注 `optional`、`platforms`、中文名；`GET /models`、`POST /models/install`（任务，进度按字节）、`POST /models/remove`（必需组件不能删）；App 设置「可选组件」一节，可安装、删除、看进度。手写拟声词识别（ko-hand-ocr-vl）和生成式重画（FLUX.2 Klein）为可选，默认不装，只支持 macOS（用户决定，2026-12-16）。
+- [x] 硬件检测与推荐：`GET /system/hardware`（`runtime/hardware.py`）检测系统、芯片或 NVIDIA 显卡、内存，推荐 高性能 / 标准 / 轻量 并给出理由；本机 Apple M5 Pro 48GB → 高性能。
+- [x] CI：`.github/workflows/ci.yml`，引擎在 macos-15 与 windows-latest 上跑 lint、schema 检查、测试；App 在 macOS 上跑 EngineKit 测试。系统 OCR 用渲染的英文行做跨平台实测。
 - [ ] 密钥改用 keyring（macOS 钥匙串 / Windows 凭据管理器），旧的钥匙串条目自动迁移。
 - [ ] 路径、换行、文件锁、子进程等 Windows 兼容问题排查。
 - [ ] 新增 `/system/hardware`（检测结果 + 推荐档位）与档位配置接口。
