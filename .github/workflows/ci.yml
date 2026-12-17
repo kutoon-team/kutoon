@@ -47,6 +47,24 @@ jobs:
       - name: Engine environment (the integration tests start the engine)
         working-directory: engine
         run: uv sync --locked
+      - name: Build EngineKit tests
+        working-directory: app/EngineKit
+        run: swift build --build-tests
       - name: EngineKit tests
         working-directory: app/EngineKit
-        run: swift test
+        # A pty keeps the test output streaming; if the run hangs, the thread stacks of the test
+        # process are printed before failing, so the cause shows in the log.
+        run: |
+          script -q /dev/null swift test --skip-build > test.log 2>&1 &
+          runner=$!
+          for _ in $(seq 1 300); do kill -0 $runner 2>/dev/null || break; sleep 1; done
+          if kill -0 $runner 2>/dev/null; then
+            cat test.log
+            echo "::error::EngineKit tests still running after 5 minutes; thread stacks follow"
+            for pid in $(pgrep -f swiftpm-testing-helper; pgrep -f EngineKitPackageTests); do sample "$pid" 3 2>/dev/null | head -400; done
+            ps -axo pid,ppid,etime,command | grep -E "kutoon|swift|xctest|python" | grep -v grep
+            exit 1
+          fi
+          wait $runner; status=$?
+          cat test.log
+          exit $status
