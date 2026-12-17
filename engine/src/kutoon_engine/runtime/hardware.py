@@ -122,7 +122,8 @@ def recommend(hw: Hardware) -> Recommendation:
             return Recommendation(
                 "standard",
                 (
-                    f"{gpu.name}（{gpu.memory_gb:.0f}GB 显存）：本地初译和去字可用显卡加速；生成式重画显存不足，改用 LaMa 或 Nano Banana",
+                    f"{gpu.name}（{gpu.memory_gb:.0f}GB 显存）：本地初译和去字可用显卡加速；"
+                    "生成式重画显存不足，改用 LaMa 或 Nano Banana",
                 ),
                 True,
                 False,
