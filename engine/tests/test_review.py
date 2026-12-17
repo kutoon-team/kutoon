@@ -335,7 +335,7 @@ def test_series_lists_chapters_in_natural_order_with_progress(tmp_path) -> None:
     state = series_state(str(work / "第2话" / "raw"))  # any chapter folder finds its work
     assert state.title == "作品"
     assert [c.title for c in state.chapters] == ["第1话", "第2话", "第10话"]
-    assert state.chapters[1].path.endswith("第2话/raw"), "raw/ is used, ref/ is not"
+    assert Path(state.chapters[1].path).parts[-2:] == ("第2话", "raw"), "raw/ is used, ref/ is not"
     assert state.chapters[0].exported_at is not None and not state.chapters[0].detected
 
 
