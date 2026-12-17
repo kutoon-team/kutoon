@@ -360,17 +360,18 @@ omlx（127.0.0.1:8999，模型 `Hy-MT2-7B-8bit`，本机无需 Key）；DeepSeek
 ### 阶段与验收
 **P1 引擎跨平台**（Mac 版照常可用）
 - [ ] 平台相关能力抽成可替换后端，按系统和档位选择：
-  - OCR：Apple Vision（Mac）/ PaddleOCR 韩文（Windows，也可在 Mac 上作为备选）；
-  - 本地翻译：omlx（Mac）/ Ollama、LM Studio（Windows），都走 OpenAI 兼容接口；
+  - OCR：Apple Vision（Mac）/ Windows.Media.Ocr（Windows 基线），效果不够再换 PaddleOCR-VL-1.6（由实机对比决定）；
+  - 本地翻译：omlx（Mac）/ 内置 llama.cpp 的 llama-server（Windows，NVIDIA 用 CUDA 版，AMD / Intel 用 Vulkan 版；也可连用户自己的 Ollama），都走 OpenAI 兼容接口；同时评测 Hy-MT3-7B；
   - 生成式重画：mflux / MLX（Mac）/ diffusers + CUDA（Windows）/ 关闭；
-  - 手写拟声词：mlx-vlm（Mac）/ 交给 Gemini（Windows）。
+  - 手写拟声词：mlx-vlm（Mac）/ 同一模型的官方 GGUF 跑在 llama-server 上（Windows）；两边都是可选组件。
+  - 选型依据与实机原型清单见 `docs/windows-backends.md`（2026-12-16 调研）。
 - [x] 依赖分平台：pyobjc、mflux、mlx-vlm 只在 macOS 安装；Windows 装 winrt OCR 绑定和 torch；`uv lock` 同时解析 macOS 与 Windows（2026-12-16）。
 - [x] OCR 后端：`ocr.system_recognizer` 按系统选 Apple Vision / Windows.Media.Ocr（`ocr/windows.py`，系统自带、无需模型；缺语言包时提示去「设置 → 时间和语言」添加）。Windows OCR 不给置信度，统一记 0.9。RapidOCR（PP-OCRv5）在第 1 话评测丢字较多，仅作备选。
 - [x] 可选组件：模型锁文件标注 `optional`、`platforms`、中文名；`GET /models`、`POST /models/install`（任务，进度按字节）、`POST /models/remove`（必需组件不能删）；App 设置「可选组件」一节，可安装、删除、看进度。手写拟声词识别（ko-hand-ocr-vl）和生成式重画（FLUX.2 Klein）为可选，默认不装，只支持 macOS（用户决定，2026-12-16）。
 - [x] 硬件检测与推荐：`GET /system/hardware`（`runtime/hardware.py`）检测系统、芯片或 NVIDIA 显卡、内存，推荐 高性能 / 标准 / 轻量 并给出理由；本机 Apple M5 Pro 48GB → 高性能。
 - [x] CI：`.github/workflows/ci.yml`，引擎在 macos-15 与 windows-latest 上跑 lint、schema 检查、测试；App 在 macOS 上跑 EngineKit 测试。系统 OCR 用渲染的英文行做跨平台实测。
 - [ ] 密钥改用 keyring（macOS 钥匙串 / Windows 凭据管理器），旧的钥匙串条目自动迁移。
-- [ ] 路径、换行、文件锁、子进程等 Windows 兼容问题排查。
+- [x] Windows 兼容（CI 发现，2026-12-16）：文本读写统一指定 UTF-8（Windows 默认是 ANSI 代码页，中文会出错）；用 `.gitattributes` 统一 LF 换行；看门狗改用 psutil 检查主程序是否存活（`os.kill(pid, 0)` 在 Windows 上会直接结束 App）；Unix 专用模块改为在平台判断里才导入；以上都有测试兜底。
 - [ ] 新增 `/system/hardware`（检测结果 + 推荐档位）与档位配置接口。
 - [ ] CI：GitHub Actions 的 windows-latest 和 macos-latest 跑引擎测试。
 - 验收：Windows 上能用命令行或 HTTP 接口跑完整话流程（检测 → 识别 → 初译 → 润色 → 去字）；用户在 Windows 实机试一次。
@@ -452,7 +453,7 @@ omlx（127.0.0.1:8999，模型 `Hy-MT2-7B-8bit`，本机无需 Key）；DeepSeek
 
 ### 发布质量
 - [ ] 语义化版本，配更新日志。
-- [ ] 安装包签名：Windows 代码签名；macOS 签名并公证。
+- [ ] 安装包签名：Windows 代码签名（Smart App Control 会拦截没签名的 .pyd / DLL，内嵌 Python 的每个二进制都要签；Azure Artifact Signing 对主体有地区要求，否则用 OV 证书）；macOS 签名并公证。
 - [ ] 两个平台的 CI 全绿才能发布；崩溃日志本地保存，不做未经同意的遥测。
 - [ ] 界面国际化：先中文，留出英文等语言的扩展。
 
@@ -463,7 +464,7 @@ omlx（127.0.0.1:8999，模型 `Hy-MT2-7B-8bit`，本机无需 Key）；DeepSeek
 目标（用户决定，2026-12-06）：在韩漫之外支持日漫，原文为日文，译文为中文（英文译文另议）。
 
 - [ ] 检测：确认现有检测模型对日漫（竖排气泡、网点背景、手写拟声词）的召回率，用回归集评估。
-- [ ] OCR：Mac 用 Vision（ja），Windows 用 manga-ocr（Apache-2.0，针对漫画竖排日文）；竖排文本按阅读方向整理成句。
+- [ ] OCR：Mac 用 Vision（ja），Windows 首选 Baberu OCR（Apache-2.0，ONNX，JMangaBench 94.9%），manga-ocr ONNX 版作备选；竖排文本按阅读方向整理成句。
 - [ ] 阅读方向：日漫按页从右往左读，单页漫画（不是条漫）要支持分页模式，区域按从右往左、从上往下编号。
 - [ ] 竖排排版：中文竖排、标点的竖排形式（句号、引号、省略号、破折号）、!? 纵中横；字号二分与气泡形状照常适用（参考 M3 竖排条目）。
 - [ ] 翻译：Hy-MT2 和 DeepSeek 都支持日文；润色提示词补日漫的人称、敬语、语气词规则；术语提取加日文名的读音规则。
