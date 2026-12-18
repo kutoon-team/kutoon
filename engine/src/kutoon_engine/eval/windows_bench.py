@@ -308,7 +308,8 @@ class LlamaServer:
 
     def __enter__(self) -> LlamaServer:
         args = [str(self.exe), "-hf", self.model, "--host", "127.0.0.1", "--port", str(self.port)]
-        args += ["-c", str(self.context), "-ngl", "999", "--jinja", "--no-webui"]
+        # Layers on the GPU: llama.cpp fits them to the free video memory (-ngl auto, --fit on).
+        args += ["-c", str(self.context), "--jinja", "--no-webui"]
         self.proc = subprocess.Popen(
             args,
             stdout=self.log.open("w", encoding="utf-8"),
@@ -355,6 +356,22 @@ class LlamaServer:
         with urllib.request.urlopen(request, timeout=600) as r:
             data = json.loads(r.read())
         return data["choices"][0]["message"]["content"] or "", data.get("timings") or {}
+
+
+def llama_devices(exe: Path) -> list[str]:
+    """The GPUs llama.cpp can use here (empty: CPU only)."""
+    try:
+        out = subprocess.run(
+            [str(exe), "--list-devices"],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return [f"<错误：{exc}>"]
+    text = out.stdout + out.stderr
+    return [line.strip() for line in text.splitlines() if re.match(r"\s+\S+: ", line) and "MiB" in line]
 
 
 def _image_content(png: bytes, prompt: str) -> list[dict]:
@@ -643,7 +660,12 @@ def summary(report: dict) -> str:
     if "error" in report.get("llm", {}):
         lines += ["## 本地初译", "", f"- 失败：{report['llm']['error']}", ""]
     elif "llm" in report:
-        lines += ["## 本地初译", "", "| 模型 | 生成速度 | 读入速度 | 显存 | 40 句耗时 |", "|---|---|---|---|---|"]
+        lines += [
+            "## 本地初译",
+            "",
+            "| 模型 | 生成速度 | 读入速度 | 显存 | 显卡层数 | 40 句耗时 |",
+            "|---|---|---|---|---|---|",
+        ]
         for name, r in report["llm"].items():
             if "error" in r:
                 lines.append(f"| {name} | 失败：{r['error'][:80]} | | | |")
@@ -683,7 +705,8 @@ def run(pack_path: Path, out: Path, stages: tuple[str, ...], llama: Path | None,
         manifest = json.loads(z.read("manifest.json"))
         report["chapter"] = manifest["chapter"]
         if llama is not None:
-            report["llama"] = {"build": LLAMA_BUILD, "path": str(llama)}
+            report["llama"] = {"build": LLAMA_BUILD, "path": str(llama), "devices": llama_devices(llama)}
+            print("llama.cpp 可用设备：" + ("; ".join(report["llama"]["devices"]) or "只有 CPU"), flush=True)
         for stage in stages:
             print(f"== {stage}", flush=True)
             started = time.perf_counter()
