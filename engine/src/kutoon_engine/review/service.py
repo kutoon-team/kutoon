@@ -64,7 +64,7 @@ from kutoon_engine.schemas import (
 )
 from kutoon_engine.sfx import SfxDictionaryStore
 from kutoon_engine.strip import StripReader, build_layout
-from kutoon_engine.translate import draft_region, mlx_client
+from kutoon_engine.translate import draft_region, installed_draft_model
 from kutoon_engine.translate.draft import local_draft_enabled
 from kutoon_engine.translate.polish import is_sfx
 from kutoon_engine.work import WorkStore
@@ -188,7 +188,7 @@ class ChapterService:
         self._polish_factory = polish_factory or deepseek_factory or polish_client
         # Sound effects are read and translated by Gemini looking at the picture when a key is set.
         self._gemini_factory = gemini_factory if gemini_factory is not None else gemini_client
-        self._mlx_factory = mlx_factory or mlx_client
+        self._mlx_factory = mlx_factory  # tests inject a fake draft client; else the bundled model
         self.glossaries = glossaries or GlossaryStore()
         self._handwriting_factory = handwriting_factory or self._default_handwriting
         self.sfx = sfx or SfxDictionaryStore()
@@ -547,6 +547,34 @@ class ChapterService:
             and not region.draft_edited
         )
 
+    @contextlib.contextmanager
+    def _draft_client(self, model: str | None, *, enabled: bool, ctx: JobContext):
+        """A chat client for the drafts: the bundled llama.cpp serving `model` for this job only."""
+        if not enabled:
+            yield None
+            return
+        if self._mlx_factory is not None:
+            yield self._mlx_factory()
+            return
+        from kutoon_engine.runtime.llama import LlamaError, LlamaServer
+
+        spec = self.assets.spec(model)
+        file = spec.files[0].name
+        ctx.progress("loadModel", 0, 0)
+        server = LlamaServer(
+            self.assets.runtime_path(spec.runtime),
+            self.assets.path(model, file),
+            log_file=self.assets.llama_dir / f"{model}.log",
+        )
+        try:
+            server.__enter__()
+        except LlamaError as exc:
+            raise JobFailure(ErrorCode.UPSTREAM, f"本地初译模型启动失败：{exc}") from exc
+        try:
+            yield ChatClient(base=server.url + "/v1", model=Path(file).stem, key=None, first_token=120.0)
+        finally:
+            server.__exit__(None, None, None)
+
     def start_draft(self, path: str, concurrency: int = 2, region_ids: list[str] | None = None) -> JobStatus:
         """Draft every region with source text, or just `region_ids` (redone even if edited by hand)."""
         only = set(region_ids) if region_ids else None
@@ -555,7 +583,13 @@ class ChapterService:
         # Without the local model the dialogue is left to polish (DeepSeek translates it directly);
         # the draft step then only has Gemini read the sound effects.
         local = local_draft_enabled()
-        client = self._mlx_factory() if local else None
+        draft_model = installed_draft_model(self.assets) if local and self._mlx_factory is None else None
+        if local and self._mlx_factory is None and draft_model is None:
+            raise JobFailure(
+                ErrorCode.NOT_CONFIGURED,
+                "本地初译模型还没安装：在「设置 → 可选组件」安装 Hy-MT3-7B，或把初译方式改成「跳过初译」",
+            )
+        client_ref: list[ChatClient | None] = [None]
 
         def run(ctx: JobContext) -> None:
             from concurrent.futures import ThreadPoolExecutor
@@ -596,7 +630,7 @@ class ChapterService:
             def work(index: int):
                 region = regions[index]
                 previous = [r for r in regions[max(0, index - 3) : index] if r.source_text and not r.sfx_hint]
-                return region, draft_region(client, region, previous, glossary)
+                return region, draft_region(client_ref[0], region, previous, glossary)
 
             def ask_gemini(region):
                 close, scene = gemini_views(reader, region)
@@ -614,9 +648,11 @@ class ChapterService:
 
             reader = StripReader(layout)
             with (
+                self._draft_client(draft_model, enabled=local and bool(todo), ctx=ctx) as client,
                 ThreadPoolExecutor(max_workers=GEMINI_PARALLEL) as sfx_pool,
                 ThreadPoolExecutor(max_workers=max(1, concurrency)) as pool,
             ):
+                client_ref[0] = client
                 sfx_futures = [sfx_pool.submit(ask_gemini, r) for r in sfx_todo]
                 for region, result in pool.map(work, todo):
                     results[region.id] = (result.text, region.source_text)
@@ -628,7 +664,9 @@ class ChapterService:
                     if answer is not None:
                         sfx_results[region.id] = answer
             if todo and all(text is None for text, _ in results.values()) and not sfx_results:
-                raise JobFailure(ErrorCode.UPSTREAM, "本地翻译服务没有返回结果（检查 omlx 是否运行、模型是否已加载）")
+                raise JobFailure(
+                    ErrorCode.UPSTREAM, "本地初译模型没有返回结果，请重试；仍然失败时把初译方式改成「跳过初译」"
+                )
 
             def change(current):
                 updated = []
@@ -642,7 +680,7 @@ class ChapterService:
                         r = r.model_copy(update=_gemini_sfx_update(r, answer))
                     updated.append(r)
                 ok = sum(1 for text, _ in results.values() if text) + len(sfx_results)
-                parts = [client.model] if client is not None else ["无本地初译"]
+                parts = [client_ref[0].model] if client_ref[0] is not None else ["无本地初译"]
                 model = " + ".join(parts + ([gemini.model] if sfx_todo else []))
                 info = DraftInfo(model=model, ran_at=datetime.now(UTC), drafted=ok, failed=total - ok)
                 if only is not None and current.draft is not None:

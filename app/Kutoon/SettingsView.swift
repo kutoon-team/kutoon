@@ -19,15 +19,11 @@ struct SettingsView: View {
     @State private var userFonts: [TypesetFonts.Choice] = []
     @State private var fontMessage: String?
     @AppStorage(ModelSettings.draftBackendKey) private var draftBackend = "local"
-    @AppStorage(ModelSettings.draftHostKey) private var draftHost = ModelSettings.defaultDraftHost
-    @AppStorage(ModelSettings.draftModelKey) private var draftModel = ModelSettings.defaultDraftModel
     @AppStorage(ModelSettings.polishBaseKey) private var polishBase = ModelSettings.defaultPolishBase
     @AppStorage(ModelSettings.polishModelKey) private var polishModel = ModelSettings.defaultPolishModel
     @AppStorage(ModelSettings.extractModelKey) private var extractModel = ModelSettings.defaultExtractModel
     @AppStorage(ModelSettings.generativeCleanKey) private var generativeClean = true
-    @State private var draftModels: [String] = []
     @State private var polishModels: [String] = []
-    @State private var draftStatus: String?
     @State private var polishStatus: String?
     /// The model environment the running engine was started with.
     @State private var appliedModels = ModelSettings.environment
@@ -56,23 +52,15 @@ struct SettingsView: View {
                 }
                 .help("没有足够内存跑本地模型（约需 16GB 以上）时选「跳过初译」：对白由 DeepSeek 在润色时直接翻译，拟声词仍由 Gemini 看图翻译")
                 if draftBackend != "none" {
-                    LabeledContent("服务地址") {
-                        TextField("", text: $draftHost, prompt: Text(ModelSettings.defaultDraftHost))
-                            .help("本机 OpenAI 兼容服务（omlx）的地址和端口")
-                    }
-                    modelPicker("模型", selection: $draftModel, known: [], listed: draftModels)
-                        .help("逐句初译用的本地翻译模型；Hy-MT2 系列效果最好")
-                    HStack {
-                        Button("检测连接并读取模型") { Task { await refreshDraftModels() } }
-                        if let draftStatus { Text(draftStatus).font(.caption).foregroundStyle(.secondary) }
-                    }
+                    Text("本地模型：Hy-MT3-7B，由 App 自带的 llama.cpp 运行。在下方「可选组件」安装：内存 32GB 以上选 Q8，16GB 左右选 Q4；两个都装时用 Q8。")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             } header: {
                 Text("初译")
             } footer: {
                 Text(draftBackend == "none"
                     ? "跳过初译时，「初译」按钮只让 Gemini 翻译拟声词（没设 Gemini Key 时可以直接点「润色」）；对白在「润色」这一步由 DeepSeek 直接从原文翻译。"
-                    : "本地模型约需 16GB 以上内存（Hy-MT2-7B 8bit 约 8GB）。机器跑不动时改选「跳过初译」。")
+                    : "本地模型约需 16GB 以上内存（Q4 约 5GB，Q8 约 9GB），只在初译时加载，结束即释放。机器跑不动时改选「跳过初译」。")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
@@ -269,7 +257,7 @@ struct SettingsView: View {
 
     /// Re-read on every render: the @AppStorage fields above trigger it when edited.
     private var modelsDirty: Bool {
-        _ = (draftHost, draftModel, polishBase, polishModel, extractModel, generativeClean, geminiModel)
+        _ = (draftBackend, polishBase, polishModel, extractModel, generativeClean, geminiModel)
         return ModelSettings.environment != appliedModels
     }
 
@@ -281,18 +269,6 @@ struct SettingsView: View {
             ForEach(known, id: \.0) { Text($0.1).tag($0.0) }
             ForEach(extra, id: \.self) { Text($0).tag($0) }
             if !knownIDs.contains(current), !extra.contains(current) { Text(current).tag(current) }
-        }
-    }
-
-    private func refreshDraftModels() async {
-        guard let base = ModelSettings.draftBaseURL(draftHost) else { draftStatus = "地址格式不对"; return }
-        draftStatus = "连接中…"
-        do {
-            draftModels = try await ModelSettings.listModels(base: base, key: nil)
-            draftStatus = draftModels.isEmpty ? "已连接，但没有列出模型" : "已连接，\(draftModels.count) 个模型"
-            if !draftModels.isEmpty, !draftModels.contains(draftModel) { draftStatus! += "；当前选择的模型不在列表里" }
-        } catch {
-            draftStatus = error.localizedDescription + "（确认 omlx 已启动）"
         }
     }
 

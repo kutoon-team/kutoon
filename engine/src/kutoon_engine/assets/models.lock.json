@@ -290,6 +290,40 @@
      "size": 881770560
     }
    }
+  },
+  "hy-mt3-7b-q8": {
+   "title": "本地初译 Hy-MT3-7B（Q8，高性能）",
+   "optional": true,
+   "runtime": "llama.cpp",
+   "description": "Tencent Hy-MT3-7B translation model (GGUF Q8_0) run with llama.cpp for the local draft. Blind-judged on 第01话 (2026-12-18, DeepSeek): fewer meaning errors than Hy-MT2-7B (22-26 vs 29).",
+   "license": "Apache-2.0",
+   "source": "https://huggingface.co/tencent/Hy-MT3-7B-GGUF",
+   "files": {
+    "Hy-MT3-7B-Q8_0.gguf": {
+     "urls": [
+      "https://huggingface.co/tencent/Hy-MT3-7B-GGUF/resolve/4447cb3fa166b0a9b7219fe942a7fa979ac46423/Hy-MT3-7B-Q8_0.gguf"
+     ],
+     "sha256": "f116ef733c802630375183ba5f6c8f92506f2d354ed708f5b2b9efb7cf621849",
+     "size": 8725748608
+    }
+   }
+  },
+  "hy-mt3-7b-q4": {
+   "title": "本地初译 Hy-MT3-7B（Q4，标准）",
+   "optional": true,
+   "runtime": "llama.cpp",
+   "description": "Tencent Hy-MT3-7B translation model (GGUF Q4_K_M) run with llama.cpp for the local draft. Blind-judged on 第01话 (2026-12-18, DeepSeek): fewer meaning errors than Hy-MT2-7B (22-26 vs 29).",
+   "license": "Apache-2.0",
+   "source": "https://huggingface.co/tencent/Hy-MT3-7B-GGUF",
+   "files": {
+    "Hy-MT3-7B-Q4_K_M.gguf": {
+     "urls": [
+      "https://huggingface.co/tencent/Hy-MT3-7B-GGUF/resolve/4447cb3fa166b0a9b7219fe942a7fa979ac46423/Hy-MT3-7B-Q4_K_M.gguf"
+     ],
+     "sha256": "e08a5098918c6615e1a84fbe714637237bfdc832e17761bdde4bb65878eb17c9",
+     "size": 5145531232
+    }
+   }
   }
  }
 }

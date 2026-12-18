@@ -740,6 +740,7 @@ class HardwareState(WireModel):
     reasons: list[str] = Field(description="Why, in the user's language.")
     local_draft: bool = Field(description="Recommended: the local translation model.")
     local_redraw: bool = Field(description="Recommended: the generative redraw on this computer.")
+    draft_model: str | None = Field(default=None, description="Component id of the recommended local draft model.")
 
 
 EXPORTED_MODELS: dict[str, type[BaseModel]] = {

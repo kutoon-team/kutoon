@@ -361,7 +361,7 @@ omlx（127.0.0.1:8999，模型 `Hy-MT2-7B-8bit`，本机无需 Key）；DeepSeek
 **P1 引擎跨平台**（Mac 版照常可用）
 - [ ] 平台相关能力抽成可替换后端，按系统和档位选择：
   - OCR：Apple Vision（Mac）/ Windows.Media.Ocr（Windows 基线），效果不够再换 PaddleOCR-VL-1.6（由实机对比决定）；
-  - 本地翻译：omlx（Mac）/ 内置 llama.cpp 的 llama-server（Windows，NVIDIA 用 CUDA 版，AMD / Intel 用 Vulkan 版；也可连用户自己的 Ollama），都走 OpenAI 兼容接口；同时评测 Hy-MT3-7B；
+  - 本地翻译：两个平台都用 App 内置的 llama.cpp（Mac 用 Metal 版，Windows 上 NVIDIA 用 CUDA 版、AMD / Intel 用 Vulkan 版；2026-12-18 起 Mac 不再用 omlx），都走 OpenAI 兼容接口；同时评测 Hy-MT3-7B；
   - 生成式重画：mflux / MLX（Mac）/ diffusers + CUDA（Windows）/ 关闭；
   - 手写拟声词：mlx-vlm（Mac）/ 同一模型的官方 GGUF 跑在 llama-server 上（Windows）；两边都是可选组件。
   - 选型依据与实机原型清单见 `docs/windows-backends.md`（2026-12-16 调研）。
@@ -376,7 +376,7 @@ omlx（127.0.0.1:8999，模型 `Hy-MT2-7B-8bit`，本机无需 Key）；DeepSeek
 - [x] Windows 实测工具（2026-12-17）：`eval/windows_bench.py`（Mac 上 `pack` 导出测试包，Windows 上 `run`）+ `scripts/windows-bench.ps1` 一键运行（装 uv、按显卡下载固定版本 llama.cpp b13435 并校验、模型由 llama-server 下载、可选 CUDA 重画环境），结果打包发回。Mac 参照：PaddleOCR-VL-1.6 62/75 优于 Apple Vision 59/75；手写拟声词 GGUF 与 mlx-vlm 结果完全相同（21/28），速度快一倍。用法见 `docs/windows-bench.md`。
 - [x] Windows 实测（2026-12-18，GTX 1650 4GB，通过 SSH 运行）：PaddleOCR-VL-1.6 62/75 > 系统 OCR 48/75（修复了单个「•」当省略号）；手写拟声词 GGUF 21/28，与 Mac 相同；Hy-MT3-7B 译文优于 Hy-MT2（关键误译已修正），4GB 显卡上初译约 7–9 tok/s，太慢。结论与数据见 `docs/windows-bench.md`。
 - [x] Windows OCR：PaddleOCR-VL-1.6 作为可选组件（2026-12-18）：`runtime/llama.py`（固定版本的 llama.cpp，按显卡选择，每个任务启动一个 llama-server）、`ocr/vlm.py`（遇到非韩文结果回退到系统 OCR）、安装组件时一起安装 llama.cpp。Windows 实机：62/75，整话 169 秒；系统 OCR 48/75。
-- [ ] 初译模型换成 Hy-MT3（2026-12-18 初评：官方只有 GGUF、没有 MLX 版；30B-A3B Q4 在 Mac 上 63 tok/s，关键句最准；7B 每次结果波动较大）。待定：本地初译统一改用 llama.cpp + 官方 GGUF（替代 omlx）；按档位分配：高性能档 30B-A3B、标准档 7B Q4；先做整话盲评。
+- [x] 初译模型换成 Hy-MT3-7B（2026-12-18，用户决定：统一用 llama.cpp，所有档位都用 7B）。第01话 DeepSeek 盲评（78 句）：意思得分 Hy-MT2 8bit 4.17 / Hy-MT3 Q8 4.19 / Q4 4.27，被指出的错误 29 / 26 / 22；Hy-MT2 错而 Hy-MT3 没错的有 14 句，反过来 7 句。改动：可选组件 `hy-mt3-7b-q8`（高性能档）和 `hy-mt3-7b-q4`（标准档），Mac 和 Windows 都提供；初译任务只在运行期间启动 llama-server；硬件推荐给出 `draftModel`；设置里去掉 omlx 的地址和模型选项，可选组件里标出「推荐」。Mac 实测整话 77 句用时 26 秒。
 - [ ] 在 8GB 以上的 NVIDIA 显卡上测初译速度和生成式重画。
 - [ ] 新增 `/system/hardware`（检测结果 + 推荐档位）与档位配置接口。
 - [ ] CI：GitHub Actions 的 windows-latest 和 macos-latest 跑引擎测试。

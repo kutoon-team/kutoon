@@ -47,7 +47,7 @@ struct RegionInspector: View {
                 }
 
                 if region.draftText != nil || (session.hasDraft && region.kind != .sfx && !region.sfxHint) {
-                    Section("初译（本地 Hy-MT2）") {
+                    Section("初译（本地 Hy-MT3）") {
                         DraftTextEditor(region: region, session: session)
                             .id(region.id + "-draft")
                     }

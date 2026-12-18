@@ -10,10 +10,13 @@ struct ComponentsSection: View {
     @State private var progress: Double?
     @State private var message: String?
     @State private var stage: String?
+    @State private var recommended: String?
 
     /// What each optional component is good for, in the user's terms.
     private static let purpose: [String: String] = [
         "ko-hand-ocr-vl": "识别时额外读一遍手绘拟声词的韩文，作为润色的参考。拟声词已由 Gemini 看图翻译时用不到；没有 Gemini Key 时建议安装。",
+        "hy-mt3-7b-q8": "本地初译模型（高性能档：内存 32GB 以上）。第 1 话盲评：误译 22–26 处，旧的 Hy-MT2 是 29 处；也更守原文分行。",
+        "hy-mt3-7b-q4": "本地初译模型（标准档：内存 16GB 左右），质量和 Q8 相当、更省内存。两个都装时用 Q8。",
         "paddleocr-vl-1.6": "识别对白更准（第 1 话 75 句里对 65 句，系统自带 OCR 只对 48 句），每句约 1–2 秒。会一起安装运行它的 llama.cpp（按显卡选 CUDA 或 Vulkan 版）。",
         "flux2-klein-4b-4bit": "去字时重画压在画面上的字（拟声词、旁白、发光字），发丝、纹理更自然。未安装时改用 LaMa。建议 16GB 以上内存。",
     ]
@@ -42,7 +45,15 @@ struct ComponentsSection: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(c.title)
+                    HStack(spacing: 6) {
+                        Text(c.title)
+                        if c.id == recommended {
+                            Text("推荐").font(.caption2.weight(.semibold)).foregroundStyle(.white)
+                                .padding(.horizontal, 5).padding(.vertical, 1)
+                                .background(.tint, in: Capsule())
+                                .help("按这台电脑的内存和显卡推荐")
+                        }
+                    }
                     Text("\(Self.size(c.size)) · \(c.license)").font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -81,6 +92,7 @@ struct ComponentsSection: View {
         do {
             components = try await client.models().models
             message = nil
+            recommended = try? await client.hardware().draftModel
         } catch {
             message = error.localizedDescription
         }

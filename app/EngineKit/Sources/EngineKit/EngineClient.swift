@@ -155,6 +155,10 @@ public struct EngineClient: Sendable {
         try await post("chapters/detect", body: DetectRequest(path: path, restoreDeleted: restoreDeleted))
     }
 
+    public func hardware() async throws(EngineError) -> HardwareState {
+        try await get("system/hardware")
+    }
+
     public func models() async throws(EngineError) -> ModelsState {
         try await get("models")
     }

@@ -39,6 +39,13 @@ struct ReviewContractTests {
         #expect(job.state == .running && job.fraction == 120.0 / 301.0)
     }
 
+    @Test func componentAndHardwareSamplesDecode() throws {
+        let models = try JSONDecoder().decode(ModelsState.self, from: Repo.sample("models_state"))
+        #expect(models.models.first?.optional == true)
+        let hardware = try JSONDecoder().decode(HardwareState.self, from: Repo.sample("hardware_state"))
+        #expect(hardware.tier == "high" && hardware.draftModel == "hy-mt3-7b-q8" && hardware.gpu?.kind == "apple")
+    }
+
     @Test func editOpsEncodeLikeTheEngineExpects() throws {
         let region = ReviewRegion(
             id: "m-1", kind: .sfx, origin: .manual, bubbleBox: nil, textBox: Box(x0: 1, y0: 2, x1: 30, y1: 40),

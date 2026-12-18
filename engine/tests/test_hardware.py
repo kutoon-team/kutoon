@@ -10,6 +10,8 @@ def test_tiers_follow_memory_and_gpu() -> None:
     assert recommend(m4(36)).tier == "high" and recommend(m4(36)).local_redraw
     assert recommend(m4(16)).tier == "standard" and recommend(m4(16)).local_draft
     assert recommend(m4(8)).tier == "light" and not recommend(m4(8)).local_draft
+    assert recommend(m4(36)).draft_model == "hy-mt3-7b-q8" and recommend(m4(16)).draft_model == "hy-mt3-7b-q4"
+    assert recommend(m4(8)).draft_model is None
     rtx = lambda vram, ram=32: _hw("windows", ram, Gpu("RTX", vram, "nvidia"))  # noqa: E731
     assert recommend(rtx(12)).tier == "high"
     assert recommend(rtx(8)).tier == "standard" and not recommend(rtx(8)).local_redraw

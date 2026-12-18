@@ -42,6 +42,19 @@
       "title": "Cpu",
       "type": "string"
     },
+    "draftModel": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Component id of the recommended local draft model.",
+      "title": "Draftmodel"
+    },
     "gpu": {
       "anyOf": [
         {

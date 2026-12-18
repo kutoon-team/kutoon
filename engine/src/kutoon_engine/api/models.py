@@ -62,6 +62,7 @@ def model_router(store: ModelStore, jobs: JobManager, api_error) -> APIRouter:
             reasons=list(rec.reasons),
             local_draft=rec.local_draft,
             local_redraw=rec.local_redraw,
+            draft_model=rec.draft_model,
         )
 
     @router.get("/models", response_model=ModelsState, response_model_by_alias=True)

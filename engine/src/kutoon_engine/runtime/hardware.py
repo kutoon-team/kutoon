@@ -102,6 +102,13 @@ class Recommendation:
     local_draft: bool  # the local translation model (else DeepSeek translates directly)
     local_redraw: bool  # the generative redraw on this computer (else LaMa / Nano Banana)
 
+    @property
+    def draft_model(self) -> str | None:
+        """The local draft component to install (Hy-MT3-7B: Q8 on the high tier, Q4 on standard)."""
+        if not self.local_draft:
+            return None
+        return "hy-mt3-7b-q8" if self.tier == "high" else "hy-mt3-7b-q4"
+
 
 def recommend(hw: Hardware) -> Recommendation:
     """The tier for `hw`, with the reasons shown to the user (Chinese)."""

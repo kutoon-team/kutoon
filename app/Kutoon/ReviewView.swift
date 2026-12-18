@@ -331,7 +331,7 @@ struct ReviewView: View {
         if !ModelSettings.localDraft {
             return "已设置跳过本地初译：这一步只让 Gemini 看图翻译拟声词（⇧⌘T）；对白在「润色」时由 DeepSeek 直接翻译"
         }
-        return (session.hasDraft ? "重新初译：" : "") + "用本机 Hy-MT2 逐个区域初译（⇧⌘T），注入命中的人名和术语；拟声词和你改过的初译会跳过"
+        return (session.hasDraft ? "重新初译：" : "") + "用本机 Hy-MT3 逐个区域初译（⇧⌘T），注入命中的人名和术语；拟声词和你改过的初译会跳过"
     }
 
     private var polishHelp: String {
