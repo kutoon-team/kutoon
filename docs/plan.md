@@ -375,8 +375,8 @@ omlx（127.0.0.1:8999，模型 `Hy-MT2-7B-8bit`，本机无需 Key）；DeepSeek
 - [x] 排版字体卡死（CI 发现，2026-12-17）：多个线程同时首次加载字体会卡在系统字体服务；排版时按名字创建未下载的苹果按需字体（楷体 特粗、魏碑、行楷）会同步触发下载并无限等待。新增 `FontCache`：只创建已安装的字体（不触发下载），未安装时先用苹方显示；每种字体只在锁内创建一次；导入或下载字体后刷新。CI 三项（macOS 引擎、Windows 引擎、Mac App）全部通过。
 - [x] Windows 实测工具（2026-12-17）：`eval/windows_bench.py`（Mac 上 `pack` 导出测试包，Windows 上 `run`）+ `scripts/windows-bench.ps1` 一键运行（装 uv、按显卡下载固定版本 llama.cpp b13435 并校验、模型由 llama-server 下载、可选 CUDA 重画环境），结果打包发回。Mac 参照：PaddleOCR-VL-1.6 62/75 优于 Apple Vision 59/75；手写拟声词 GGUF 与 mlx-vlm 结果完全相同（21/28），速度快一倍。用法见 `docs/windows-bench.md`。
 - [x] Windows 实测（2026-12-18，GTX 1650 4GB，通过 SSH 运行）：PaddleOCR-VL-1.6 62/75 > 系统 OCR 48/75（修复了单个「•」当省略号）；手写拟声词 GGUF 21/28，与 Mac 相同；Hy-MT3-7B 译文优于 Hy-MT2（关键误译已修正），4GB 显卡上初译约 7–9 tok/s，太慢。结论与数据见 `docs/windows-bench.md`。
-- [ ] Windows OCR：PaddleOCR-VL-1.6 作为可选组件（拦截非韩文结果，回退到系统 OCR）。
-- [ ] 初译模型换成 Hy-MT3-7B（Mac 上评测 MLX 版；Windows 用 Q4_K_M）。
+- [x] Windows OCR：PaddleOCR-VL-1.6 作为可选组件（2026-12-18）：`runtime/llama.py`（固定版本的 llama.cpp，按显卡选择，每个任务启动一个 llama-server）、`ocr/vlm.py`（遇到非韩文结果回退到系统 OCR）、安装组件时一起安装 llama.cpp。Windows 实机：62/75，整话 169 秒；系统 OCR 48/75。
+- [ ] 初译模型换成 Hy-MT3（2026-12-18 初评：官方只有 GGUF、没有 MLX 版；30B-A3B Q4 在 Mac 上 63 tok/s，关键句最准；7B 每次结果波动较大）。待定：本地初译统一改用 llama.cpp + 官方 GGUF（替代 omlx）；按档位分配：高性能档 30B-A3B、标准档 7B Q4；先做整话盲评。
 - [ ] 在 8GB 以上的 NVIDIA 显卡上测初译速度和生成式重画。
 - [ ] 新增 `/system/hardware`（检测结果 + 推荐档位）与档位配置接口。
 - [ ] CI：GitHub Actions 的 windows-latest 和 macos-latest 跑引擎测试。
