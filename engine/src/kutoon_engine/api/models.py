@@ -9,7 +9,7 @@ from starlette.concurrency import run_in_threadpool
 
 from kutoon_engine.assets.store import AssetError, ModelStore
 from kutoon_engine.runtime import hardware
-from kutoon_engine.runtime.jobs import JobBusy, JobContext, JobManager
+from kutoon_engine.runtime.jobs import JobBusy, JobContext, JobFailure, JobManager
 from kutoon_engine.schemas import ComponentInfo, ErrorCode, GpuInfo, HardwareState, JobStatus, ModelRequest, ModelsState
 
 log = logging.getLogger(__name__)
@@ -83,6 +83,13 @@ def model_router(store: ModelStore, jobs: JobManager, api_error) -> APIRouter:
                 store.fetch_file(spec.name, file, progress)
                 done_before[0] += file.size
             ctx.progress("download", total, total)
+            if spec.runtime == "llama.cpp" and store.runtime_path(spec.runtime) is None:
+                from kutoon_engine.runtime import llama
+
+                try:
+                    llama.ensure(store.llama_dir, progress=lambda done, size: ctx.progress("runtime", done, size))
+                except llama.LlamaError as exc:
+                    raise JobFailure(ErrorCode.INTERNAL, str(exc)) from exc
             log.info("installed %s", spec.name)
 
         try:

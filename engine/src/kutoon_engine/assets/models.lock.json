@@ -263,6 +263,33 @@
      "size": 57593864
     }
    }
+  },
+  "paddleocr-vl-1.6": {
+   "title": "高精度文字识别（PaddleOCR-VL）",
+   "optional": true,
+   "platforms": [
+    "win32"
+   ],
+   "runtime": "llama.cpp",
+   "description": "PaddleOCR-VL-1.6 (0.9B vision-language OCR, GGUF) run with llama.cpp. Windows: 62/75 dialogue lines exact vs 48/75 for Windows.Media.Ocr on 第01话 (2026-12-18).",
+   "license": "Apache-2.0",
+   "source": "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.6-GGUF",
+   "files": {
+    "PaddleOCR-VL-1.6-GGUF.gguf": {
+     "urls": [
+      "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.6-GGUF/resolve/511b09642bb324401f15f97cc23bc67e8f0a291d/PaddleOCR-VL-1.6-GGUF.gguf"
+     ],
+     "sha256": "f3ae46ec885050acf4b3d31944431e1fd90d50664fb09126af4a3c050ba14ee8",
+     "size": 935769056
+    },
+    "PaddleOCR-VL-1.6-GGUF-mmproj.gguf": {
+     "urls": [
+      "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.6-GGUF/resolve/511b09642bb324401f15f97cc23bc67e8f0a291d/PaddleOCR-VL-1.6-GGUF-mmproj.gguf"
+     ],
+     "sha256": "204d757d7610d9b3faab10d506d69e5b244e32bf765e2bab2d0167e65e0a058a",
+     "size": 881770560
+    }
+   }
   }
  }
 }

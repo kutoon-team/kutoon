@@ -18,11 +18,15 @@ def test_metrics_compare_letters_not_spacing_or_ellipsis_style() -> None:
 
 
 def test_llama_backend_follows_the_driver(monkeypatch) -> None:
-    monkeypatch.setattr(wb.sys, "platform", "win32")
+    from kutoon_engine.runtime import llama
+
+    monkeypatch.setattr(llama.sys, "platform", "win32")
     for cuda, backend in (((13, 5), "cuda-13.5"), ((12, 8), "cuda-12.4"), ((11, 8), "vulkan"), (None, "vulkan")):
-        monkeypatch.setattr(wb, "driver_cuda_version", lambda cuda=cuda: cuda)
-        assert wb.llama_backend() == backend
-    assert all(len(sha) == 64 for assets in wb.LLAMA_ASSETS.values() for _, sha in assets)
+        monkeypatch.setattr(llama, "driver_cuda_version", lambda cuda=cuda: cuda)
+        llama.backend.cache_clear()  # detected once per process
+        assert llama.backend() == backend
+    llama.backend.cache_clear()
+    assert all(len(sha) == 64 for assets in llama.LLAMA_ASSETS.values() for _, sha in assets)
 
 
 def test_run_writes_report_and_summary(tmp_path: Path) -> None:

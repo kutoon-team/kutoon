@@ -360,6 +360,7 @@ struct ReviewView: View {
         case "detect": "检测"
         case "group": "整理区域"
         case "ocr": "识别文字"
+        case "ocrModel": "启动高精度文字识别"
         case "sfxRead": "识读手写拟声词"
         case "patch": "画笔修补"
         case "glossary": "提取人物与术语"

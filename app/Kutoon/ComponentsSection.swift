@@ -9,10 +9,12 @@ struct ComponentsSection: View {
     @State private var installing: String?
     @State private var progress: Double?
     @State private var message: String?
+    @State private var stage: String?
 
     /// What each optional component is good for, in the user's terms.
     private static let purpose: [String: String] = [
         "ko-hand-ocr-vl": "识别时额外读一遍手绘拟声词的韩文，作为润色的参考。拟声词已由 Gemini 看图翻译时用不到；没有 Gemini Key 时建议安装。",
+        "paddleocr-vl-1.6": "识别对白更准（第 1 话 75 句里对 65 句，系统自带 OCR 只对 48 句），每句约 1–2 秒。会一起安装运行它的 llama.cpp（按显卡选 CUDA 或 Vulkan 版）。",
         "flux2-klein-4b-4bit": "去字时重画压在画面上的字（拟声词、旁白、发光字），发丝、纹理更自然。未安装时改用 LaMa。建议 16GB 以上内存。",
     ]
 
@@ -60,6 +62,9 @@ struct ComponentsSection: View {
                         .disabled(installing != nil)
                 }
             }
+            if installing == c.id, let stage {
+                Text(stage).font(.caption).foregroundStyle(.secondary)
+            }
             if let purpose = Self.purpose[c.id] {
                 Text(purpose).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
@@ -86,11 +91,12 @@ struct ComponentsSection: View {
         installing = c.id
         progress = 0
         message = nil
-        defer { installing = nil; progress = nil }
+        defer { installing = nil; progress = nil; stage = nil }
         do {
             let job = try await client.installModel(c.id)
             for try await status in client.jobEvents(id: job.id) {
                 progress = status.total > 0 ? Double(status.done) / Double(status.total) : nil
+                stage = status.stage == "runtime" ? "正在安装 llama.cpp…" : nil
                 if status.state == .failed {
                     message = "「\(c.title)」安装失败：\(status.error?.message ?? "未知错误")。可以稍后重试。"
                 }

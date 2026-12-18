@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import gc
 import logging
 import os
@@ -72,6 +73,8 @@ log = logging.getLogger(__name__)
 
 #: "0" keeps LaMa for lettering on the artwork; anything else uses the generative eraser when installed.
 CLEAN_GENERATIVE_ENV = "COMIC_CLEAN_GENERATIVE"
+#: "0" keeps the system OCR even when PaddleOCR-VL is installed.
+OCR_VLM_ENV = "COMIC_OCR_VLM"
 #: "0" keeps the hand-made lettering masks (no segmentation model).
 TEXT_SEGMENT_ENV = "COMIC_TEXT_SEGMENT"
 
@@ -272,6 +275,48 @@ class ChapterService:
 
     # -- OCR ----------------------------------------------------------------------
 
+    @contextlib.contextmanager
+    def _accurate_ocr(self, source, system: Recognizer, ctx: JobContext):
+        """PaddleOCR-VL on llama.cpp for Korean when installed (Windows), else the system OCR.
+
+        The server runs only while the regions are read, then frees its video memory. If it does
+        not start, the job goes on with the system OCR rather than failing.
+        """
+        from kutoon_engine.ocr.vlm import MMPROJ_FILE, MODEL, MODEL_FILE, VlmRecognizer
+        from kutoon_engine.runtime.llama import LlamaError, LlamaServer
+
+        spec = self.assets.specs.get(MODEL)
+        usable = (
+            source.code == "ko"
+            and os.environ.get(OCR_VLM_ENV, "1").strip() != "0"
+            and spec is not None
+            and spec.supported
+            and self.assets.is_installed(MODEL)
+        )
+        if not usable:
+            yield system
+            return
+        ctx.progress("ocrModel", 0, 0)
+        server = LlamaServer(
+            self.assets.runtime_path(spec.runtime),
+            self.assets.path(MODEL, MODEL_FILE),
+            mmproj=self.assets.path(MODEL, MMPROJ_FILE),
+            log_file=self.assets.llama_dir / f"{MODEL}.log",
+            context=4096,
+        )
+        try:
+            server.__enter__()
+        except LlamaError as exc:
+            log.warning("%s did not start (%s): system OCR", MODEL, exc)
+            yield system
+            return
+        recognizer = VlmRecognizer(server.chat, system)
+        try:
+            yield recognizer
+        finally:
+            server.__exit__(None, None, None)
+            log.info("%s: %d crops read by the system OCR instead", MODEL, recognizer.fallbacks)
+
     def _get_recognizer(self, languages: tuple[str, ...]) -> Recognizer:
         with self._detector_lock:
             if languages not in self._recognizers:
@@ -339,15 +384,15 @@ class ChapterService:
         source = SOURCES[settings.source_language]
 
         def run(ctx: JobContext) -> None:
-            recognizer = self._get_recognizer(source.vision)
             reader = StripReader(layout)
             snapshot = self.store.load(layout)
             todo = [r for r in snapshot.regions if r.kind is not RegionKind.SFX and not r.text_edited]
             results: dict[str, tuple[str | None, float | None, bool]] = {}
-            for i, region in enumerate(todo, 1):
-                ctx.progress("ocr", i - 1, len(todo))
-                text, confidence = recognize_region(recognizer, reader, region)
-                results[region.id] = (text, confidence, looks_like_sfx(region.kind, text))
+            with self._accurate_ocr(source, self._get_recognizer(source.vision), ctx) as recognizer:
+                for i, region in enumerate(todo, 1):
+                    ctx.progress("ocr", i - 1, len(todo))
+                    text, confidence = recognize_region(recognizer, reader, region)
+                    results[region.id] = (text, confidence, looks_like_sfx(region.kind, text))
 
             # Hand-drawn SFX: Vision misses them, the handwriting model reads them (as a hint).
             sfx = [

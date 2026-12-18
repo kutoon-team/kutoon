@@ -42,6 +42,8 @@ def recognize_region(recognizer, reader, region) -> tuple[str | None, float | No
     plain = raw_crop(reader, region)
     if plain is None:
         return None, None
+    if getattr(recognizer, "reads_plain", False):  # a VLM: reads the crop as is, falls back itself
+        return clean_lines(recognizer.recognize(plain))
     text, confidence = clean_lines(recognizer.recognize(enhance(plain)))
     if text is None:
         text, confidence = clean_lines(recognizer.recognize(plain))

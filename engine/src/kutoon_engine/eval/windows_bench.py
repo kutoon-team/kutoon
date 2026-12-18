@@ -31,13 +31,13 @@ import subprocess
 import sys
 import time
 import unicodedata
-import urllib.error
-import urllib.request
 import zipfile
 from dataclasses import asdict
 from pathlib import Path
 
 from PIL import Image
+
+from kutoon_engine.runtime import llama as llama_rt
 
 PACK_VERSION = 1
 
@@ -51,25 +51,6 @@ DRAFT_MODELS = (
 )
 STAGES = ("hw", "ocr", "hand", "llm", "redraw")
 
-#: llama.cpp build used for every run (same binaries on every machine), with release digests.
-LLAMA_BUILD = "b13435"
-LLAMA_ASSETS = {
-    "cuda-13.5": [
-        ("llama-b13435-bin-win-cuda-13.5-x64.zip", "87fbc108d57e6aad439463efa6d1753702eae45fecbca133616247e5b6737dde"),
-        ("cudart-llama-bin-win-cuda-13.5-x64.zip", "c2bf4cc202bfbaaa7a0b75f5082457c3811326947bb216059b72839d844e9cba"),
-    ],
-    "cuda-12.4": [
-        ("llama-b13435-bin-win-cuda-12.4-x64.zip", "e40bfae9707afcbc0fb2568e51aa475be055bee84f2c80c09da86b1fc11c59a5"),
-        ("cudart-llama-bin-win-cuda-12.4-x64.zip", "8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6"),
-    ],
-    "vulkan": [
-        ("llama-b13435-bin-win-vulkan-x64.zip", "3944d9c22ea564b768eff65086dd701686912b9d4c4f88306dff6fe9c35fffc4")
-    ],
-    "cpu": [("llama-b13435-bin-win-cpu-x64.zip", "370cb8d2d0c1735a5fb83eec6d4a6916f39566b9fbb864baee9f0d409b47189c")],
-    "macos": [
-        ("llama-b13435-bin-macos-arm64.tar.gz", "b8fc9481304339d3cc5f65765c15a586ac23685a889e7f1c0d72a2e3218240b4")
-    ],
-}
 #: Regions per stage: enough to rank the candidates, short enough to run in minutes.
 MAX_DIALOGUE = 80
 MAX_SFX = 60
@@ -229,149 +210,11 @@ def _mac_clean(layout, clean_dir: Path, window) -> Image.Image | None:
 # ---------------------------------------------------------------------------- llama-server
 
 
-def driver_cuda_version() -> tuple[int, int] | None:
-    """Highest CUDA version the NVIDIA driver supports ("CUDA Version: 13.0" in nvidia-smi)."""
-    exe = shutil.which("nvidia-smi")
-    if exe is None:
-        return None
-    try:
-        out = subprocess.run(
-            [exe], capture_output=True, text=True, timeout=10, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        ).stdout
-    except (OSError, subprocess.SubprocessError):
-        return None
-    match = re.search(r"CUDA Version:\s*(\d+)\.(\d+)", out)
-    return (int(match[1]), int(match[2])) if match else None
-
-
-def llama_backend() -> str:
-    """CUDA for NVIDIA (the build the driver supports), Vulkan for other GPUs, Metal on the Mac."""
-    if sys.platform == "darwin":
-        return "macos"
-    cuda = driver_cuda_version()
-    if cuda is None:
-        return "vulkan"
-    return "cuda-13.5" if cuda >= (13, 5) else "cuda-12.4" if cuda >= (12, 4) else "vulkan"
-
-
-def fetch_llama(dest: Path, backend: str | None = None) -> Path:
-    """Downloads (once) and unpacks the pinned llama.cpp build; returns llama-server's path."""
-    import hashlib
-    import tarfile
-
-    backend = backend or llama_backend()
-    folder = dest / f"llama-{LLAMA_BUILD}-{backend}"
-    exe_name = "llama-server.exe" if sys.platform == "win32" else "llama-server"
-    found = next(folder.rglob(exe_name), None) if folder.is_dir() else None
-    if found:
-        return found
-    folder.mkdir(parents=True, exist_ok=True)
-    for name, sha in LLAMA_ASSETS[backend]:
-        url = f"https://github.com/ggml-org/llama.cpp/releases/download/{LLAMA_BUILD}/{name}"
-        archive = dest / name
-        if not archive.is_file() or hashlib.sha256(archive.read_bytes()).hexdigest() != sha:
-            print(f"  下载 {name} …", flush=True)
-            with urllib.request.urlopen(url, timeout=60) as response, archive.open("wb") as fh:
-                shutil.copyfileobj(response, fh, 1 << 20)
-            if hashlib.sha256(archive.read_bytes()).hexdigest() != sha:
-                archive.unlink()
-                raise RuntimeError(f"{name} 校验失败（下载不完整或被篡改），请重试")
-        if name.endswith(".zip"):
-            with zipfile.ZipFile(archive) as z:
-                z.extractall(folder)
-        else:
-            with tarfile.open(archive) as t:
-                t.extractall(folder, filter="data")
-    found = next(folder.rglob(exe_name), None)
-    if found is None:
-        raise RuntimeError(f"{folder} 里没有 {exe_name}")
-    if sys.platform != "win32":
-        found.chmod(0o755)
-    # The CUDA runtime DLLs come in a separate archive: put them next to llama-server.exe.
-    for dll in folder.rglob("*.dll"):
-        if dll.parent != found.parent and not (found.parent / dll.name).exists():
-            shutil.copy2(dll, found.parent / dll.name)
-    return found
-
-
-class LlamaServer:
-    """One llama-server process with one model (downloaded on first use into the bench cache)."""
-
-    def __init__(self, exe: Path, model: str, log_dir: Path, port: int = 18080, context: int = 8192) -> None:
-        self.exe, self.model, self.port, self.context = exe, model, port, context
-        self.log = log_dir / (re.sub(r"[^A-Za-z0-9.]+", "_", model) + ".log")
-        self.proc: subprocess.Popen | None = None
-
-    @property
-    def url(self) -> str:
-        return f"http://127.0.0.1:{self.port}"
-
-    def __enter__(self) -> LlamaServer:
-        args = [str(self.exe), "-hf", self.model, "--host", "127.0.0.1", "--port", str(self.port)]
-        # Layers on the GPU: llama.cpp fits them to the free video memory (-ngl auto, --fit on).
-        args += ["-c", str(self.context), "--jinja", "--no-webui"]
-        self.proc = subprocess.Popen(
-            args,
-            stdout=self.log.open("w", encoding="utf-8"),
-            stderr=subprocess.STDOUT,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-        print(f"  启动 llama-server：{self.model}（首次会下载模型，日志 {self.log.name}）", flush=True)
-        deadline = time.monotonic() + 3600
-        last = 0.0
-        while time.monotonic() < deadline:
-            if self.proc.poll() is not None:
-                raise RuntimeError(f"llama-server 退出（代码 {self.proc.returncode}），见 {self.log}")
-            try:
-                with urllib.request.urlopen(self.url + "/health", timeout=2) as r:
-                    if r.status == 200:
-                        return self
-            except (urllib.error.URLError, OSError):
-                pass
-            if time.monotonic() - last > 30:
-                last = time.monotonic()
-                tail = self.log.read_text(encoding="utf-8", errors="replace").strip().splitlines()[-1:] or ["…"]
-                print(f"    等待中：{tail[0][:120]}", flush=True)
-            time.sleep(1)
-        raise RuntimeError("llama-server 一小时内没有就绪")
-
-    def __exit__(self, *exc) -> None:
-        if self.proc and self.proc.poll() is None:
-            self.proc.terminate()
-            try:
-                self.proc.wait(10)
-            except subprocess.TimeoutExpired:
-                self.proc.kill()
-
-    def chat(self, content, max_tokens: int, **sampling) -> tuple[str, dict]:
-        body = {
-            "messages": [{"role": "user", "content": content}],
-            "max_tokens": max_tokens,
-            "stream": False,
-            **sampling,
-        }
-        request = urllib.request.Request(
-            self.url + "/v1/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"}
-        )
-        with urllib.request.urlopen(request, timeout=600) as r:
-            data = json.loads(r.read())
-        return data["choices"][0]["message"]["content"] or "", data.get("timings") or {}
-
-
-def llama_devices(exe: Path) -> list[str]:
-    """The GPUs llama.cpp can use here (empty: CPU only)."""
-    try:
-        out = subprocess.run(
-            [str(exe), "--list-devices"],
-            capture_output=True,
-            text=True,
-            timeout=60,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
-        return [f"<错误：{exc}>"]
-    text = out.stdout + out.stderr
-    return [line.strip() for line in text.splitlines() if re.match(r"\s+\S+: ", line) and "MiB" in line]
+def _server(llama: Path, model: str, logs: Path) -> llama_rt.LlamaServer:
+    """A llama-server for `model` (`-hf` name: llama.cpp downloads it on first use, hence the hour)."""
+    log_file = logs / (re.sub(r"[^A-Za-z0-9.]+", "_", model) + ".log")
+    print(f"  启动 llama-server：{model}（首次会下载模型，日志 {log_file.name}）", flush=True)
+    return llama_rt.LlamaServer(llama, model, log_file=log_file, ready_timeout=3600)
 
 
 def _image_content(png: bytes, prompt: str) -> list[dict]:
@@ -479,7 +322,7 @@ def stage_ocr(pack_zip: zipfile.ZipFile, manifest: dict, llama: Path | None, log
 
     if llama is not None:
         try:
-            with LlamaServer(llama, OCR_VLM, logs) as server:
+            with _server(llama, OCR_VLM, logs) as server:
                 results["paddleocr-vl"] = _score_ocr(
                     items,
                     lambda it: server.chat(_image_content(pack_zip.read(it["image"]), "OCR:"), 256, temperature=0)[0],
@@ -495,7 +338,7 @@ def stage_hand(pack_zip: zipfile.ZipFile, manifest: dict, llama: Path | None, lo
     if llama is None:
         return {"error": "没有 llama-server"}
     rows = []
-    with LlamaServer(llama, HAND_VLM, logs) as server:
+    with _server(llama, HAND_VLM, logs) as server:
         started = time.perf_counter()
         for item in manifest["sfx"]:
             raw, _ = server.chat(_image_content(pack_zip.read(item["image"]), PROMPT), MAX_TOKENS, temperature=0)
@@ -526,18 +369,27 @@ def stage_llm(manifest: dict, llama: Path | None, logs: Path, models: tuple[str,
 
     if llama is None:
         return {"error": "没有 llama-server"}
-    sampling = {k: v for k, v in SAMPLING.items() if k != "repetition_penalty"}
-    sampling["repeat_penalty"] = SAMPLING.get("repetition_penalty", 1.0)  # llama.cpp's name
+
+    def sampling_for(model: str) -> dict:
+        # The model cards' own settings: the MoE (30B-A3B) samples wider and without a penalty.
+        if "30B-A3B" in model:
+            return {"temperature": 0.7, "top_p": 1.0, "top_k": 0, "repeat_penalty": 1.0}
+        sampling = {k: v for k, v in SAMPLING.items() if k != "repetition_penalty"}
+        sampling["repeat_penalty"] = SAMPLING.get("repetition_penalty", 1.0)  # llama.cpp's name
+        return sampling
+
     results: dict = {}
     for model in models:
         idle = gpu_memory_used()
         try:
-            with LlamaServer(llama, model, logs) as server:
+            with _server(llama, model, logs) as server:
                 loaded = gpu_memory_used()
                 rows, speeds, prompt_speeds = [], [], []
                 started = time.perf_counter()
                 for item in manifest["draft"]:
-                    text, timings = server.chat(item["prompt"], min(1024, 96 * item["lines"] + 64), **sampling)
+                    text, timings = server.chat(
+                        item["prompt"], min(1024, 96 * item["lines"] + 64), **sampling_for(model)
+                    )
                     if timings.get("predicted_per_second"):
                         speeds.append(timings["predicted_per_second"])
                     if timings.get("prompt_per_second"):
@@ -708,7 +560,7 @@ def run(pack_path: Path, out: Path, stages: tuple[str, ...], llama: Path | None,
         manifest = json.loads(z.read("manifest.json"))
         report["chapter"] = manifest["chapter"]
         if llama is not None:
-            report["llama"] = {"build": LLAMA_BUILD, "path": str(llama), "devices": llama_devices(llama)}
+            report["llama"] = {"build": llama_rt.LLAMA_BUILD, "path": str(llama), "devices": llama_rt.devices(llama)}
             print("llama.cpp 可用设备：" + ("; ".join(report["llama"]["devices"]) or "只有 CPU"), flush=True)
         for stage in stages:
             print(f"== {stage}", flush=True)
@@ -740,7 +592,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("-o", "--out", type=Path, default=Path("bench-results"))
     r.add_argument("--stages", default="hw,ocr,hand,llm", help=f"comma separated, from {','.join(STAGES)}")
     r.add_argument("--llama-server", type=Path, default=None, help="llama-server executable (default: download)")
-    r.add_argument("--llama-backend", choices=sorted(LLAMA_ASSETS), default=None, help="default: by the GPU")
+    r.add_argument("--llama-backend", choices=sorted(llama_rt.LLAMA_ASSETS), default=None, help="default: by the GPU")
     r.add_argument("--no-llama", action="store_true", help="skip the stages that need llama-server")
     r.add_argument("--cache", type=Path, default=None, help="downloads (llama.cpp, models)")
     r.add_argument("--models", default=",".join(DRAFT_MODELS), help="draft models (llama-server -hf names)")
@@ -758,7 +610,7 @@ def main(argv: list[str] | None = None) -> int:
     os.environ.setdefault("LLAMA_CACHE", str(cache / "models"))  # where llama-server -hf keeps the GGUFs
     llama = args.llama_server
     if llama is None and not args.no_llama and set(stages) & {"ocr", "hand", "llm"}:
-        llama = fetch_llama(cache, args.llama_backend)
+        llama = llama_rt.ensure(cache, args.llama_backend)
         print(f"llama-server：{llama}", flush=True)
     report = run(args.pack, args.out, stages, llama, tuple(m for m in args.models.split(",") if m))
     print(summary(report))

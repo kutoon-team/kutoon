@@ -74,6 +74,8 @@ class ModelSpec:
     optional: bool = False
     #: `sys.platform` values it runs on; empty = everywhere.
     platforms: tuple[str, ...] = ()
+    #: Program it runs in, installed along with it ("llama.cpp"), or "" for the engine itself.
+    runtime: str = ""
 
     @property
     def size(self) -> int:
@@ -101,6 +103,7 @@ def load_lock(text: str | None = None) -> dict[str, ModelSpec]:
             title=entry.get("title", name),
             optional=bool(entry.get("optional", False)),
             platforms=tuple(entry.get("platforms", ())),
+            runtime=entry.get("runtime", ""),
         )
     return specs
 
@@ -131,9 +134,22 @@ class ModelStore:
 
     def is_installed(self, model: str) -> bool:
         """Cheap check (existence + size). Hashes are verified at download time."""
-        return all(
-            (p := self.path(model, f.name)).is_file() and p.stat().st_size == f.size for f in self.spec(model).files
-        )
+        spec = self.spec(model)
+        if spec.runtime and self.runtime_path(spec.runtime) is None:
+            return False
+        return all((p := self.path(model, f.name)).is_file() and p.stat().st_size == f.size for f in spec.files)
+
+    @property
+    def llama_dir(self) -> Path:
+        return self.root / "llama.cpp"
+
+    def runtime_path(self, runtime: str) -> Path | None:
+        """The program a model runs in (llama-server), when installed."""
+        if runtime != "llama.cpp":
+            raise AssetError(f"unknown runtime {runtime!r}")
+        from kutoon_engine.runtime import llama
+
+        return llama.installed(self.llama_dir)
 
     def require(self, model: str, file: str) -> Path:
         """Path of an installed file, or a clear error telling how to fetch it."""
@@ -146,6 +162,10 @@ class ModelStore:
         folder = self.root / self.spec(model).name
         if folder.is_dir():
             shutil.rmtree(folder)
+        runtime = self.spec(model).runtime
+        users = [m for m in self.specs.values() if m.runtime == runtime and (self.root / m.name).is_dir()]
+        if runtime == "llama.cpp" and not users and self.llama_dir.is_dir():
+            shutil.rmtree(self.llama_dir)  # the last model that ran in it is gone
 
     def fetch(self, model: str, progress: Progress | None = None) -> None:
         for spec in self.spec(model).files:
