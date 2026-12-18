@@ -43,6 +43,17 @@ def _mac_chip() -> str:
         return platform.processor()
 
 
+def _windows_cpu() -> str:
+    """The marketing name ("AMD Ryzen 7 3700X 8-Core Processor"), not platform's family code."""
+    try:
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as key:
+            return str(winreg.QueryValueEx(key, "ProcessorNameString")[0]).strip()
+    except OSError:
+        return platform.processor() or platform.machine()
+
+
 def _nvidia() -> Gpu | None:
     """The largest NVIDIA GPU, from nvidia-smi (installed with the driver)."""
     exe = shutil.which("nvidia-smi")
@@ -78,7 +89,7 @@ def detect() -> Hardware:
     return Hardware(
         os="windows" if sys.platform == "win32" else sys.platform,
         arch=platform.machine(),
-        cpu=platform.processor() or platform.machine(),
+        cpu=_windows_cpu() if sys.platform == "win32" else platform.processor() or platform.machine(),
         memory_gb=memory,
         gpu=_nvidia(),
     )

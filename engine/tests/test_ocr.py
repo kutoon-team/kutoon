@@ -26,6 +26,8 @@ from .conftest import TOKEN
         ("그만 좀.. 빨아.", "그만 좀… 빨아."),
         ("괜찮을 것… 같아.", "괜찮을 것… 같아."),
         ("  두  칸   ", "두 칸"),
+        ("너무, 후으•", "너무, 후으…"),  # Windows OCR: one bullet for an ellipsis
+        ("여긴• 어디지.", "여긴… 어디지."),
     ],
 )
 def test_normalize_line(raw: str, clean: str) -> None:

@@ -413,6 +413,8 @@ def stage_hw() -> dict:
 
 
 def _score_ocr(items: list[dict], read) -> dict:
+    from kutoon_engine.ocr.text import normalize_line
+
     rows, total = [], 0.0
     for item in items:
         started = time.perf_counter()
@@ -421,6 +423,7 @@ def _score_ocr(items: list[dict], read) -> dict:
         except Exception as exc:  # one failing crop must not end the comparison
             text = f"<错误：{exc}>"
         total += time.perf_counter() - started
+        text = "\n".join(normalize_line(line) for line in text.splitlines())  # as the app stores it
         rows.append(
             {
                 "id": item["id"],
@@ -663,8 +666,8 @@ def summary(report: dict) -> str:
         lines += [
             "## 本地初译",
             "",
-            "| 模型 | 生成速度 | 读入速度 | 显存 | 显卡层数 | 40 句耗时 |",
-            "|---|---|---|---|---|---|",
+            "| 模型 | 生成速度 | 读入速度 | 显存 | 40 句耗时 |",
+            "|---|---|---|---|---|",
         ]
         for name, r in report["llm"].items():
             if "error" in r:
