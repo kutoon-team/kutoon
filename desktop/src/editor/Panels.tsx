@@ -433,9 +433,14 @@ function TextTab({ r, number, chapter }: { r: Region; number?: number; chapter: 
         <b>#{number}</b>
         <span className="pill info">{kindName(r.kind, t)}</span>
         {r.sfxHint && (
-          <button className="btn small" onClick={() => update({ kind: "sfx", sfxHint: false })}>
-            {t("改为拟声词", "Make it SFX")}
-          </button>
+          <>
+            <button className="btn small" onClick={() => update({ kind: "sfx", sfxHint: false })}>
+              {t("改为拟声词", "Make it SFX")}
+            </button>
+            <button className="btn small ghost" onClick={() => update({ sfxHint: false })}>
+              {t("不是拟声词", "Not SFX")}
+            </button>
+          </>
         )}
       </div>
       <Field label={t("原文", "Source")} right={r.ocrConfidence != null ? t(`识别置信 ${r.ocrConfidence.toFixed(2)}`, `OCR ${r.ocrConfidence.toFixed(2)}`) : r.textEdited ? t("手改", "edited") : ""}>
