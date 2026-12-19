@@ -1,6 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { post } from "../api";
-import type { JobStatus } from "../contract/job_status";
 import { applyStroke, BrushBar, BrushLayer, type BrushSettings } from "../editor/Brush";
 import { Canvas, type Tool, type View } from "../editor/Canvas";
 import { FindReplace } from "../editor/FindReplace";
@@ -77,7 +75,7 @@ function RegionMenu({
     <div className="ctx-menu" style={{ left: Math.min(x, window.innerWidth - 220), top: Math.min(y, window.innerHeight - 260) }} onMouseDown={(e) => e.stopPropagation()}>
       {region.kind === "sfx" ? (
         <button disabled={!canTranslate} onClick={act(() => onRedo("look"))}>
-          <span>{t("让 Gemini 看图重译", "Gemini: read and translate again")}</span>
+          <span>{t("看图重译（Gemini / 千问）", "Read the picture and translate again")}</span>
         </button>
       ) : (
         <button disabled={!canTranslate || !region.sourceText} onClick={act(() => onRedo("translate"))}>
@@ -195,7 +193,8 @@ export function Editor() {
   const retranslate = useCallback(
     async (id: string, what: "translate" | "polish" | "look") => {
       let error: string | null = null;
-      if (what === "look") error = await chapter.runJob("other", () => post<JobStatus>("/chapters/sfx/look", { path: chapter.path, regionIds: [id] }));
+      // An SFX is translated again from the picture by the draft step (Gemini or Qwen reads it).
+      if (what === "look") error = await chapter.runStep("draft", [id]);
       else {
         if (what === "translate" && settings.draftBackend !== "none") error = await chapter.runStep("draft", [id]);
         if (!error) error = await chapter.runStep("polish", [id]);

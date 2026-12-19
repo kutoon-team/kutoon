@@ -25,7 +25,8 @@ from kutoon_engine.glossary.extract import extract as extract_glossary
 from kutoon_engine.inpaint.patch import HISTORY_DIR
 from kutoon_engine.language import SOURCES, convert, convert_any
 from kutoon_engine.llm import ChatClient, LLMRejected, LLMUnavailable, deepseek_client, polish_client
-from kutoon_engine.llm.gemini import SfxAnswer, gemini_client
+from kutoon_engine.llm.gemini import SfxAnswer
+from kutoon_engine.llm.online import online_client
 from kutoon_engine.ocr import looks_like_sfx, recognize_region, system_recognizer
 from kutoon_engine.ocr.vision import ENGINE_NAME as OCR_ENGINE
 from kutoon_engine.ocr.vision import Recognizer, VisionUnavailable
@@ -187,7 +188,7 @@ class ChapterService:
         # Polish has its own model (thinking by default); a test's fake DeepSeek serves both.
         self._polish_factory = polish_factory or deepseek_factory or polish_client
         # Sound effects are read and translated by Gemini looking at the picture when a key is set.
-        self._gemini_factory = gemini_factory if gemini_factory is not None else gemini_client
+        self._gemini_factory = gemini_factory if gemini_factory is not None else online_client
         self._mlx_factory = mlx_factory  # tests inject a fake draft client; else the bundled model
         self.glossaries = glossaries or GlossaryStore()
         self._handwriting_factory = handwriting_factory or self._default_handwriting
@@ -203,6 +204,16 @@ class ChapterService:
         models.register(OCR_ENGINE, "ane", resident=False)
 
     # -- reads / edits --------------------------------------------------------
+
+    def _seeing(self):
+        """The online service that reads SFX from the picture (Gemini or Qwen), if one is set up."""
+        client = self._gemini_factory() if self._gemini_factory else None
+        return client if client is not None and getattr(client, "can_see", True) else None
+
+    def _erasing(self):
+        """The online image model that erases lettering (Nano Banana or Qwen), if one is set up."""
+        client = self._gemini_factory() if self._gemini_factory else None
+        return client if client is not None and getattr(client, "can_erase", True) else None
 
     @staticmethod
     def layout(path: str) -> StripLayout:
@@ -594,7 +605,8 @@ class ChapterService:
         if local and self._mlx_factory is None and draft_model is None:
             raise JobFailure(
                 ErrorCode.NOT_CONFIGURED,
-                "本地初译模型还没安装：在「设置 → 可选组件」安装 Hy-MT3-7B，或把初译方式改成「跳过初译」",
+                "本地初译模型还没准备好：在「设置 → 本机与模型」导入或关联 Hy-MT3-7B，"
+                "或把初译方式改成「DeepSeek 直接翻译」",
             )
         client_ref: list[ChatClient | None] = [None]
 
@@ -612,7 +624,7 @@ class ChapterService:
                 todo = [i for i, r in enumerate(regions) if r.id in only and (r.source_text or "").strip()]
             # Sound effects: Gemini reads each one from the picture and translates it, alongside the
             # local model's drafts of the dialogue (user's split, 2026-11-07). Polish keeps them.
-            gemini = self._gemini_factory() if self._gemini_factory else None
+            gemini = self._seeing()
             sfx_todo = []
             if gemini is not None:
                 sfx_todo = [
@@ -944,7 +956,7 @@ class ChapterService:
                     lambda d, t: ctx.progress("clean", d, t),
                     self._eraser_factory(),
                     self._segmenter_factory(),
-                    self._gemini_factory,
+                    self._erasing,
                 )
             finally:
                 release_mlx()  # the generative model's weights and cache (~3.5 GB)
@@ -1034,9 +1046,12 @@ class ChapterService:
         layout = self.layout(path)
         folder = self._clean_folder(layout)
         # 智能去字 is Nano Banana only (user's choice, 2026-11-11): without it nothing is changed.
-        nano = self._gemini_factory() if mode == "smart" and self._gemini_factory else None
+        nano = self._erasing() if mode == "smart" else None
         if mode == "smart" and nano is None:
-            raise JobFailure(ErrorCode.NOT_CONFIGURED, "智能去字使用 Nano Banana，请先在 App 设置里填写 Gemini API Key")
+            raise JobFailure(
+                ErrorCode.NOT_CONFIGURED,
+                "智能去字需要 AI 去字服务（Nano Banana 或千问），请先在 App 设置里填写 Gemini 或阿里云百炼的 API Key",
+            )
 
         def run(ctx: JobContext) -> None:
             ctx.progress("patch", 0, 1)
@@ -1063,7 +1078,7 @@ class ChapterService:
                 ) from None
             except LLMUnavailable as exc:
                 log.warning("smart erase: Nano Banana failed: %s", exc)
-                raise JobFailure(ErrorCode.UPSTREAM, f"Nano Banana 调用失败（{exc}），图片没有修改") from None
+                raise JobFailure(ErrorCode.UPSTREAM, f"AI 去字调用失败（{exc}），图片没有修改") from None
             if mode == "smart":
                 log.info("smart erase applied to slices %s", touched)
             ctx.progress("save", 1, 1)
@@ -1134,9 +1149,12 @@ class ChapterService:
         that is not known yet (drafted before it was asked), or for `region_ids` again. The
         translations are left as they are."""
         layout = self.layout(path)
-        gemini = self._gemini_factory() if self._gemini_factory else None
+        gemini = self._seeing()
         if gemini is None:
-            raise JobFailure(ErrorCode.NOT_CONFIGURED, "未设置 Gemini API Key（在 App 设置里填写），无法补问拟声词排列")
+            raise JobFailure(
+                ErrorCode.NOT_CONFIGURED,
+                "没有可用的看图服务（在 App 设置里填写 Gemini 或阿里云百炼的 API Key），无法看图",
+            )
         doc = self.store.load(layout)
         wanted = set(region_ids) if region_ids is not None else None
         todo = [
@@ -1204,9 +1222,10 @@ class ChapterService:
         # Before the first 去字 the choice is only remembered: the whole-chapter erase uses it.
         folder = self._clean_folder(layout) if self.store.load(layout).clean is not None else None
         wanted = None if method == "auto" else method
-        if wanted == "nano_banana" and self._gemini_factory() is None:
+        if wanted == "nano_banana" and self._erasing() is None:
             raise JobFailure(
-                ErrorCode.NOT_CONFIGURED, "未设置 Gemini API Key（在 App 设置里填写），无法用 Nano Banana 去字"
+                ErrorCode.NOT_CONFIGURED,
+                "没有可用的 AI 去字服务（在 App 设置里填写 Gemini 或阿里云百炼的 API Key），无法用 AI 重画去字",
             )
 
         def run(ctx: JobContext) -> None:
@@ -1231,7 +1250,7 @@ class ChapterService:
                     lambda d, t: ctx.progress("clean", d, t),
                     self._eraser_factory(),
                     self._segmenter_factory(),
-                    self._gemini_factory,
+                    self._erasing,
                     doc.regions,
                 )
             finally:

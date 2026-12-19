@@ -13,6 +13,7 @@ const SERVICE: &str = "com.kutoon.desktop";
 pub const SECRETS: &[(&str, &str)] = &[
     ("deepseek-api-key", "COMIC_DEEPSEEK_API_KEY"),
     ("gemini-api-key", "COMIC_GEMINI_API_KEY"),
+    ("dashscope-api-key", "COMIC_DASHSCOPE_API_KEY"),
 ];
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -41,6 +42,12 @@ pub struct Settings {
     pub recent: Vec<String>,
     /// Where imported models are copied; "" = the default folder.
     pub models_dir: String,
+    /// Reading SFX from the picture: "gemini" | "qwen" | "" (whichever has a key).
+    pub sfx_provider: String,
+    /// AI redraw when erasing lettering: "gemini" (Nano Banana) | "qwen" | "".
+    pub erase_provider: String,
+    pub qwen_vl_model: String,
+    pub qwen_image_model: String,
 }
 
 impl Default for Settings {
@@ -60,6 +67,10 @@ impl Default for Settings {
             export_quality: 92,
             recent: Vec::new(),
             models_dir: String::new(),
+            sfx_provider: String::new(),
+            erase_provider: String::new(),
+            qwen_vl_model: "qwen3-vl-plus".into(),
+            qwen_image_model: "qwen-image-2.0-pro".into(),
         }
     }
 }
@@ -116,6 +127,16 @@ pub fn environment(settings: &Settings) -> Vec<(String, String)> {
         ("COMIC_GEMINI_MODEL".into(), settings.gemini_model.clone()),
         ("COMIC_CLEAN_GENERATIVE".into(), if settings.generative_clean { "1" } else { "0" }.into()),
     ];
+    for (variable, value) in [
+        ("COMIC_SFX_PROVIDER", &settings.sfx_provider),
+        ("COMIC_ERASE_PROVIDER", &settings.erase_provider),
+        ("COMIC_QWEN_VL_MODEL", &settings.qwen_vl_model),
+        ("COMIC_QWEN_IMAGE_MODEL", &settings.qwen_image_model),
+    ] {
+        if !value.trim().is_empty() {
+            env.push((variable.into(), value.trim().into()));
+        }
+    }
     if !settings.models_dir.trim().is_empty() {
         env.push(("COMIC_ENGINE_MODELS_DIR".into(), settings.models_dir.trim().into()));
     }

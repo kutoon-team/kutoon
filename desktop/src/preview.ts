@@ -24,6 +24,10 @@ export function installPreview(): boolean {
     exportQuality: 92,
     recent: q.get("work") ? [q.get("work")] : [],
     modelsDir: "",
+    sfxProvider: "",
+    eraseProvider: "",
+    qwenVlModel: "qwen3-vl-plus",
+    qwenImageModel: "qwen-image-2.0-pro",
   };
   mockIPC((cmd) => {
     switch (cmd) {

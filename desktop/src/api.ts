@@ -109,6 +109,10 @@ export interface Settings {
   exportQuality: number;
   recent: string[];
   modelsDir: string;
+  sfxProvider: "" | "gemini" | "qwen";
+  eraseProvider: "" | "gemini" | "qwen";
+  qwenVlModel: string;
+  qwenImageModel: string;
 }
 
 export const shell = {

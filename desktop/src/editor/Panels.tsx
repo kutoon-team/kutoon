@@ -358,7 +358,7 @@ function CleanTab({ r, number, chapter }: { r: Region; number?: number; chapter:
     chapter.runJob("clean", () => post<JobStatus>("/chapters/clean/regions", { path: chapter.path, regionIds: [r.id], method })).then((e) => e && toast({ text: t("去字失败", "Cleaning failed"), detail: e, error: true }));
   const restore = () =>
     chapter.runJob("clean", () => post<JobStatus>("/chapters/clean/restore", { path: chapter.path, regionIds: [r.id] })).then((e) => e && toast({ text: t("还原失败", "Restore failed"), detail: e, error: true }));
-  const method = { auto: t("自动", "Automatic"), nano_banana: "Nano Banana", glow: t("发光字", "Glowing text") }[r.cleanMethod ?? "auto"];
+  const method = { auto: t("自动", "Automatic"), nano_banana: t("AI 重画", "AI redraw"), glow: t("发光字", "Glowing text") }[r.cleanMethod ?? "auto"];
   return (
     <>
       <div className="insp-head">
@@ -373,8 +373,8 @@ function CleanTab({ r, number, chapter }: { r: Region; number?: number; chapter:
           <button className="btn small" disabled={!!chapter.running} onClick={() => run("auto")}>
             {t("默认方式", "Default")}
           </button>
-          <button className="btn small" disabled={!!chapter.running} onClick={() => run("nano_banana")}>
-            Nano Banana
+          <button className="btn small" disabled={!!chapter.running} title={t("Nano Banana 或千问，在设置里选", "Nano Banana or Qwen, chosen in Settings")} onClick={() => run("nano_banana")}>
+            {t("AI 重画", "AI redraw")}
           </button>
           <button className="btn small" disabled={!!chapter.running} onClick={() => run("glow")}>
             {t("发光字", "Glowing text")}
@@ -497,9 +497,9 @@ function TextTab({ r, number, chapter }: { r: Region; number?: number; chapter: 
             <button
               className="btn small"
               disabled={!!chapter.running}
-              onClick={() => chapter.runJob("other", () => post<JobStatus>("/chapters/sfx/look", { path: chapter.path, regionIds: [r.id] })).then((e) => e && toast({ text: t("失败", "Failed"), detail: e, error: true }))}
+              onClick={() => chapter.runStep("draft", [r.id]).then((e) => e && toast({ text: t("失败", "Failed"), detail: e, error: true }))}
             >
-              {t("让 Gemini 再看一次", "Ask Gemini again")}
+              {t("看图再译一次", "Read the picture again")}
             </button>
           )}
         </div>

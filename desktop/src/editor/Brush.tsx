@@ -59,7 +59,7 @@ export function BrushLayer({ scale, stripEl, settings, onStroke }: { scale: numb
 export function BrushBar({ settings, onChange, chapter, busy }: { settings: BrushSettings; onChange: (s: BrushSettings) => void; chapter: ChapterApi; busy: boolean }) {
   const t = useT();
   const modes: [BrushMode, string, string][] = [
-    ["smart", t("智能去字", "Smart erase"), t("擦掉涂到的字，背景自动补", "Erase the letters painted over")],
+    ["smart", t("智能去字", "Smart erase"), t("用 AI 重画擦掉涂到的字（Nano Banana 或千问）", "AI redraw erases the letters painted over (Nano Banana or Qwen)")],
     ["inpaint", t("修补", "Repair"), t("整块用 LaMa 重画", "Repaint the area with LaMa")],
     ["restore", t("还原原图", "Original"), t("涂到的地方放回原图", "Put the original pixels back")],
     ["paint", t("填色", "Fill"), t("用一种颜色盖住", "Cover with one colour")],

@@ -102,6 +102,7 @@ export function Onboarding() {
               <div className="group" style={{ margin: 0 }}>
                 <KeyRow name="deepseek-api-key" title="DeepSeek API Key" hint={t("术语提取、内容检查、润色 · platform.deepseek.com 注册，按用量付费", "Terms, content check, polish · platform.deepseek.com")} required />
                 <KeyRow name="gemini-api-key" title="Gemini API Key" hint={t("拟声词看图翻译、Nano Banana 去字", "SFX from the picture, Nano Banana cleaning")} />
+                <KeyRow name="dashscope-api-key" title={t("阿里云百炼 API Key", "Alibaba Model Studio API Key")} hint={t("国内直连：千问看图翻译拟声词、千问图像编辑去字（可代替 Gemini）", "Qwen in China: SFX and erasing (instead of Gemini)")} />
               </div>
               <div className="grow" />
               <div className="row" style={{ justifyContent: "flex-end" }}>

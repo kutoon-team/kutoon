@@ -1,0 +1,93 @@
+"""Qwen on 百炼 as the domestic alternative to Gemini: request shapes, answers, refusals, and which
+service each job uses."""
+
+from __future__ import annotations
+
+import io
+import json
+import urllib.error
+
+import pytest
+from PIL import Image
+
+from kutoon_engine.llm import online, qwen
+from kutoon_engine.llm.client import LLMRejected
+from kutoon_engine.llm.qwen import QwenClient
+
+
+def _client(monkeypatch, answers: list[dict]) -> tuple[QwenClient, list]:
+    client = QwenClient("sk-test")
+    sent = []
+
+    def post(path, body):
+        sent.append((path, body))
+        return answers.pop(0)
+
+    monkeypatch.setattr(client, "_post", post)
+    return client, sent
+
+
+def test_sfx_sends_the_close_up_and_the_scene_and_reads_the_answer(monkeypatch) -> None:
+    answer = "韩文：쾅\n含义：门被用力关上\n译文：砰（备选：嘭）\n排列：斜排\n字体：brush"
+    client, sent = _client(monkeypatch, [{"choices": [{"message": {"content": answer}}]}])
+    result = client.sfx(Image.new("RGB", (120, 80)), Image.new("RGB", (1400, 2000)))
+    assert result.reading == "쾅" and result.translation == "砰" and result.direction == "rotated"
+    assert result.style == "brush"
+    path, body = sent[0]
+    assert path == "/compatible-mode/v1/chat/completions" and body["model"] == "qwen3-vl-plus"
+    images = [p["image_url"]["url"] for p in body["messages"][0]["content"] if p["type"] == "image_url"]
+    assert len(images) == 2 and all(u.startswith("data:image/jpeg;base64,") for u in images)
+
+
+def test_erase_text_sends_the_crop_within_limits_and_downloads_the_result(monkeypatch) -> None:
+    out = io.BytesIO()
+    Image.new("RGB", (512, 384), "white").save(out, "PNG")
+    client, sent = _client(
+        monkeypatch, [{"output": {"choices": [{"message": {"content": [{"image": "https://x/y.png"}]}}]}}]
+    )
+    monkeypatch.setattr(client, "_download", lambda url: Image.open(io.BytesIO(out.getvalue())).convert("RGB"))
+    result = client.erase_text(Image.new("RGB", (200, 150)))
+    assert result.size == (512, 384)
+    path, body = sent[0]
+    assert path.endswith("/multimodal-generation/generation") and body["model"] == "qwen-image-2.0-pro"
+    assert body["parameters"]["watermark"] is False and body["parameters"]["prompt_extend"] is False
+    sent_image = body["input"]["messages"][0]["content"][0]["image"]
+    import base64
+
+    decoded = Image.open(io.BytesIO(base64.b64decode(sent_image.split(",", 1)[1])))
+    assert min(decoded.size) >= qwen.MIN_SIDE  # a small crop is scaled up to what the model accepts
+
+
+def test_a_content_check_refusal_is_reported_as_such(monkeypatch) -> None:
+    client = QwenClient("sk-test")
+
+    def refuse(*_a, **_k):
+        body = json.dumps({"code": "DataInspectionFailed", "message": "Input data may contain inappropriate content."})
+        raise urllib.error.HTTPError("u", 400, "Bad Request", {}, io.BytesIO(body.encode()))
+
+    monkeypatch.setattr(qwen.urllib.request, "urlopen", refuse)
+    with pytest.raises(LLMRejected, match="内容审核"):
+        client.sfx(Image.new("RGB", (10, 10)), Image.new("RGB", (10, 10)))
+
+
+def test_each_job_uses_the_service_chosen_for_it(monkeypatch) -> None:
+    for name in ("COMIC_GEMINI_API_KEY", "COMIC_DASHSCOPE_API_KEY", "COMIC_SFX_PROVIDER", "COMIC_ERASE_PROVIDER"):
+        monkeypatch.delenv(name, raising=False)
+    assert online.online_client() is None
+
+    monkeypatch.setenv("COMIC_DASHSCOPE_API_KEY", "sk-qwen")
+    only_qwen = online.online_client()
+    assert only_qwen.vision_name == only_qwen.image_name == "qwen"
+
+    monkeypatch.setenv("COMIC_GEMINI_API_KEY", "g-key")
+    both = online.online_client()
+    assert both.vision_name == "gemini" and both.image_name == "gemini"  # Gemini first, as before
+    monkeypatch.setenv("COMIC_SFX_PROVIDER", "qwen")
+    mixed = online.online_client()
+    assert mixed.vision_name == "qwen" and mixed.image_name == "gemini"
+
+    monkeypatch.delenv("COMIC_DASHSCOPE_API_KEY")
+    chosen_but_no_key = online.online_client()
+    assert not chosen_but_no_key.can_see and chosen_but_no_key.can_erase
+    with pytest.raises(LLMRejected):
+        chosen_but_no_key.sfx(Image.new("RGB", (4, 4)), Image.new("RGB", (4, 4)))

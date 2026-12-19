@@ -94,7 +94,36 @@ function Translation() {
       <div className="muted small">{t("密钥保存在系统钥匙串（Windows：凭据管理器），不写入任何文件。改动后引擎会自动重启。", "Keys are kept in the system keychain, never in a file. The engine restarts by itself after a change.")}</div>
       <div className="group">
         <KeyRow name="deepseek-api-key" title="DeepSeek API Key" hint={t("术语提取、内容检查、润色", "Terms, content check, polishing")} required />
-        <KeyRow name="gemini-api-key" title="Gemini API Key" hint={t("拟声词看图翻译、Nano Banana 去字", "SFX from the picture, Nano Banana cleaning")} />
+        <KeyRow name="gemini-api-key" title="Gemini API Key" hint={t("拟声词看图翻译、Nano Banana 去字（可选）", "SFX from the picture, Nano Banana cleaning (optional)")} />
+        <KeyRow name="dashscope-api-key" title={t("阿里云百炼 API Key", "Alibaba Model Studio API Key")} hint={t("千问看图翻译拟声词、千问图像编辑去字（可选，国内直连）", "Qwen reads SFX and erases lettering (optional)")} />
+      </div>
+      <div className="group">
+        <Row title={t("拟声词看图", "Reading SFX from the picture")} hint={t("「自动」= 有哪个的密钥就用哪个，两个都有时用 Gemini", "Auto: whichever has a key, Gemini first")}>
+          <Seg
+            value={settings.sfxProvider}
+            options={[
+              ["", t("自动", "Auto")],
+              ["gemini", "Gemini"],
+              ["qwen", t("千问 Qwen3-VL", "Qwen3-VL")],
+            ]}
+            onChange={(v) => update({ sfxProvider: v })}
+          />
+        </Row>
+        <Row title={t("AI 重画去字", "AI redraw for erasing")} hint={t("复杂的字（半透明、压在头发或特效上）用它擦；成人向画面可能被平台审核拒绝", "For hard lettering; adult panels may be refused by the provider's checks")}>
+          <Seg
+            value={settings.eraseProvider}
+            options={[
+              ["", t("自动", "Auto")],
+              ["gemini", "Nano Banana"],
+              ["qwen", t("千问图像编辑", "Qwen image edit")],
+            ]}
+            onChange={(v) => update({ eraseProvider: v })}
+          />
+        </Row>
+        <Row title={t("千问模型", "Qwen models")} hint={t("看图 / 图像编辑，一般不用改", "Vision / image editing; usually left as is")}>
+          {text("qwenVlModel", 150)}
+          {text("qwenImageModel", 170)}
+        </Row>
       </div>
       <div className="group">
         <Row title={t("初译方式", "First draft")} hint={t("本地模型需要在「本机与模型」里准备好", "The local model must be prepared in This computer & models")}>
