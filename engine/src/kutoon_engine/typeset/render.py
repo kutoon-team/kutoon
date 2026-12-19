@@ -15,7 +15,7 @@ import skia
 from kutoon_engine.schemas import ReviewRegion, TypesetDefaults
 from kutoon_engine.typeset.fonts import FONTS
 from kutoon_engine.typeset.layout import Layout, Typesetter, text_frame
-from kutoon_engine.typeset.lettering import Fonts, SliceImages, letter
+from kutoon_engine.typeset.lettering import Fonts, LetteringCache, SliceImages, letter
 
 _MASK = (1 << 64) - 1
 
@@ -131,25 +131,36 @@ def render_slice(
     fonts: Fonts | None = None,
     setter: Typesetter | None = None,
     lettering: dict | None = None,
+    rows: tuple[int, int] | None = None,
+    cache: LetteringCache | None = None,
 ) -> np.ndarray:
     """The clean slice with every translation that reaches it drawn on (RGB, native pixels).
 
-    A region across a seam is drawn in both slices; each clips to its own bounds, so the halves meet
-    exactly. `lettering` receives what was drawn per region id.
+    `rows` renders only that band of native rows (a preview while dragging). A region across a seam
+    is drawn in both slices; each clips to its own bounds, so the halves meet exactly. `lettering`
+    receives what was drawn per region id.
     """
-    height, width = s.clean.shape[:2]
-    rgba = np.dstack([s.clean[..., :3], np.full((height, width), 255, np.uint8)])
+    height = s.clean.shape[0]
+    r0, r1 = (0, height) if rows is None else (max(0, rows[0]), min(height, rows[1]))
+    band = s.clean[r0:r1, :, :3]
+    rgba = np.dstack([band, np.full(band.shape[:2], 255, np.uint8)])
     surface = skia.Surface(np.ascontiguousarray(rgba), colorType=skia.kRGBA_8888_ColorType)
+    band_top, band_bottom = s.offset_y + r0 * s.scale, s.offset_y + r1 * s.scale
     with surface as canvas:
         canvas.scale(1 / s.scale, 1 / s.scale)
-        canvas.translate(0, -s.offset_y)
+        canvas.translate(0, -band_top)
         top, bottom = s.offset_y, s.offset_y + s.strip_height
         for region in regions:
             area, _shape = text_frame(region)
             if area.max_y <= top or area.y >= bottom:
                 continue
-            drawn = letter(region, s, strip_width, defaults, fonts, setter, slices)
+            drawn = letter(region, s, strip_width, defaults, fonts, setter, slices, cache)
             if drawn is None:
+                continue
+            # Skip what cannot reach this band (margin for rotation, outlines and offsets).
+            reach_top = drawn.area.y - 2 * drawn.font_size
+            reach_bottom = drawn.area.max_y + 2 * drawn.font_size + len(drawn.lines) * drawn.line_height
+            if reach_bottom <= band_top or reach_top >= band_bottom:
                 continue
             draw(canvas, drawn)
             if lettering is not None:

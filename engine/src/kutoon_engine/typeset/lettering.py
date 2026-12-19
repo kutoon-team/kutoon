@@ -8,6 +8,7 @@ colours): the automatic part never second-guesses them.
 from __future__ import annotations
 
 import math
+import threading
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -341,6 +342,55 @@ def _sfx_automatic(
     return result
 
 
+class LetteringCache:
+    """Automatic layouts by everything they depend on, so dragging, turning or recolouring a text
+    re-renders at once: the slow part (bubble outline, SFX measured on the original, size search,
+    30–270 ms) does not depend on where the text was moved, its angle or colour.
+
+    Keyed on the images' identity: a new clean image (re-erase) comes with new arrays."""
+
+    def __init__(self, limit: int = 800) -> None:
+        self._lock = threading.Lock()
+        self._store: dict[tuple, Layout] = {}
+        self._limit = limit
+
+    def get(self, key: tuple) -> Layout | None:
+        with self._lock:
+            return self._store.get(key)
+
+    def put(self, key: tuple, layout: Layout) -> None:
+        with self._lock:
+            if len(self._store) >= self._limit:
+                self._store.clear()
+            self._store[key] = layout
+
+
+def _auto_key(
+    region: ReviewRegion,
+    text: str,
+    s: SliceImages,
+    manual: TypesetStyle,
+    strip_width: float,
+    fonts: Fonts,
+    defaults: TypesetDefaults,
+) -> tuple:
+    """What the automatic layout reads: the region (its typeset reduced to font, size, direction and
+    line spacing), the text, the slice's images, the fonts and the work's defaults."""
+    auto = manual.model_dump(include={"font", "size", "direction", "line_spacing"})
+    return (
+        region.model_dump_json(exclude={"typeset"}),
+        tuple(sorted(auto.items())),
+        text,
+        s.file,
+        s.offset_y,
+        id(s.clean),
+        id(s.original),
+        strip_width,
+        fonts,
+        defaults.model_dump_json(),
+    )
+
+
 def letter(
     region: ReviewRegion,
     s: SliceImages,
@@ -349,6 +399,7 @@ def letter(
     fonts: Fonts | None = None,
     setter: Typesetter | None = None,
     slices: list[SliceImages] | None = None,
+    cache: LetteringCache | None = None,
 ) -> Layout | None:
     """The lettering drawn for `region` in slice `s` (every slice of the strip in `slices`, for an
     SFX that crosses a seam), or None when there is nothing to draw."""
@@ -362,11 +413,15 @@ def letter(
     base = setter or Typesetter()
     base = replace(base, verbatim=region.translation_edited)
     work = base if manual.line_spacing is None else base.with_spacing(manual.line_spacing)
-    result = None
-    if is_sfx(region):
-        result = _sfx_automatic(region, text, s, slices or [s], manual, base, fonts)
+    key = _auto_key(region, text, s, manual, strip_width, fonts, defaults) if cache is not None else None
+    result = cache.get(key) if cache is not None else None
     if result is None:
-        result = automatic(region, text, s, manual, base, defaults, strip_width, fonts)
-    if result is None:
-        return None
+        if is_sfx(region):
+            result = _sfx_automatic(region, text, s, slices or [s], manual, base, fonts)
+        if result is None:
+            result = automatic(region, text, s, manual, base, defaults, strip_width, fonts)
+        if result is None:
+            return None
+        if cache is not None:
+            cache.put(key, result)
     return apply_manual(result, region, text, manual, work)

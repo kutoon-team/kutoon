@@ -173,3 +173,34 @@ def test_export_writes_every_page_with_the_mark_and_replaces_the_old_output(tmp_
     assert first.shape == (600 + STANDARD_WATERMARK.band_height(400), 400)
     assert (first[:600] < 100).sum() > 200  # the translation is drawn on the first page
     assert (first[600:] < 200).sum() > 20  # and the product mark below it
+
+
+def test_moving_a_text_reuses_its_automatic_layout(monkeypatch) -> None:
+    import numpy as np
+
+    from kutoon_engine.schemas import RegionKind, RegionOrigin, ReviewRegion, TypesetStyle
+    from kutoon_engine.typeset import lettering as lt
+
+    calls = []
+    real = lt.automatic
+    monkeypatch.setattr(lt, "automatic", lambda *a, **k: calls.append(1) or real(*a, **k))
+    page = np.full((600, 400, 3), 255, np.uint8)
+    s = lt.SliceImages("1.png", page, page, 1.0, 0.0, 600.0)
+    region = ReviewRegion(
+        id="a",
+        kind=RegionKind.TEXT,
+        origin=RegionOrigin.AUTO,
+        bubble_box=None,
+        text_box=[100, 100, 300, 200],
+        score=0.9,
+        translation="旁白文字",
+    )
+    cache = lt.LetteringCache()
+    first = lt.letter(region, s, 400, cache=cache)
+    for dx in (5.0, 10.0, 15.0):  # a drag, a turn, a new colour
+        moved = region.model_copy(update={"typeset": TypesetStyle(offset_x=dx, rotation=dx, color="#FF0000")})
+        drawn = lt.letter(moved, s, 400, cache=cache)
+        assert drawn.area.mid_x == first.area.mid_x + dx and drawn.lines == first.lines
+    assert len(calls) == 1
+    lt.letter(region.model_copy(update={"typeset": TypesetStyle(size=30)}), s, 400, cache=cache)
+    assert len(calls) == 2  # a new size is a new automatic layout
