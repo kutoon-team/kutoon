@@ -226,15 +226,13 @@ export function Editor() {
     [regions, index],
   );
 
-  /** Deletes a region (undoable) and selects the one after it. */
+  /** Deletes a region (undoable); the view stays where it is, nothing else gets selected. */
   const remove = useCallback(
     (id: string) => {
-      const i = regions.findIndex((r) => r.id === id);
-      const next = regions[i + 1] ?? regions[i - 1] ?? null;
       chapter.send([{ op: "delete", id }]);
-      setSelected(next?.id ?? null);
+      setSelected(null);
     },
-    [regions, chapter],
+    [chapter],
   );
 
   /** Translates one region again: draft then polish, polish only, or Gemini from the picture (SFX). */
