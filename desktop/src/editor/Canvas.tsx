@@ -29,7 +29,7 @@ export interface CanvasProps {
   path: string;
   layout: Layout;
   regions: Region[];
-  revision: number;
+  revision: number | string;
   cleanVersion: string | null;
   views: View[];
   peek: boolean;

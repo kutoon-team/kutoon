@@ -113,6 +113,7 @@ export interface Settings {
   eraseProvider: "" | "gemini" | "qwen";
   qwenVlModel: string;
   qwenImageModel: string;
+  stylePresets: { name: string; styles: unknown[]; rules: unknown }[];
 }
 
 export const shell = {

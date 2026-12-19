@@ -5,6 +5,7 @@ import { applyStroke, BrushBar, BrushLayer, type BrushSettings } from "../editor
 import { Canvas, type Tool, type View } from "../editor/Canvas";
 import { FindReplace } from "../editor/FindReplace";
 import { currentStep, STEPS, useChapter, type ChapterApi, type Region, type Step } from "../editor/chapter";
+import { colorOf, styleIdOf, useWorkSettings, type LetterStyle } from "../styles/sheet";
 import { Inspector, RegionList, ReviewInspector } from "../editor/Panels";
 import { useT, type T } from "../i18n";
 import { useApp } from "../state";
@@ -42,6 +43,9 @@ function RegionMenu({
   onErase,
   canErase,
   erased,
+  styles,
+  currentStyle,
+  onStyle,
   onClose,
 }: {
   x: number;
@@ -54,9 +58,13 @@ function RegionMenu({
   onErase: (how: "auto" | "nano_banana" | "restore") => void;
   canErase: boolean;
   erased: boolean;
+  styles: LetterStyle[];
+  currentStyle: string;
+  onStyle: (id: string) => void;
   onClose: () => void;
 }) {
   const t = useT();
+  const [sub, setSub] = useState(false);
   useEffect(() => {
     const close = () => onClose();
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -94,6 +102,26 @@ function RegionMenu({
         <span>{region.kind === "sfx" ? t("重新润色", "Polish again") : t("只重新润色", "Polish again only")}</span>
       </button>
       <div className="sep" />
+      <div className="sub" onMouseEnter={() => setSub(true)} onMouseLeave={() => setSub(false)}>
+        <button className={sub ? "open" : ""}>
+          <span>{t("样式", "Style")}</span>
+          <span>▸</span>
+        </button>
+        {sub && (
+          <div className="ctx-menu submenu">
+            {styles
+              .filter((s) => (region.kind === "sfx") === s.id.startsWith("sfx") || s.id === currentStyle)
+              .map((s) => (
+                <button key={s.id} onClick={act(() => onStyle(s.id))}>
+                  <span className="row">
+                    <span className="dot" style={{ background: colorOf(s.id) }} /> {s.name}
+                  </span>
+                  <span>{s.id === currentStyle ? "✓" : ""}</span>
+                </button>
+              ))}
+          </div>
+        )}
+      </div>
       <button disabled={!canErase} onClick={act(() => onErase("auto"))}>
         <span>{t("只去字（默认方式）", "Erase only (default)")}</span>
       </button>
@@ -155,6 +183,7 @@ export function Editor() {
   const toast = useToast();
   const { chapter: path, work, go, settings } = useApp();
   const chapter = useChapter(path!);
+  const sheetWork = useWorkSettings(path ?? null);
   const { layout, regions, doc, summary } = chapter;
   const dev = import.meta.env.DEV ? new URLSearchParams(location.search) : null;
   const [selected, setSelected] = useState<string | null>(null);
@@ -386,7 +415,7 @@ export function Editor() {
               path={path}
               layout={layout}
               regions={regions}
-              revision={doc?.revision ?? 0}
+              revision={`${doc?.revision ?? 0}:${sheetWork.state?.settings.revision ?? 0}`}
               cleanVersion={cleanVersion}
               views={views}
               peek={peek}
@@ -444,7 +473,7 @@ export function Editor() {
             (reviewing ? (
               <ReviewInspector r={region} number={region ? numbers.get(region.id) : undefined} chapter={chapter} onNext={() => move(1)} />
             ) : (
-              <Inspector r={region} number={region ? numbers.get(region.id) : undefined} chapter={chapter} onNext={() => move(1)} onPrev={() => move(-1)} onDelete={remove} />
+              <Inspector r={region} number={region ? numbers.get(region.id) : undefined} chapter={chapter} onNext={() => move(1)} onPrev={() => move(-1)} onDelete={remove} work={sheetWork} />
             ))}
         </div>
         <StatusBar chapter={chapter} />
@@ -457,6 +486,17 @@ export function Editor() {
             onRedo={(what) => retranslate(menu.id, what)}
             canTranslate={!chapter.running && !blocked && !!doc?.ocr}
             onErase={(how) => erase(menu.id, how)}
+            styles={sheetWork.sheet}
+            currentStyle={(() => {
+              const r = regions.find((x) => x.id === menu.id);
+              return r ? styleIdOf(sheetWork.defaults, r) : "";
+            })()}
+            onStyle={(id) => {
+              const r = regions.find((x) => x.id === menu.id);
+              if (!r) return;
+              const kindDefault = styleIdOf(sheetWork.defaults, { ...r, style: null });
+              chapter.send([id === kindDefault ? { op: "update", id: menu.id, clearStyle: true } : { op: "update", id: menu.id, style: id }]);
+            }}
             canErase={!chapter.running}
             erased={hasClean}
             onClose={() => setMenu(null)}

@@ -9,9 +9,11 @@ import type { ChapterSummary } from "../contract/series_state";
 import type { WorkSettingsState } from "../contract/work_settings_state";
 import { useT } from "../i18n";
 import { useApp } from "../state";
+import { useWorkSettings } from "../styles/sheet";
 import { Bar, basename, percent, Topbar, useToast } from "../ui";
+import { RulesSection, StylesSection } from "./StyleSheet";
 
-type Section = "characters" | "terms" | "addresses" | "rules" | "work";
+type Section = "characters" | "terms" | "addresses" | "rules" | "work" | "styles" | "lettering";
 
 const newId = () => `u${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
@@ -47,8 +49,8 @@ function Header({ title, hint, children }: { title: string; hint: string; childr
 export function Glossary() {
   const t = useT();
   const toast = useToast();
-  const { work, chapter: openChapter, ready, go } = useApp();
-  const [section, setSection] = useState<Section>("characters");
+  const { work: workPath, chapter: openChapter, ready, go, route } = useApp();
+  const [section, setSection] = useState<Section>(route.page === "glossary" && route.section ? (route.section as Section) : "characters");
   const [chapters, setChapters] = useState<ChapterSummary[]>([]);
   const [state, setState] = useState<GlossaryState | null>(null);
   const [rules, setRules] = useState<SeriesRules | null>(null);
@@ -56,10 +58,11 @@ export function Glossary() {
   const [extracting, setExtracting] = useState<JobStatus | null | undefined>(undefined);
   const [from, setFrom] = useState<string>("");
   const anchor = openChapter ?? chapters[0]?.path ?? null; // any chapter of the work
+  const sheetWork = useWorkSettings(anchor);
 
   const load = useCallback(async () => {
-    if (!work || !ready) return;
-    const series = await api.series(work);
+    if (!workPath || !ready) return;
+    const series = await api.series(workPath);
     setChapters(series.chapters);
     const path = openChapter ?? series.chapters[0]?.path;
     if (!path) return;
@@ -71,7 +74,7 @@ export function Glossary() {
     setState(g);
     setRules(r);
     setSettings(w);
-  }, [work, ready, openChapter]);
+  }, [workPath, ready, openChapter]);
   useEffect(() => {
     load().catch((e: EngineError) => toast({ text: t("读不到作品数据", "Cannot read the work's data"), detail: e.message, error: true }));
   }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -114,14 +117,16 @@ export function Glossary() {
     ["terms", t("术语", "Terms"), g?.terms.length ?? null],
     ["addresses", t("称呼", "Forms of address"), g?.addresses.length ?? null],
     ["rules", t("替换规则", "Replacement rules"), rules?.rules.length ?? null],
-    ["work", t("语言与排版", "Language & lettering"), null],
+    ["work", t("语言", "Language"), null],
+    ["styles", t("排版样式", "Lettering styles"), null],
+    ["lettering", t("排版规则", "Lettering rules"), null],
   ];
 
-  if (!work) return null;
+  if (!workPath) return null;
   return (
     <>
       <Topbar>
-        <a onClick={() => go({ page: "library" })}>{basename(work)}</a>›<b>{t("人物与术语", "Characters & terms")}</b>
+        <a onClick={() => go({ page: "library" })}>{basename(workPath)}</a>›<b>{t("人物与术语", "Characters & terms")}</b>
       </Topbar>
       <div className="page">
         <div className="split">
@@ -151,6 +156,9 @@ export function Glossary() {
               <div className="muted small">{t("提取同时是翻译前的内容检查，完成后才能初译和润色。", "Extraction is also the content check before translating.")}</div>
             </div>
           </nav>
+          {section === "styles" ? (
+            <StylesSection work={sheetWork} anchor={anchor} chapters={chapters.filter((c) => c.detected).map((c) => c.path)} initial={route.page === "glossary" ? route.style : undefined} />
+          ) : (
           <div className="sub-main">
             {minorHits.map(([key, c]) => (
               <div key={key} className="note warn" style={{ marginBottom: 12 }}>
@@ -318,7 +326,9 @@ export function Glossary() {
             )}
             {section === "rules" && rules && anchor && <Rules rules={rules} anchor={anchor} onSaved={setRules} />}
             {section === "work" && settings && anchor && <WorkSection state={settings} anchor={anchor} onSaved={setSettings} />}
+            {section === "lettering" && <RulesSection work={sheetWork} />}
           </div>
+          )}
         </div>
       </div>
     </>
@@ -384,8 +394,6 @@ function Rules({ rules, anchor, onSaved }: { rules: SeriesRules; anchor: string;
   );
 }
 
-type Category = "dialogue" | "caption" | "sfx";
-
 function WorkSection({ state, anchor, onSaved }: { state: WorkSettingsState; anchor: string; onSaved: (s: WorkSettingsState) => void }) {
   const t = useT();
   const toast = useToast();
@@ -397,18 +405,6 @@ function WorkSection({ state, anchor, onSaved }: { state: WorkSettingsState; anc
       toast({ text: t("保存失败", "Could not save"), detail: (e as EngineError).message, error: true });
     }
   };
-  const defaults = s.typesetDefaults ?? {};
-  const setDefault = (cat: Category, key: string, value: unknown) => {
-    const current = { ...((defaults as unknown as Record<string, Record<string, unknown> | undefined>)[cat] ?? {}) };
-    if (value === null || value === "") delete current[key];
-    else current[key] = value;
-    call("/series/typeset-defaults/edit", { typesetDefaults: { ...defaults, [cat]: current } });
-  };
-  const cats: [Category, string][] = [
-    ["dialogue", t("对白", "Dialogue")],
-    ["caption", t("旁白", "Captions")],
-    ["sfx", t("拟声词", "SFX")],
-  ];
   return (
     <section>
       <Header title={t("语言", "Languages")} hint={t("这部作品的原文语言和译成的中文。", "The comic's language and the Chinese it is translated into.")} />
@@ -437,51 +433,6 @@ function WorkSection({ state, anchor, onSaved }: { state: WorkSettingsState; anc
           </div>
         </div>
       </div>
-      <Header title={t("排版默认（本作品）", "Lettering defaults (this work)")} hint={t("所有没单独调过的文本都按这里排；单个文本在编辑器「排字」里调。空白 = 自动。", "Every text not adjusted by hand follows these; blank = automatic.")} />
-      <table className="tbl">
-        <thead>
-          <tr>
-            <th style={{ width: 110 }} />
-            <th>{t("字号上限（页宽比例）", "Largest size (share of width)")}</th>
-            <th>{t("描边颜色", "Outline")}</th>
-            <th>{t("描边粗细", "Outline width")}</th>
-            <th>{t("行距", "Line spacing")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {cats.map(([cat, label]) => {
-            const d = ((defaults as unknown as Record<string, Record<string, number | string | null> | undefined>)[cat] ?? {}) as Record<string, number | string | null>;
-            const num = (key: string, step: number, scale = 1) => (
-              <input
-                type="number"
-                step={step}
-                placeholder={t("自动", "auto")}
-                defaultValue={d[key] != null ? Number(d[key]) * scale : ""}
-                onBlur={(e) => setDefault(cat, key, e.target.value === "" ? null : Number(e.target.value) / scale)}
-                style={{ width: 90 }}
-              />
-            );
-            return (
-              <tr key={cat}>
-                <td>
-                  <b>{label}</b>
-                </td>
-                <td>{cat === "dialogue" ? <>{num("sizeRatio", 0.1, 100)} %</> : <span className="muted">—</span>}</td>
-                <td>
-                  <select value={(d.strokeColor as string) ?? ""} onChange={(e) => setDefault(cat, "strokeColor", e.target.value || null)}>
-                    <option value="">{t("自动", "Auto")}</option>
-                    <option value="none">{t("无", "None")}</option>
-                    <option value="#FFFFFF">{t("白边", "White")}</option>
-                    <option value="#141414">{t("黑边", "Black")}</option>
-                  </select>
-                </td>
-                <td>{num("strokeWidth", 0.01)}</td>
-                <td>{num("lineSpacing", 0.05)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
     </section>
   );
 }

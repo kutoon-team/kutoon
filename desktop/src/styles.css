@@ -395,3 +395,44 @@ textarea.ta.main { font-size: 15px; background: var(--panel); border-color: var(
 .ctx-menu button:disabled { color: var(--muted); cursor: default; }
 .ctx-menu button.danger { color: var(--warn); }
 .ctx-menu .sep { height: 1px; background: var(--line); margin: 4px 2px; }
+
+/* ---- style sheet ---- */
+.styles-split { flex: 1; display: flex; min-width: 0; min-height: 0; position: relative; }
+.sl { width: 280px; border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; flex: none; }
+.sl-items { flex: 1; overflow: auto; padding: 4px 0; }
+.sl-item { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 12px; border-left: 3px solid transparent; cursor: pointer; }
+.sl-item:hover { background: var(--panel-2); }
+.sl-item.sel { background: var(--accent-soft); border-left-color: var(--accent); }
+.sl-sample { width: 40px; height: 40px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); display: grid; place-items: center; font-size: 22px; }
+.sl-text { display: flex; flex-direction: column; min-width: 0; }
+.sl-def { font-size: 11px; color: var(--accent); }
+.sl-foot { border-top: 1px solid var(--line); padding: 8px 12px; display: flex; gap: 6px; }
+.se { flex: 1; overflow: auto; padding: 20px 28px 40px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.se-head { display: flex; align-items: flex-start; gap: 12px; }
+.se-group { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.se-group h4 { margin: 0; font-size: 12px; color: var(--fg-2); }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ctrl .in input[type="number"] { flex: 1; min-width: 0; }
+.ctrl .in select { border: 0; background: none; padding: 0; min-height: 0; flex: 1; box-shadow: none; }
+.pv { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+.pv-art { max-height: 300px; overflow: hidden; display: flex; justify-content: center; background: var(--canvas); }
+.pv-art img { max-width: 100%; max-height: 300px; object-fit: contain; display: block; }
+.pv-cap { padding: 6px 10px; }
+.font-pick { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); }
+.arts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.art { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; cursor: pointer; }
+.art.on { border-color: var(--accent); background: var(--accent-soft); }
+.presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.preset { border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
+.preset:hover { border-color: var(--accent); }
+.pz { height: 64px; border-radius: 6px; background: var(--panel-2); display: flex; align-items: center; justify-content: space-around; font-size: 16px; }
+.fontlist { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 6px; overflow: auto; max-height: 420px; }
+.fl { display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; border-top: 1px solid var(--line); cursor: pointer; gap: 10px; }
+.fl:first-child { border-top: 0; }
+.fl:hover, .fl.on { background: var(--accent-soft); }
+.style-pick { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line-2); border-radius: 6px; padding: 5px 10px; background: var(--panel); }
+.style-pick select { flex: 1; border: 0; background: none; min-height: 0; padding: 0; box-shadow: none; font-weight: 600; }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.ctx-menu .sub { position: relative; }
+.ctx-menu .submenu { position: absolute; left: 100%; top: -4px; margin-left: 2px; }
+.ctx-menu button.open { background: var(--accent); color: #fff; }

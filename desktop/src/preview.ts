@@ -28,6 +28,7 @@ export function installPreview(): boolean {
     eraseProvider: "",
     qwenVlModel: "qwen3-vl-plus",
     qwenImageModel: "qwen-image-2.0-pro",
+    stylePresets: [],
   };
   mockIPC((cmd) => {
     switch (cmd) {

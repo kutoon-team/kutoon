@@ -33,7 +33,7 @@ export type Route =
   | { page: "home" }
   | { page: "library" }
   | { page: "editor" }
-  | { page: "glossary" }
+  | { page: "glossary"; section?: string; style?: string }
   | { page: "sfx" }
   | { page: "settings"; section?: SettingsSection };
 
@@ -69,7 +69,8 @@ export function AppProvider({ settings: initial, status, children }: { settings:
   const latest = useRef(initial);
   const [route, setRoute] = useState<Route>(() => {
     const page = import.meta.env.DEV ? new URLSearchParams(location.search).get("page") : null;
-    return page ? ({ page } as Route) : { page: initial.recent.length ? "library" : "home" };
+    const q = new URLSearchParams(location.search);
+    return page ? ({ page, section: q.get("section") ?? undefined, style: q.get("style") ?? undefined } as Route) : { page: initial.recent.length ? "library" : "home" };
   });
   const [work, setWork] = useState<string | null>(initial.recent[0] ?? null);
   const [chapter, setChapter] = useState<string | null>(() => (import.meta.env.DEV ? new URLSearchParams(location.search).get("chapter") : null));

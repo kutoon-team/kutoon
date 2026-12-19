@@ -48,6 +48,8 @@ pub struct Settings {
     pub erase_provider: String,
     pub qwen_vl_model: String,
     pub qwen_image_model: String,
+    /// Style sheets the user saved as presets ({name, styles, rules}), offered for any work.
+    pub style_presets: Vec<serde_json::Value>,
 }
 
 impl Default for Settings {
@@ -71,6 +73,7 @@ impl Default for Settings {
             erase_provider: String::new(),
             qwen_vl_model: "qwen3-vl-plus".into(),
             qwen_image_model: "qwen-image-2.0-pro".into(),
+            style_presets: Vec::new(),
         }
     }
 }

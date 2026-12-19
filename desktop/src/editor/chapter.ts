@@ -31,6 +31,8 @@ export type Op =
       sfxReading: string;
       typeset: Style;
       clearTypeset: boolean;
+      style: string;
+      clearStyle: boolean;
     }>);
 
 export type Step = "detect" | "review" | "ocr" | "glossary" | "draft" | "polish" | "clean" | "export";
@@ -63,6 +65,7 @@ function inverse(before: Region | undefined, op: Op): Op | null {
   if (op.sfxReading !== undefined) back.sfxReading = before.sfxReading ?? "";
   if (op.sfxHint !== undefined) back.sfxHint = before.sfxHint ?? false;
   if (op.typeset !== undefined || op.clearTypeset) before.typeset ? (back.typeset = before.typeset) : (back.clearTypeset = true);
+  if (op.style !== undefined || op.clearStyle) before.style ? (back.style = before.style) : (back.clearStyle = true);
   return back;
 }
 
@@ -75,11 +78,12 @@ function applyLocally(regions: Region[], ops: Op[]): Region[] {
     else
       out = out.map((r) => {
         if (r.id !== op.id) return r;
-        const { op: _o, id: _i, clearBubbleBox, clearTextBox, clearTypeset, ...fields } = op;
+        const { op: _o, id: _i, clearBubbleBox, clearTextBox, clearTypeset, clearStyle, ...fields } = op;
         const next: Region = { ...r, ...fields } as Region;
         if (clearBubbleBox) next.bubbleBox = null;
         if (clearTextBox) next.textBox = null;
         if (clearTypeset) next.typeset = null;
+        if (clearStyle) next.style = null;
         return next;
       });
   }

@@ -4,6 +4,8 @@ import { post } from "../api";
 import type { JobStatus } from "../contract/job_status";
 import { useT, type T } from "../i18n";
 import { useSfxDictionary } from "../pages/SfxDictionary";
+import { useApp } from "../state";
+import { colorOf, sizeSummary, styleIdOf, type LetterStyle, useWorkSettings } from "../styles/sheet";
 import { Icon, useToast } from "../ui";
 import { type ChapterApi, type Op, type Region, type Style } from "./chapter";
 
@@ -307,7 +309,111 @@ function ColorCtl({ label, value, onChange, allowNone }: { label: string; value:
   );
 }
 
-function TypeTab({ r, number, chapter }: { r: Region; number?: number; chapter: ChapterApi }) {
+type Work = ReturnType<typeof useWorkSettings>;
+
+/** The region's style, and moving its own adjustments into a style (new or its own). */
+function StyleField({ r, chapter, work, width }: { r: Region; chapter: ChapterApi; work: Work; width: number }) {
+  const t = useT();
+  const toast = useToast();
+  const { go } = useApp();
+  const [confirm, setConfirm] = useState(false);
+  const current = styleIdOf(work.defaults, r);
+  const st = work.sheet.find((s) => s.id === current);
+  const own: Style = r.typeset ?? {};
+  // The adjustments a style can hold (position, turn, wrap width and fixed lines stay on the box).
+  const transferable = (["font", "size", "color", "strokeColor", "strokeWidth", "lineSpacing", "jitter"] as const).filter((k) => own[k] != null);
+  const asStyle = (base: LetterStyle): LetterStyle => ({
+    ...base,
+    ...(own.font != null ? { font: own.font } : {}),
+    ...(own.size != null ? { sizeMode: "fixed" as const, sizeFixed: Math.round((own.size / width) * 10000) / 10000 } : {}),
+    ...(own.color != null ? { color: own.color } : {}),
+    ...(own.strokeColor != null ? { strokeColor: own.strokeColor } : {}),
+    ...(own.strokeWidth != null ? { strokeWidth: own.strokeWidth } : {}),
+    ...(own.lineSpacing != null ? { lineSpacing: own.lineSpacing } : {}),
+    ...(own.jitter != null ? { jitter: own.jitter } : {}),
+  });
+  const remaining = () => {
+    const rest: Record<string, unknown> = { ...own };
+    transferable.forEach((k) => delete rest[k]);
+    return Object.values(rest).some((v) => v != null) ? rest : null;
+  };
+  const moveToStyle = async (styles: LetterStyle[], id: string) => {
+    await work.saveStyles(styles);
+    const rest = remaining();
+    chapter.send([{ op: "update", id: r.id, style: id, ...(rest ? { typeset: rest as Style } : { clearTypeset: true }) }]);
+  };
+  const saveAsNew = () => {
+    const name = prompt(t("新样式的名称", "Name of the new style"), `${st?.name ?? ""} 2`);
+    if (!name || !st) return;
+    let n = 1;
+    while (work.sheet.some((s) => s.id === `style-${n}`)) n++;
+    const created = { ...asStyle(st), id: `style-${n}`, name: name.slice(0, 20) };
+    moveToStyle([...work.sheet, created], created.id).then(() => toast({ text: t(`已存为样式「${created.name}」`, `Saved as “${created.name}”`) }));
+  };
+  const writeBack = () => {
+    if (!st) return;
+    moveToStyle(work.sheet.map((s) => (s.id === st.id ? asStyle(s) : s)), st.id).then(() => toast({ text: t(`已写回「${st.name}」`, `“${st.name}” updated`) }));
+    setConfirm(false);
+  };
+  const sameStyle = chapter.regions.filter((x) => styleIdOf(work.defaults, x) === current).length;
+  return (
+    <div className="field">
+      <div className="lab">
+        {t("样式", "Style")}
+        <span className="r">{t("改样式会影响全书", "A style is shared by the work")}</span>
+      </div>
+      <div className="style-pick">
+        <span className="dot" style={{ background: colorOf(current) }} />
+        <select
+          value={current}
+          onChange={(e) => {
+            const id = e.target.value;
+            const kindDefault = styleIdOf(work.defaults, { ...r, style: null });
+            chapter.send([id === kindDefault ? { op: "update", id: r.id, clearStyle: true } : { op: "update", id: r.id, style: id }]);
+          }}
+        >
+          {work.sheet.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+        <span className="muted small nowrap">{st ? sizeSummary(st) : ""}</span>
+      </div>
+      <div className="row small wrap">
+        <a onClick={() => go({ page: "glossary", section: "styles", style: current })}>{t(`编辑「${st?.name ?? current}」样式`, `Edit “${st?.name ?? current}”`)}</a>
+        {transferable.length > 0 && (
+          <>
+            <span className="muted">·</span>
+            <a onClick={saveAsNew}>{t("把这个框的调整存为新样式", "Save this box's adjustments as a new style")}</a>
+            <span className="muted">·</span>
+            <a onClick={() => setConfirm(true)}>{t("写回样式…", "Write into the style…")}</a>
+          </>
+        )}
+      </div>
+      {confirm && st && (
+        <div className="note amber col">
+          <span>
+            {t(
+              `把这个框的 ${transferable.length} 项调整写进「${st.name}」：本话 ${sameStyle} 个框（以及全书其它话里用这个样式的框）会一起变。`,
+              `Write ${transferable.length} adjustments into “${st.name}”: ${sameStyle} boxes in this chapter (and the rest of the work) follow.`,
+            )}
+          </span>
+          <div className="row">
+            <button className="btn small primary" onClick={writeBack}>
+              {t("写回", "Write")}
+            </button>
+            <button className="btn small" onClick={() => setConfirm(false)}>
+              {t("取消", "Cancel")}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TypeTab({ r, number, chapter, work }: { r: Region; number?: number; chapter: ChapterApi; work: Work }) {
   const t = useT();
   const style: Style = r.typeset ?? {};
   const setField = (key: keyof Style, value: unknown) => {
@@ -321,9 +427,10 @@ function TypeTab({ r, number, chapter }: { r: Region; number?: number; chapter: 
       <div className="insp-head">
         <b>#{number}</b>
         <span className="muted small grow" style={{ textAlign: "right" }}>
-          {t("空白 = 自动 · 橙框 = 你设的", "Blank = automatic · orange = yours")}
+          {t("空白 = 来自样式 · 橙框 = 只改了这个框", "Blank = from the style · orange = this box only")}
         </span>
       </div>
+      <StyleField r={r} chapter={chapter} work={work} width={chapter.layout?.width ?? 1000} />
       <div className="grid2">
         <NumberCtl label={t("字号", "Size")} value={style.size} auto={t("自动", "auto")} unit="px" onChange={(v) => setField("size", v)} />
         <NumberCtl label={t("宽度", "Width")} value={style.width} auto={t("自动", "auto")} unit="px" onChange={(v) => setField("width", v)} />
@@ -343,10 +450,10 @@ function TypeTab({ r, number, chapter }: { r: Region; number?: number; chapter: 
       )}
       <div className="row">
         <button className="btn small" disabled={!r.typeset} onClick={() => chapter.send([{ op: "update", id: r.id, clearTypeset: true }])}>
-          {t("全部恢复自动", "All automatic")}
+          {t("恢复为样式", "Back to the style")}
         </button>
       </div>
-      <div className="note">{t("在译图上拖文字可以移动，拖侧边改宽度、拖角改字号、拖顶部圆点旋转（下一步加入）。", "On the page: drag to move, sides for width, corners for size, the dot to rotate (next).")}</div>
+      <div className="note">{t("在译图上拖文字移动，拖侧边改宽度、拖角改字号、拖顶部圆点旋转（⇧ 吸附 15°）。", "On the page: drag to move, sides for width, corners for size, the dot to rotate (⇧ snaps to 15°).")}</div>
     </>
   );
 }
@@ -388,7 +495,7 @@ function CleanTab({ r, number, chapter }: { r: Region; number?: number; chapter:
           </button>
         </div>
       </Field>
-      <div className="note">{t("字没去干净：用左上角的「画笔修补」涂抹残留（下一步加入）。", "Leftovers: paint them with the brush (next).")}</div>
+      <div className="note">{t("字没去干净：用左上角的「画笔修补」（P）涂抹残留。", "Leftovers: paint them with the brush (P).")}</div>
     </>
   );
 }
@@ -515,6 +622,7 @@ export function Inspector({
   onNext,
   onPrev,
   onDelete,
+  work,
 }: {
   r: Region | null;
   number?: number;
@@ -522,6 +630,7 @@ export function Inspector({
   onNext: () => void;
   onPrev: () => void;
   onDelete: (id: string) => void;
+  work: Work;
 }) {
   const t = useT();
   const [tab, setTab] = useState<Tab>("text");
@@ -543,7 +652,7 @@ export function Inspector({
       <div className="insp" key={r?.id ?? "none"}>
         {!r && <div className="muted">{t("在左边列表或图上点一个框。", "Pick a region in the list or on the page.")}</div>}
         {r && tab === "text" && <TextTab r={r} number={number} chapter={chapter} />}
-        {r && tab === "type" && <TypeTab r={r} number={number} chapter={chapter} />}
+        {r && tab === "type" && <TypeTab r={r} number={number} chapter={chapter} work={work} />}
         {r && tab === "clean" && <CleanTab r={r} number={number} chapter={chapter} />}
       </div>
       <div className="insp-foot">
