@@ -89,7 +89,9 @@ def test_models_list_names_the_download_page_and_files(tmp_path: Path) -> None:
     client, _ = _client(tmp_path)
     listed = _listed(client)
     assert listed["extra"]["optional"] and listed["extra"]["state"] == "none"
-    assert listed["extra"]["files"] == [{"name": "src.bin", "size": len(PAYLOAD), "url": (tmp_path / "src.bin").as_uri()}]
+    assert listed["extra"]["files"] == [
+        {"name": "src.bin", "size": len(PAYLOAD), "url": (tmp_path / "src.bin").as_uri()}
+    ]
     assert not listed["core-model"]["optional"]
     assert not listed["elsewhere"]["supported"]
     body = client.get("/models", headers=AUTH).json()
@@ -97,7 +99,7 @@ def test_models_list_names_the_download_page_and_files(tmp_path: Path) -> None:
 
 
 def test_import_copies_after_checking_sha256(tmp_path: Path) -> None:
-    client, store = _client(tmp_path)
+    client, _ = _client(tmp_path)
     download = tmp_path / "Downloads" / "whatever-name.bin"
     download.parent.mkdir()
     download.write_bytes(PAYLOAD)
@@ -130,7 +132,7 @@ def test_link_uses_the_file_in_place_and_notices_when_it_moves(tmp_path: Path) -
 
 
 def test_wrong_or_incomplete_files_are_refused_with_a_reason(tmp_path: Path) -> None:
-    client, store = _client(tmp_path)
+    client, _ = _client(tmp_path)
     broken = tmp_path / "w.bin"
     broken.write_bytes(PAYLOAD[:-1] + b"X")  # right size, wrong content
     failed = _attach(client, {"id": "extra", "paths": [str(broken)], "mode": "import"})
@@ -141,7 +143,9 @@ def test_wrong_or_incomplete_files_are_refused_with_a_reason(tmp_path: Path) -> 
     assert "缺少文件" in failed["error"]["message"] or "不对" in failed["error"]["message"]
     assert _listed(client)["extra"]["state"] == "none"
     assert client.post("/models/attach", json={"id": "extra", "paths": ["/no/such"]}, headers=AUTH).status_code == 404
-    assert client.post("/models/attach", json={"id": "elsewhere", "paths": [str(other)]}, headers=AUTH).status_code == 409
+    assert (
+        client.post("/models/attach", json={"id": "elsewhere", "paths": [str(other)]}, headers=AUTH).status_code == 409
+    )
     assert client.post("/models/attach", json={"id": "nope", "paths": [str(other)]}, headers=AUTH).status_code == 404
 
 

@@ -10,7 +10,8 @@ import type { ComponentInfo, ModelsState } from "./contract/models_state";
 import type { SeriesState } from "./contract/series_state";
 
 export const WINDOWS = navigator.userAgent.includes("Windows");
-export const ENGINE = navigator.userAgent.includes("Windows") ? "http://engine.localhost" : "engine://localhost";
+export const ENGINE: string =
+  (window as unknown as { __KUTOON_ENGINE__?: string }).__KUTOON_ENGINE__ ?? (WINDOWS ? "http://engine.localhost" : "engine://localhost");
 
 export class EngineError extends Error {
   constructor(
@@ -64,6 +65,20 @@ function component(c: ComponentInfo): Component {
 }
 function normalizeModels(m: ModelsState): Models {
   return { models: m.models.map(component), runtime: m.runtime ? component(m.runtime) : null, folder: m.folder ?? "" };
+}
+
+/** A slice (or a band of it) lettered by the engine, as an image blob. */
+export async function renderSlice(path: string, index: number, extra?: { rows?: [number, number]; regions?: unknown[] }): Promise<Blob> {
+  const response = await fetch(ENGINE + "/chapters/render", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ path, index, ...extra }),
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new EngineError(data?.error?.message ?? `HTTP ${response.status}`, response.status, data?.error?.code ?? "unknown");
+  }
+  return response.blob();
 }
 
 export const api = {

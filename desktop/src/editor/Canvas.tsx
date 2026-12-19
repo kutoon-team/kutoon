@@ -1,0 +1,239 @@
+// The chapter as one long strip: one column, or two side by side (original next to the translation)
+// scrolling and zooming together. Only the slices near the viewport load their image.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { api, renderSlice } from "../api";
+import { useT } from "../i18n";
+import { Icon } from "../ui";
+import { boxOf, type Layout, type Region } from "./chapter";
+
+export type View = "original" | "clean" | "translated";
+
+const GAP = 28; // between the two columns
+const MARGIN = 40; // around the strip
+const MAX_COLUMN = 760; // px: "fit width" stops here
+
+export interface CanvasProps {
+  path: string;
+  layout: Layout;
+  regions: Region[];
+  revision: number;
+  cleanVersion: string | null;
+  views: View[];
+  peek: boolean;
+  selected: string | null;
+  onSelect: (id: string | null) => void;
+  zoom: number | "fit";
+  onZoom: (z: number | "fit") => void;
+  showBoxes: boolean;
+  /** Numbers shown on the boxes (reading order). */
+  numbers: Map<string, number>;
+  tools?: ReactNode;
+}
+
+/** Translated slices, re-rendered by the engine when the regions or the clean images change. */
+function useTranslated(path: string, key: string, visible: number[], enabled: boolean) {
+  const [urls, setUrls] = useState<Record<number, { key: string; url: string }>>({});
+  const pending = useRef(new Set<string>());
+  useEffect(() => {
+    if (!enabled) return;
+    const timer = setTimeout(() => {
+      for (const index of visible) {
+        const id = `${index}:${key}`;
+        if (urls[index]?.key === key || pending.current.has(id)) continue;
+        pending.current.add(id);
+        renderSlice(path, index)
+          .then((blob) => {
+            const url = URL.createObjectURL(blob);
+            setUrls((u) => {
+              if (u[index]) URL.revokeObjectURL(u[index].url);
+              return { ...u, [index]: { key, url } };
+            });
+          })
+          .catch(() => undefined)
+          .finally(() => pending.current.delete(id));
+      }
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [path, key, visible.join(","), enabled]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => Object.values(urls).forEach((u) => URL.revokeObjectURL(u.url)), [path]); // eslint-disable-line react-hooks/exhaustive-deps
+  return urls;
+}
+
+function Column({
+  props,
+  view,
+  scale,
+  visible,
+  translated,
+  handles,
+}: {
+  props: CanvasProps;
+  view: View;
+  scale: number;
+  visible: Set<number>;
+  translated: Record<number, { key: string; url: string }>;
+  handles: boolean;
+}) {
+  const { layout, path, regions, selected, onSelect, cleanVersion, showBoxes, numbers } = props;
+  const shown: View = props.peek ? "original" : view;
+  return (
+    <div className="strip" style={{ width: layout.width * scale, height: layout.height * scale }} onMouseDown={(e) => e.target === e.currentTarget && onSelect(null)}>
+      {layout.slices.map((s) => {
+        let src: string | undefined;
+        if (visible.has(s.index)) {
+          if (shown === "original") src = api.imageUrl(path, s.index, "original");
+          else if (shown === "clean") src = cleanVersion ? api.imageUrl(path, s.index, "clean", hash(cleanVersion)) : undefined;
+          else src = translated[s.index]?.url ?? (cleanVersion ? api.imageUrl(path, s.index, "clean", hash(cleanVersion)) : api.imageUrl(path, s.index, "original"));
+        }
+        return (
+          <div key={s.index} className="slice" style={{ top: s.offsetY * scale, height: s.stripHeight * scale }} onMouseDown={() => onSelect(null)}>
+            {src && <img src={src} draggable={false} alt="" />}
+          </div>
+        );
+      })}
+      {showBoxes &&
+        regions.map((r) => {
+          const [x0, y0, x1, y1] = boxOf(r);
+          const isSel = r.id === selected;
+          const cls = ["rbox", `k-${r.kind}`, r.review !== "confirmed" ? "pending" : "", isSel ? "sel" : ""].join(" ");
+          return (
+            <div
+              key={r.id}
+              className={cls}
+              style={{ left: x0 * scale, top: y0 * scale, width: (x1 - x0) * scale, height: (y1 - y0) * scale }}
+              onMouseDown={(e) => {
+                e.stopPropagation();
+                onSelect(r.id);
+              }}
+            >
+              <span className="lbl">{numbers.get(r.id)}</span>
+              {isSel && handles && <span className="sel-ring" />}
+            </div>
+          );
+        })}
+    </div>
+  );
+}
+
+function hash(s: string): number {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return Math.abs(h);
+}
+
+export function Canvas(props: CanvasProps) {
+  const t = useT();
+  const { layout, views, zoom, onZoom, selected, regions } = props;
+  const scroller = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 800, height: 600 });
+  const [scroll, setScroll] = useState(0);
+  const columns = views.length;
+  // Fit the width, but no wider than a comfortable reading column.
+  const fit = Math.max(0.05, Math.min(MAX_COLUMN, (size.width - 2 * MARGIN - (columns - 1) * GAP) / columns) / layout.width);
+  const scale = zoom === "fit" ? Math.min(fit, 1) : zoom;
+
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setSize({ width: el.clientWidth, height: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Keep the same part of the strip in view when the zoom changes.
+  const lastScale = useRef(scale);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el && lastScale.current !== scale) {
+      const centre = (el.scrollTop + el.clientHeight / 2 - MARGIN) / lastScale.current;
+      el.scrollTop = centre * scale - el.clientHeight / 2 + MARGIN;
+      lastScale.current = scale;
+    }
+  }, [scale]);
+
+  // Bring the selected region into view.
+  useEffect(() => {
+    const el = scroller.current;
+    const r = regions.find((x) => x.id === selected);
+    if (!el || !r) return;
+    const [, y0, , y1] = boxOf(r);
+    const top = y0 * scale + MARGIN;
+    const bottom = y1 * scale + MARGIN;
+    if (top < el.scrollTop + 40 || bottom > el.scrollTop + el.clientHeight - 40) {
+      const target = Math.max(0, (top + bottom) / 2 - el.clientHeight / 2);
+      el.scrollTo({ top: target, behavior: Math.abs(target - el.scrollTop) > 2 * el.clientHeight ? "auto" : "smooth" });
+    }
+  }, [selected, size.height > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onWheel = useCallback(
+    (e: React.WheelEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      const next = Math.min(4, Math.max(0.05, scale * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
+      onZoom(next);
+    },
+    [scale, onZoom],
+  );
+
+  const top = (scroll - MARGIN) / scale;
+  const bottom = (scroll + size.height - MARGIN) / scale;
+  const margin = size.height / scale;
+  const visibleList = layout.slices.filter((s) => s.offsetY + s.stripHeight > top - margin && s.offsetY < bottom + margin).map((s) => s.index);
+  const visible = new Set(visibleList);
+  const key = `${props.revision}:${props.cleanVersion}`;
+  const translated = useTranslated(props.path, key, visibleList, views.includes("translated") && !!props.cleanVersion);
+
+  const viewName = (v: View) => ({ original: t("原图", "Original"), clean: t("去字", "Cleaned"), translated: t("译图", "Translated") })[v];
+  const viewTop = Math.max(0, (scroll - MARGIN) / scale / layout.height);
+  const viewH = Math.min(1, size.height / scale / layout.height);
+
+  return (
+    <div className="canvas">
+      {props.tools}
+      <div className="scroller" ref={scroller} onScroll={(e) => setScroll(e.currentTarget.scrollTop)} onWheel={onWheel}>
+        <div className="columns" style={{ padding: MARGIN, gap: GAP }}>
+          {views.map((v, i) => (
+            <div key={i} className="column">
+              {columns > 1 && <div className="colhead">{props.peek ? t("原图（按住空格）", "Original (Space)") : viewName(v)}</div>}
+              <Column props={props} view={v} scale={scale} visible={visible} translated={translated} handles={v === "translated"} />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div
+        className="minimap"
+        onMouseDown={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          const f = (e.clientY - rect.top) / rect.height;
+          scroller.current?.scrollTo({ top: f * layout.height * scale - size.height / 2 + MARGIN });
+        }}
+      >
+        {regions.map((r) => {
+          const [, y0, , y1] = boxOf(r);
+          return <i key={r.id} className={r.id === selected ? "sel" : r.review !== "confirmed" ? "pending" : ""} style={{ top: `${(100 * y0) / layout.height}%`, height: `${Math.max(0.4, (100 * (y1 - y0)) / layout.height)}%` }} />;
+        })}
+        <div className="view" style={{ top: `${viewTop * 100}%`, height: `${viewH * 100}%` }} />
+      </div>
+      <div className="zoom">
+        <button className="btn ghost icon small" onClick={() => onZoom(Math.max(0.05, scale / 1.25))}>
+          －
+        </button>
+        <b style={{ width: 44, textAlign: "center" }}>{Math.round(scale * 100)}%</b>
+        <button className="btn ghost icon small" onClick={() => onZoom(Math.min(4, scale * 1.25))}>
+          ＋
+        </button>
+        <button className={zoom === "fit" ? "btn small ghost on" : "btn small ghost"} onClick={() => onZoom("fit")}>
+          {t("适合宽度", "Fit width")}
+        </button>
+        <button className="btn small ghost" onClick={() => onZoom(1)}>
+          100%
+        </button>
+      </div>
+      {props.peek && (
+        <div className="peek">
+          <Icon name="search" size={13} /> {t("正在看原图", "Showing the original")}
+        </div>
+      )}
+    </div>
+  );
+}

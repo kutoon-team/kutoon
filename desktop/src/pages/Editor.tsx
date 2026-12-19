@@ -1,14 +1,253 @@
-import { useT } from "../i18n";
-import { Topbar } from "../ui";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Canvas, type View } from "../editor/Canvas";
+import { currentStep, STEPS, useChapter, type ChapterApi, type Step } from "../editor/chapter";
+import { Inspector, RegionList, ReviewInspector } from "../editor/Panels";
+import { useT, type T } from "../i18n";
+import { useApp } from "../state";
+import { Bar, basename, Icon, percent, Topbar, useToast } from "../ui";
+import { stepNames } from "./Library";
+
+type ViewMode = View | "split";
+
+function primaryLabel(step: number, t: T): string {
+  return [t("检测", "Detect"), t("完成审查", "Finish review"), t("识别", "Read text"), t("提取术语", "Extract terms"), t("初译", "Draft"), t("润色", "Polish"), t("去字", "Clean"), t("导出", "Export"), t("再次导出", "Export again")][step];
+}
+
+function Stepper({ now, onPick }: { now: number; onPick: (i: number) => void }) {
+  const t = useT();
+  return (
+    <div className="stepper">
+      {stepNames(t).map((s, i) => (
+        <button key={s} className={`step ${i < now ? "done" : i === now ? "now" : ""}`} onClick={() => onPick(i)} title={i < now ? t(`重新${s}`, `Run ${s} again`) : s}>
+          <span className="n">{i < now ? "✓" : i + 1}</span>
+          {s}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function StatusBar({ chapter }: { chapter: ChapterApi }) {
+  const t = useT();
+  const { status } = useApp();
+  const names = stepNames(t);
+  const r = chapter.running;
+  const stepName = r ? (STEPS.includes(r.step as Step) ? names[STEPS.indexOf(r.step as Step)] : t("处理", "Working")) : "";
+  return (
+    <div className="status">
+      <span className={status.state === "ready" ? "" : "err"}>● {status.state === "ready" ? t("引擎就绪", "Engine ready") : status.state === "starting" ? t("引擎启动中", "Engine starting") : t("引擎出错", "Engine error")}</span>
+      {r ? (
+        <>
+          <span>
+            {t(`${stepName}中`, `${stepName}…`)}
+            {r.job?.total ? ` · ${r.job.done} / ${r.job.total}` : ""}
+          </span>
+          <Bar value={percent(r.job)} />
+          <span className="muted">{t("任务进行时可以继续编辑", "You can keep editing meanwhile")}</span>
+        </>
+      ) : (
+        <span>{t("没有进行中的任务", "No task running")}</span>
+      )}
+      <span className="grow" />
+      {chapter.layout && (
+        <span>
+          {t(`${chapter.layout.slices.length} 张 · 宽 ${chapter.layout.width}`, `${chapter.layout.slices.length} pages · width ${chapter.layout.width}`)}
+        </span>
+      )}
+    </div>
+  );
+}
 
 export function Editor() {
   const t = useT();
+  const toast = useToast();
+  const { chapter: path, work, go, settings } = useApp();
+  const chapter = useChapter(path!);
+  const { layout, regions, doc, summary } = chapter;
+  const dev = import.meta.env.DEV ? new URLSearchParams(location.search) : null;
+  const [selected, setSelected] = useState<string | null>(null);
+  const [mode, setMode] = useState<ViewMode | null>((dev?.get("view") as ViewMode | null) ?? null);
+  useEffect(() => {
+    const n = Number(dev?.get("select"));
+    if (n && regions[n - 1] && !selected) setSelected(regions[n - 1].id);
+  }, [regions.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [zoom, setZoom] = useState<number | "fit">("fit");
+  const [peek, setPeek] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+
+  const now = currentStep(summary, doc, settings.draftBackend === "none");
+  const reviewing = !!doc?.detection && !doc?.reviewedAt;
+  const hasClean = !!doc?.clean;
+  const viewMode: ViewMode = mode ?? (reviewing || !doc?.detection ? "original" : hasClean ? "translated" : "original");
+  const views: View[] = viewMode === "split" ? ["original", hasClean ? "translated" : "original"] : [viewMode];
+  const numbers = useMemo(() => new Map(regions.map((r, i) => [r.id, i + 1])), [regions]);
+  const index = regions.findIndex((r) => r.id === selected);
+  const region = index >= 0 ? regions[index] : null;
+  const cleanVersion = doc?.clean ? `${doc.clean.ranAt}:${doc.clean.patchedAt ?? ""}:${doc.clean.patches}` : null;
+  const blocked = !!summary?.minorHit;
+
+  // The region list folds away while comparing side by side, to give the page its width.
+  useEffect(() => setCollapsed(viewMode === "split"), [viewMode]);
+
+  const move = useCallback(
+    (d: number) => {
+      if (!regions.length) return;
+      const i = index < 0 ? (d > 0 ? 0 : regions.length - 1) : Math.min(regions.length - 1, Math.max(0, index + d));
+      setSelected(regions[i].id);
+    },
+    [regions, index],
+  );
+
+  const run = useCallback(
+    async (i: number) => {
+      if (i >= STEPS.length) i = STEPS.length - 1;
+      const error = await chapter.runStep(STEPS[i]);
+      if (error) toast({ text: t(`${stepNames(t)[i]}没有完成`, `${stepNames(t)[i]} failed`), detail: error, error: true });
+      else if (STEPS[i] === "export") toast({ text: t("已导出", "Exported"), detail: summary?.exportName });
+    },
+    [chapter, toast, t, summary],
+  );
+
+  // Keyboard: ↑↓ regions, ⌘↩ next step, ⌘Z undo, Space shows the original, 1/2/3 kind and ⏎/⌫ in review.
+  useEffect(() => {
+    const typing = (e: KeyboardEvent) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
+    const down = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key === "Enter") {
+        e.preventDefault();
+        if (!chapter.running && !blocked) run(now);
+        return;
+      }
+      if (typing(e)) return;
+      if (mod && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) chapter.redo();
+        else chapter.undo();
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        move(1);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        move(-1);
+      } else if (e.key === " ") {
+        e.preventDefault();
+        setPeek(true);
+      } else if (e.key === "Escape") setSelected(null);
+      else if (reviewing && region && ["1", "2", "3"].includes(e.key)) chapter.send([{ op: "update", id: region.id, kind: (["bubble", "text", "sfx"] as const)[Number(e.key) - 1] }]);
+      else if (reviewing && region && e.key === "Enter") {
+        chapter.send([{ op: "update", id: region.id, review: "confirmed" }]);
+        move(1);
+      } else if (reviewing && region && (e.key === "Backspace" || e.key === "Delete")) {
+        chapter.send([{ op: "delete", id: region.id }]);
+        move(1);
+      }
+    };
+    const up = (e: KeyboardEvent) => e.key === " " && setPeek(false);
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", () => setPeek(false));
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+    };
+  }, [chapter, move, now, run, reviewing, region, blocked]);
+
+  if (!path) return null;
+  const viewOptions: [ViewMode, string][] = [
+    ["original", t("原图", "Original")],
+    ["clean", t("去字", "Cleaned")],
+    ["translated", t("译图", "Translated")],
+    ["split", t("⇆ 并排对照", "⇆ Side by side")],
+  ];
+
   return (
     <>
-      <Topbar>
-        <b>Editor</b>
+      <Topbar right={<span className="pill ok">{t("自动保存", "Saved automatically")}</span>}>
+        <a onClick={() => go({ page: "home" })}>{t("开始", "Start")}</a>›<a onClick={() => go({ page: "library" })}>{work ? basename(work) : ""}</a>›<b>{summary?.title ?? basename(path)}</b>
       </Topbar>
-      <div className="page empty muted">{t("制作中", "Coming")}</div>
+      <div className="editor">
+        <div className="toolbar">
+          <Stepper now={now} onPick={(i) => i <= now && !chapter.running && !blocked && run(i)} />
+          <button className="btn primary" disabled={!!chapter.running || blocked || !layout} onClick={() => run(now)}>
+            <Icon name={now === 7 || now === 8 ? "download" : now === 1 ? "check" : "play"} />
+            {blocked ? t("不可翻译", "Blocked") : primaryLabel(now, t)}
+            <span className="kbd">⌘↩</span>
+          </button>
+          <div className="sep" />
+          <div className="seg">
+            {viewOptions.map(([v, label]) => (
+              <button key={v} className={v === viewMode ? "on" : ""} disabled={(v === "clean" || v === "translated") && !hasClean} title={(v === "clean" || v === "translated") && !hasClean ? t("去字之后才有", "Available after cleaning") : undefined} onClick={() => setMode(v)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <span className="grow" />
+          <span className="muted small nowrap">
+            {t("按住", "Hold")} <span className="kbd">{t("空格", "Space")}</span> {t("看原图", "for the original")}
+          </span>
+          <button className="btn ghost icon" title={t("撤销 ⌘Z", "Undo ⌘Z")} disabled={!chapter.canUndo} onClick={chapter.undo}>
+            <Icon name="undo" />
+          </button>
+          <button className="btn ghost icon" title={t("重做 ⇧⌘Z", "Redo ⇧⌘Z")} disabled={!chapter.canRedo} onClick={chapter.redo}>
+            <Icon name="redo" />
+          </button>
+        </div>
+        {chapter.error && (
+          <div className="banner">
+            <span className="grow selectable">{chapter.error}</span>
+            <button className="btn small" onClick={chapter.clearError}>
+              {t("知道了", "OK")}
+            </button>
+          </div>
+        )}
+        {blocked && (
+          <div className="banner">
+            <b>{t("这一话命中未成年人内容检查，不会进行翻译。", "This chapter failed the minors check and will not be translated.")}</b>
+          </div>
+        )}
+        <div className="work">
+          {doc?.detection ? (
+            <RegionList regions={regions} numbers={numbers} selected={selected} onSelect={setSelected} reviewing={reviewing} collapsed={collapsed} onCollapse={setCollapsed} />
+          ) : null}
+          {layout ? (
+            <Canvas
+              path={path}
+              layout={layout}
+              regions={regions}
+              revision={doc?.revision ?? 0}
+              cleanVersion={cleanVersion}
+              views={views}
+              peek={peek}
+              selected={selected}
+              onSelect={setSelected}
+              zoom={zoom}
+              onZoom={setZoom}
+              showBoxes={!peek}
+              numbers={numbers}
+              tools={
+                !doc?.detection && !chapter.running ? (
+                  <div className="canvas-empty">
+                    <h2>{t("先检测这一话的文字", "First, find the text in this chapter")}</h2>
+                    <p className="muted">{t("自动找出气泡、旁白和拟声词，之后由你审查。", "Bubbles, captions and SFX are found for you to review.")}</p>
+                    <button className="btn primary" onClick={() => run(0)}>
+                      <Icon name="play" /> {t("检测", "Detect")}
+                    </button>
+                  </div>
+                ) : null
+              }
+            />
+          ) : (
+            <div className="canvas">{!chapter.error && <div className="canvas-empty muted">{t("读取中…", "Loading…")}</div>}</div>
+          )}
+          {doc?.detection &&
+            (reviewing ? (
+              <ReviewInspector r={region} number={region ? numbers.get(region.id) : undefined} chapter={chapter} onNext={() => move(1)} />
+            ) : (
+              <Inspector r={region} number={region ? numbers.get(region.id) : undefined} chapter={chapter} onNext={() => move(1)} onPrev={() => move(-1)} />
+            ))}
+        </div>
+        <StatusBar chapter={chapter} />
+      </div>
     </>
   );
 }

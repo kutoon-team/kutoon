@@ -828,6 +828,41 @@ class ChapterService:
 
     # -- erase source text (去字) --------------------------------------------------------------
 
+    def slice_image(self, path: str, index: int, kind: str) -> Path:
+        """The file of one slice as the editor shows it: the original, or its clean image."""
+        layout = self.layout(path)
+        if not 0 <= index < len(layout.slices):
+            raise JobFailure(ErrorCode.NOT_FOUND, "没有这一张图")
+        s = layout.slices[index]
+        if kind == "original":
+            return Path(layout.root) / s.file
+        doc = self.store.load(layout)
+        if doc.clean is None:
+            raise JobFailure(ErrorCode.NOT_FOUND, "还没有去字")
+        return Path(layout.root) / doc.clean.folder / f"{Path(s.file).stem}.png"
+
+    def render_preview(self, path: str, index: int, rows=None, regions=None, fonts=None) -> bytes:
+        """One slice (or a band of its native rows) with its translations lettered, as JPEG."""
+        from kutoon_engine.typeset.lettering import Fonts
+
+        layout = self.layout(path)
+        if not 0 <= index < len(layout.slices):
+            raise JobFailure(ErrorCode.NOT_FOUND, "没有这一张图")
+        doc = self.store.load(layout)
+        if doc.clean is None:
+            raise JobFailure(ErrorCode.NOT_FOUND, "还没有去字")
+        faces = Fonts(fonts.dialogue, fonts.sfx, fonts.sfx_soft) if fonts is not None else Fonts()
+        image = self.previews.get(layout, doc.clean.folder).render(
+            index,
+            regions if regions is not None else doc.regions,
+            self.settings_for(layout).typeset_defaults,
+            faces,
+            rows=(rows[0], rows[1]) if rows else None,
+        )
+        if image is None:
+            raise JobFailure(ErrorCode.NOT_FOUND, "缺少这一张的去字图")
+        return image
+
     def start_export(
         self, path: str, image_format: str = "jpg", quality: int = 92, fonts=None
     ) -> tuple[JobStatus, str]:

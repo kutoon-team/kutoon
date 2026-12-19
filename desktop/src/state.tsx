@@ -40,9 +40,12 @@ const RECENT_MAX = 12;
 export function AppProvider({ settings: initial, status, children }: { settings: Settings; status: EngineStatus; children: ReactNode }) {
   const [settings, setSettings] = useState(initial);
   const latest = useRef(initial);
-  const [route, setRoute] = useState<Route>({ page: initial.recent.length ? "library" : "home" });
+  const [route, setRoute] = useState<Route>(() => {
+    const page = import.meta.env.DEV ? new URLSearchParams(location.search).get("page") : null;
+    return page ? ({ page } as Route) : { page: initial.recent.length ? "library" : "home" };
+  });
   const [work, setWork] = useState<string | null>(initial.recent[0] ?? null);
-  const [chapter, setChapter] = useState<string | null>(null);
+  const [chapter, setChapter] = useState<string | null>(() => (import.meta.env.DEV ? new URLSearchParams(location.search).get("chapter") : null));
 
   const update = useCallback(async (change: Partial<Settings>) => {
     const next = { ...latest.current, ...change };
