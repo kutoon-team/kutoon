@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { post } from "../api";
+import type { JobStatus } from "../contract/job_status";
 import { applyStroke, BrushBar, BrushLayer, type BrushSettings } from "../editor/Brush";
 import { Canvas, type Tool, type View } from "../editor/Canvas";
 import { FindReplace } from "../editor/FindReplace";
@@ -35,6 +37,8 @@ function RegionMenu({
   region,
   onKind,
   onDelete,
+  onRedo,
+  canTranslate,
   onClose,
 }: {
   x: number;
@@ -42,6 +46,8 @@ function RegionMenu({
   region: Region | null;
   onKind: (k: Region["kind"]) => void;
   onDelete: () => void;
+  onRedo: (what: "translate" | "polish" | "look") => void;
+  canTranslate: boolean;
   onClose: () => void;
 }) {
   const t = useT();
@@ -68,7 +74,20 @@ function RegionMenu({
     ["sfx", t("改成拟声词", "Make it SFX"), "3"],
   ];
   return (
-    <div className="ctx-menu" style={{ left: Math.min(x, window.innerWidth - 200), top: Math.min(y, window.innerHeight - 160) }} onMouseDown={(e) => e.stopPropagation()}>
+    <div className="ctx-menu" style={{ left: Math.min(x, window.innerWidth - 220), top: Math.min(y, window.innerHeight - 260) }} onMouseDown={(e) => e.stopPropagation()}>
+      {region.kind === "sfx" ? (
+        <button disabled={!canTranslate} onClick={act(() => onRedo("look"))}>
+          <span>{t("让 Gemini 看图重译", "Gemini: read and translate again")}</span>
+        </button>
+      ) : (
+        <button disabled={!canTranslate || !region.sourceText} onClick={act(() => onRedo("translate"))}>
+          <span>{t("重新翻译（初译 + 润色）", "Translate again (draft + polish)")}</span>
+        </button>
+      )}
+      <button disabled={!canTranslate || !region.sourceText} onClick={act(() => onRedo("polish"))}>
+        <span>{region.kind === "sfx" ? t("重新润色", "Polish again") : t("只重新润色", "Polish again only")}</span>
+      </button>
+      <div className="sep" />
       {kinds.map(([k, label, key]) => (
         <button key={k} disabled={region.kind === k} onClick={act(() => onKind(k))}>
           <span>{label}</span>
@@ -170,6 +189,21 @@ export function Editor() {
       setSelected(next?.id ?? null);
     },
     [regions, chapter],
+  );
+
+  /** Translates one region again: draft then polish, polish only, or Gemini from the picture (SFX). */
+  const retranslate = useCallback(
+    async (id: string, what: "translate" | "polish" | "look") => {
+      let error: string | null = null;
+      if (what === "look") error = await chapter.runJob("other", () => post<JobStatus>("/chapters/sfx/look", { path: chapter.path, regionIds: [id] }));
+      else {
+        if (what === "translate" && settings.draftBackend !== "none") error = await chapter.runStep("draft", [id]);
+        if (!error) error = await chapter.runStep("polish", [id]);
+      }
+      if (error) toast({ text: t(`#${numbers.get(id)} 重新翻译没有完成`, `#${numbers.get(id)}: translation failed`), detail: error, error: true });
+      else toast({ text: t(`#${numbers.get(id)} 已重新翻译`, `#${numbers.get(id)} translated again`) });
+    },
+    [chapter, settings.draftBackend, toast, t, numbers],
   );
 
   const run = useCallback(
@@ -390,6 +424,8 @@ export function Editor() {
             region={regions.find((r) => r.id === menu.id) ?? null}
             onKind={(kind) => chapter.send([{ op: "update", id: menu.id, kind }])}
             onDelete={() => remove(menu.id)}
+            onRedo={(what) => retranslate(menu.id, what)}
+            canTranslate={!chapter.running && !blocked && !!doc?.ocr}
             onClose={() => setMenu(null)}
           />
         )}
