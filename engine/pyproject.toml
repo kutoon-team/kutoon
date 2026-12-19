@@ -12,7 +12,6 @@ dependencies = [
     "fastapi>=0.162.0",
     # Apple Silicon only (MLX): the generative redraw and the handwriting reader.
     "mflux>=0.24,<0.25; sys_platform == 'darwin'",
-    "mlx-vlm>=0.7.12; sys_platform == 'darwin'",
     "numpy>=2.5.4",
     "onnxruntime>=1.31.1",
     "opencc-python-reimplemented>=0.1.7",
@@ -67,6 +66,6 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 "**/prompts.py" = ["E501"]
 
 [tool.uv]
-# macOS (Apple Silicon) and Windows. Linux is not a target: resolving for it pulls CUDA builds of
-# mlx that conflict between mlx-vlm and mflux.
+# macOS (Apple Silicon) and Windows. Linux is not a target (no app for it; mflux pulls CUDA builds
+# of mlx there).
 environments = ["sys_platform == 'darwin'", "sys_platform == 'win32'"]

@@ -49,99 +49,27 @@
     }
    }
   },
-  "ko-hand-ocr-vl": {
+  "ko-hand-ocr-vl-gguf": {
    "title": "手写拟声词识别",
    "optional": true,
-   "platforms": [
-    "darwin"
-   ],
-   "description": "Korean handwriting OCR VLM (Qwen3.5-0.8B fine-tune, pruned vocab), run with mlx-vlm. Reads hand-drawn SFX that Apple Vision misses: 17/31 exact, 82% jamo similarity on 第01话 (2026-11-04).",
+   "runtime": "llama.cpp",
+   "description": "Korean handwriting OCR VLM (Qwen3.5-0.8B fine-tune), GGUF run with llama.cpp. Reads hand-drawn SFX that the system OCR misses: 21/28 exact, 92% jamo similarity on 第01话, the same as the MLX build it replaced (2026-12-18), twice as fast.",
    "license": "Apache-2.0",
-   "source": "https://huggingface.co/localdeel/ko-hand-ocr-vl",
+   "source": "https://huggingface.co/localdeel/ko-hand-ocr-vl-GGUF",
    "files": {
-    "config.json": {
+    "ko-hand-ocr-vl-Q8_0.gguf": {
      "urls": [
-      "https://huggingface.co/localdeel/ko-hand-ocr-vl/resolve/5beb32e1c3f8c26888db19d223fe4e0cfeb4f5f2/config.json"
+      "https://huggingface.co/localdeel/ko-hand-ocr-vl-GGUF/resolve/47b99934c18b6121b1776c293767c90982f7c50a/ko-hand-ocr-vl-Q8_0.gguf"
      ],
-     "sha256": "a7f2366932defb888c9163d1f4acf0bb5f7a329976ea1dd7deb82de7abdad6d1",
-     "size": 2902
+     "sha256": "ac6bbd995c73029456f2cc469f7d4b5ddbc43bd7f4e7d110d3a713d52eb4385f",
+     "size": 597486688
     },
-    "generation_config.json": {
+    "mmproj-ko-hand-ocr-vl-F16.gguf": {
      "urls": [
-      "https://huggingface.co/localdeel/ko-hand-ocr-vl/resolve/5beb32e1c3f8c26888db19d223fe4e0cfeb4f5f2/generation_config.json"
+      "https://huggingface.co/localdeel/ko-hand-ocr-vl-GGUF/resolve/47b99934c18b6121b1776c293767c90982f7c50a/mmproj-ko-hand-ocr-vl-F16.gguf"
      ],
-     "sha256": "d84c9dfe5689c370f211391c5d83b3d70cf35e63e7bc2667091e343cce164171",
-     "size": 148
-    },
-    "chat_template.jinja": {
-     "urls": [
-      "https://huggingface.co/localdeel/ko-hand-ocr-vl/resolve/5beb32e1c3f8c26888db19d223fe4e0cfeb4f5f2/chat_template.jinja"
-     ],
-     "sha256": "0d158f349ca965f7eea9db0eb45cd177b85bb0e4ae05dcdd0f060da8f7d41812",
-     "size": 7622
-    },
-    "preprocessor_config.json": {
-     "urls": [
-      "https://huggingface.co/localdeel/ko-hand-ocr-vl/resolve/5beb32e1c3f8c26888db19d223fe4e0cfeb4f5f2/preprocessor_config.json"
-     ],
-     "sha256": "a82b8d33f2dc3debdc1e0eaa6f5e64c224ae96bb8e8a814368bd55316b269862",
-     "size": 390
-    },
-    "video_preprocessor_config.json": {
-     "urls": [
-      "https://huggingface.co/localdeel/ko-hand-ocr-vl/resolve/5beb32e1c3f8c26888db19d223fe4e0cfeb4f5f2/video_preprocessor_config.json"
-     ],
-     "sha256": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13",
-     "size": 385
-    },
-    "tokenizer.json": {
-     "urls": [
-      "https://huggingface.co/localdeel/ko-hand-ocr-vl/resolve/5beb32e1c3f8c26888db19d223fe4e0cfeb4f5f2/tokenizer.json"
-     ],
-     "sha256": "2d03a9c195e67884cb3d624663cb0f91edcd61b6d0f5d660ba722e8d2190dc6b",
-     "size": 2475668
-    },
-    "tokenizer_config.json": {
-     "urls": [
-      "https://huggingface.co/localdeel/ko-hand-ocr-vl/resolve/5beb32e1c3f8c26888db19d223fe4e0cfeb4f5f2/tokenizer_config.json"
-     ],
-     "sha256": "3302657d10ac0ef24454877a90e9b7704e75f7ee6334f6ba679d8fa4fa5f8b48",
-     "size": 16539
-    },
-    "vocab.json": {
-     "urls": [
-      "https://huggingface.co/localdeel/ko-hand-ocr-vl/resolve/5beb32e1c3f8c26888db19d223fe4e0cfeb4f5f2/vocab.json"
-     ],
-     "sha256": "1a16cafd8670d31c44a423857479ae41bb0e36110d53d77a84f5aea23426b2f9",
-     "size": 1052625
-    },
-    "merges.txt": {
-     "urls": [
-      "https://huggingface.co/localdeel/ko-hand-ocr-vl/resolve/5beb32e1c3f8c26888db19d223fe4e0cfeb4f5f2/merges.txt"
-     ],
-     "sha256": "1ed851e305c60e9857e0e85b0b463e09a531d87408681a013e8a355bbaf55fc3",
-     "size": 526669
-    },
-    "model.safetensors": {
-     "urls": [
-      "https://huggingface.co/localdeel/ko-hand-ocr-vl/resolve/5beb32e1c3f8c26888db19d223fe4e0cfeb4f5f2/model.safetensors"
-     ],
-     "sha256": "6ea72c27d5c98398c47888837a6757309cfe62ff0be652c62d66669345794b62",
-     "size": 1360142792
-    },
-    "LICENSE": {
-     "urls": [
-      "https://huggingface.co/localdeel/ko-hand-ocr-vl/resolve/5beb32e1c3f8c26888db19d223fe4e0cfeb4f5f2/LICENSE"
-     ],
-     "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-     "size": 11358
-    },
-    "NOTICE": {
-     "urls": [
-      "https://huggingface.co/localdeel/ko-hand-ocr-vl/resolve/5beb32e1c3f8c26888db19d223fe4e0cfeb4f5f2/NOTICE"
-     ],
-     "sha256": "845456629c36565acdeb347409289fabd09019be021c35a5ffdfa1b9d7c34551",
-     "size": 1163
+     "sha256": "a11ad8e8288e05f0b52dfa7fccf9298156dd7c24128d8859b70731bdb9fc0d0c",
+     "size": 204987200
     }
    }
   },

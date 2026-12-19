@@ -14,7 +14,7 @@ struct ComponentsSection: View {
 
     /// What each optional component is good for, in the user's terms.
     private static let purpose: [String: String] = [
-        "ko-hand-ocr-vl": "识别时额外读一遍手绘拟声词的韩文，作为润色的参考。拟声词已由 Gemini 看图翻译时用不到；没有 Gemini Key 时建议安装。",
+        "ko-hand-ocr-vl-gguf": "识别时额外读一遍手绘拟声词的韩文，作为润色的参考（约 0.8GB，由 llama.cpp 运行）。拟声词已由 Gemini 看图翻译时用不到；没有 Gemini Key 时建议安装。",
         "hy-mt3-7b-q8": "本地初译模型（高性能档：内存 32GB 以上）。第 1 话盲评：误译 22–26 处，旧的 Hy-MT2 是 29 处；也更守原文分行。",
         "hy-mt3-7b-q4": "本地初译模型（标准档：内存 16GB 左右），质量和 Q8 相当、更省内存。两个都装时用 Q8。",
         "paddleocr-vl-1.6": "识别对白更准（第 1 话 75 句里对 65 句，系统自带 OCR 只对 48 句），每句约 1–2 秒。会一起安装运行它的 llama.cpp（按显卡选 CUDA 或 Vulkan 版）。",

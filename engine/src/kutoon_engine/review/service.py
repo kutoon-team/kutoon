@@ -360,15 +360,19 @@ class ChapterService:
 
     def _default_handwriting(self) -> SfxReader | None:
         """The SFX reader, or None when its model is not installed (OCR then works as before)."""
-        from kutoon_engine.ocr.handwriting import MODEL_NAME, HandwritingReader
+        from kutoon_engine.ocr.handwriting import MMPROJ_FILE, MODEL_FILE, MODEL_NAME, HandwritingReader
 
-        if not self.assets.spec(MODEL_NAME).supported:  # MLX: Apple Silicon only
-            return None
-        if not self.assets.is_installed(MODEL_NAME):
+        spec = self.assets.specs.get(MODEL_NAME)
+        if spec is None or not spec.supported or not self.assets.is_installed(MODEL_NAME):
             # Optional (Settings → 可选组件): Gemini reads the SFX; without it polish guesses them.
             log.info("%s not installed: hand-drawn SFX are left to Gemini / the polish step", MODEL_NAME)
             return None
-        return HandwritingReader(self.assets.path(MODEL_NAME, "config.json").parent)
+        return HandwritingReader(
+            self.assets.runtime_path(spec.runtime),
+            self.assets.path(MODEL_NAME, MODEL_FILE),
+            self.assets.path(MODEL_NAME, MMPROJ_FILE),
+            log_file=self.assets.llama_dir / f"{MODEL_NAME}.log",
+        )
 
     def start_ocr(self, path: str) -> JobStatus:
         """Recognize source text of a reviewed chapter.
