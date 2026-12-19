@@ -35,6 +35,8 @@ export interface CanvasProps {
   peek: boolean;
   selected: string | null;
   onSelect: (id: string | null) => void;
+  /** Right-click on a region (screen coordinates). */
+  onRegionMenu: (id: string, x: number, y: number) => void;
   zoom: number | "fit";
   onZoom: (z: number | "fit") => void;
   showBoxes: boolean;
@@ -113,7 +115,20 @@ function Column({
   const band = live.band && shown === "translated" && translated[live.band.index]?.key === live.band.key ? live.band : null;
   const editing = !props.peek && region && tool === "select";
   return (
-    <div ref={ref} className={`strip tool-${tool}`} style={{ width: layout.width * scale, height: layout.height * scale }} onMouseDown={(e) => e.target === e.currentTarget && onSelect(null)}>
+    <div
+      ref={ref}
+      className={`strip tool-${tool}`}
+      style={{ width: layout.width * scale, height: layout.height * scale }}
+      onMouseDown={(e) => e.target === e.currentTarget && onSelect(null)}
+      onContextMenu={(e) => {
+        const el = e.target as HTMLElement;
+        const id = el.closest<HTMLElement>("[data-rid]")?.dataset.rid ?? (el.closest(".text-layer, .box-editor") ? selected : null);
+        if (!id) return;
+        e.preventDefault();
+        onSelect(id);
+        props.onRegionMenu(id, e.clientX, e.clientY);
+      }}
+    >
       {layout.slices.map((s) => {
         let src: string | undefined;
         if (visible.has(s.index)) {
@@ -136,6 +151,7 @@ function Column({
           return (
             <div
               key={r.id}
+              data-rid={r.id}
               className={cls}
               style={{ left: x0 * scale, top: y0 * scale, width: (x1 - x0) * scale, height: (y1 - y0) * scale }}
               onMouseDown={(e) => {

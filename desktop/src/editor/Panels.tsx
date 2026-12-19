@@ -508,7 +508,21 @@ function TextTab({ r, number, chapter }: { r: Region; number?: number; chapter: 
   );
 }
 
-export function Inspector({ r, number, chapter, onNext, onPrev }: { r: Region | null; number?: number; chapter: ChapterApi; onNext: () => void; onPrev: () => void }) {
+export function Inspector({
+  r,
+  number,
+  chapter,
+  onNext,
+  onPrev,
+  onDelete,
+}: {
+  r: Region | null;
+  number?: number;
+  chapter: ChapterApi;
+  onNext: () => void;
+  onPrev: () => void;
+  onDelete: (id: string) => void;
+}) {
   const t = useT();
   const [tab, setTab] = useState<Tab>("text");
   return (
@@ -533,7 +547,13 @@ export function Inspector({ r, number, chapter, onNext, onPrev }: { r: Region | 
         {r && tab === "clean" && <CleanTab r={r} number={number} chapter={chapter} />}
       </div>
       <div className="insp-foot">
-        <span className="muted small">{t("↑↓ 上一个 / 下一个", "↑↓ previous / next")}</span>
+        {r ? (
+          <button className="btn small ghost danger" title={t("删除这个框（⌫，可撤销）", "Delete this box (⌫, undoable)")} onClick={() => onDelete(r.id)}>
+            {t("删除", "Delete")} <span className="kbd">⌫</span>
+          </button>
+        ) : (
+          <span className="muted small">{t("↑↓ 上一个 / 下一个", "↑↓ previous / next")}</span>
+        )}
         <div className="row">
           <button className="btn small ghost" onClick={onPrev}>
             ↑

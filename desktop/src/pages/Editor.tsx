@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { applyStroke, BrushBar, BrushLayer, type BrushSettings } from "../editor/Brush";
 import { Canvas, type Tool, type View } from "../editor/Canvas";
 import { FindReplace } from "../editor/FindReplace";
-import { currentStep, STEPS, useChapter, type ChapterApi, type Step } from "../editor/chapter";
+import { currentStep, STEPS, useChapter, type ChapterApi, type Region, type Step } from "../editor/chapter";
 import { Inspector, RegionList, ReviewInspector } from "../editor/Panels";
 import { useT, type T } from "../i18n";
 import { useApp } from "../state";
@@ -25,6 +25,61 @@ function Stepper({ now, onPick }: { now: number; onPick: (i: number) => void }) 
           {s}
         </button>
       ))}
+    </div>
+  );
+}
+
+function RegionMenu({
+  x,
+  y,
+  region,
+  onKind,
+  onDelete,
+  onClose,
+}: {
+  x: number;
+  y: number;
+  region: Region | null;
+  onKind: (k: Region["kind"]) => void;
+  onDelete: () => void;
+  onClose: () => void;
+}) {
+  const t = useT();
+  useEffect(() => {
+    const close = () => onClose();
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", key);
+    window.addEventListener("blur", close);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", key);
+      window.removeEventListener("blur", close);
+    };
+  }, [onClose]);
+  if (!region) return null;
+  const act = (f: () => void) => () => {
+    f();
+    onClose();
+  };
+  const kinds: [Region["kind"], string, string][] = [
+    ["bubble", t("改成对白", "Make it dialogue"), "1"],
+    ["text", t("改成旁白", "Make it a caption"), "2"],
+    ["sfx", t("改成拟声词", "Make it SFX"), "3"],
+  ];
+  return (
+    <div className="ctx-menu" style={{ left: Math.min(x, window.innerWidth - 200), top: Math.min(y, window.innerHeight - 160) }} onMouseDown={(e) => e.stopPropagation()}>
+      {kinds.map(([k, label, key]) => (
+        <button key={k} disabled={region.kind === k} onClick={act(() => onKind(k))}>
+          <span>{label}</span>
+          <span className="kbd">{key}</span>
+        </button>
+      ))}
+      <div className="sep" />
+      <button className="danger" onClick={act(onDelete)}>
+        <span>{t("删除这个框", "Delete this box")}</span>
+        <span className="kbd">⌫</span>
+      </button>
     </div>
   );
 }
@@ -78,6 +133,7 @@ export function Editor() {
   const [collapsed, setCollapsed] = useState(false);
   const [tool, setTool] = useState<Tool>("select");
   const [finding, setFinding] = useState(false);
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [brush, setBrush] = useState<BrushSettings>({ mode: "smart", radius: 20, color: "#FFFFFF" });
 
   const now = currentStep(summary, doc, settings.draftBackend === "none");
@@ -103,6 +159,17 @@ export function Editor() {
       setSelected(regions[i].id);
     },
     [regions, index],
+  );
+
+  /** Deletes a region (undoable) and selects the one after it. */
+  const remove = useCallback(
+    (id: string) => {
+      const i = regions.findIndex((r) => r.id === id);
+      const next = regions[i + 1] ?? regions[i - 1] ?? null;
+      chapter.send([{ op: "delete", id }]);
+      setSelected(next?.id ?? null);
+    },
+    [regions, chapter],
   );
 
   const run = useCallback(
@@ -153,13 +220,13 @@ export function Editor() {
       } else if (tool === "brush" && (e.key === "[" || e.key === "]")) {
         setBrush((b) => ({ ...b, radius: Math.min(150, Math.max(3, Math.round(b.radius * (e.key === "]" ? 1.2 : 1 / 1.2)))) }));
       }
-      else if (reviewing && region && ["1", "2", "3"].includes(e.key)) chapter.send([{ op: "update", id: region.id, kind: (["bubble", "text", "sfx"] as const)[Number(e.key) - 1] }]);
+      else if (region && ["1", "2", "3"].includes(e.key)) chapter.send([{ op: "update", id: region.id, kind: (["bubble", "text", "sfx"] as const)[Number(e.key) - 1] }]);
       else if (reviewing && region && e.key === "Enter") {
         chapter.send([{ op: "update", id: region.id, review: "confirmed" }]);
         move(1);
-      } else if (reviewing && region && (e.key === "Backspace" || e.key === "Delete")) {
-        chapter.send([{ op: "delete", id: region.id }]);
-        move(1);
+      } else if (region && (e.key === "Backspace" || e.key === "Delete")) {
+        e.preventDefault();
+        remove(region.id);
       }
     };
     const up = (e: KeyboardEvent) => e.key === " " && setPeek(false);
@@ -261,6 +328,7 @@ export function Editor() {
               peek={peek}
               selected={selected}
               onSelect={setSelected}
+              onRegionMenu={(id, x, y) => setMenu({ id, x, y })}
               zoom={zoom}
               onZoom={setZoom}
               showBoxes={!peek}
@@ -312,10 +380,19 @@ export function Editor() {
             (reviewing ? (
               <ReviewInspector r={region} number={region ? numbers.get(region.id) : undefined} chapter={chapter} onNext={() => move(1)} />
             ) : (
-              <Inspector r={region} number={region ? numbers.get(region.id) : undefined} chapter={chapter} onNext={() => move(1)} onPrev={() => move(-1)} />
+              <Inspector r={region} number={region ? numbers.get(region.id) : undefined} chapter={chapter} onNext={() => move(1)} onPrev={() => move(-1)} onDelete={remove} />
             ))}
         </div>
         <StatusBar chapter={chapter} />
+        {menu && (
+          <RegionMenu
+            {...menu}
+            region={regions.find((r) => r.id === menu.id) ?? null}
+            onKind={(kind) => chapter.send([{ op: "update", id: menu.id, kind }])}
+            onDelete={() => remove(menu.id)}
+            onClose={() => setMenu(null)}
+          />
+        )}
         {finding && <FindReplace chapter={chapter} work={work} title={summary?.title ?? basename(path)} onClose={() => setFinding(false)} onSelect={setSelected} />}
       </div>
     </>
