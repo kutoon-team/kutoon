@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from pathlib import Path
 
+import cv2
 import numpy as np
 import pytest
 from PIL import Image, ImageDraw
@@ -941,3 +942,35 @@ def test_neon_lettering_white_core_and_halo_are_removed() -> None:
     plain_white = np.full((300, 300, 3), (45, 45, 55), np.uint8)
     cv2.line(plain_white, (80, 150), (220, 150), (250, 250, 250), 12)  # white letters, no glow
     assert neon_cores(plain_white, box) is None
+
+
+class _Page:
+    """A page as SliceCanvas shows it to panel_borders (crop and layout only)."""
+
+    def __init__(self, image: np.ndarray) -> None:
+        self.image = image
+        self.layout = type("L", (), {"width": image.shape[1], "height": image.shape[0]})()
+
+    def crop(self, y0, y1, x0, x1):
+        return self.image[y0:y1, x0:x1]
+
+
+def test_text_rows_of_a_bubble_on_a_black_page_are_not_panel_borders() -> None:
+    from kutoon_engine.inpaint.clean import panel_borders
+
+    page = np.zeros((400, 1000, 3), np.uint8)  # black page (第01话 p.2)
+    cv2.ellipse(page, (740, 200), (235, 150), 0, 0, 360, (255, 255, 255), -1)
+    for y in (160, 200, 240):  # three lines of letters: dark rows inside the bubble
+        page[y : y + 8, 570:910] = 0
+        page[y : y + 8, 570:910:6] = 255
+    assert panel_borders(_Page(page), (560, 90, 920, 310)) == []
+
+
+def test_a_real_panel_border_through_the_box_is_found() -> None:
+    from kutoon_engine.inpaint.clean import panel_borders
+
+    page = np.full((400, 1000, 3), 255, np.uint8)
+    page[200:204] = 0  # a 4 px border across the page
+    page[150:250, 400:600] = np.where(np.arange(200) % 7 < 3, 0, 255)[None, :, None]  # letters over it
+    page[200:204, 400:600] = 0
+    assert panel_borders(_Page(page), (380, 140, 620, 260)) == [(200, 204)]
