@@ -1,6 +1,33 @@
 // What the whole interface shares: the settings, the engine's status, and where the user is.
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
 import { shell, type EngineStatus, type Settings } from "./api";
+
+const GUIDE = new LogicalSize(980, 640);
+const MAIN = new LogicalSize(1280, 820);
+const MAIN_MIN = new LogicalSize(960, 600);
+
+async function shapeWindow(onboarded: boolean) {
+  try {
+    const win = getCurrentWindow();
+    await win.unmaximize();
+    if (onboarded) {
+      await win.setResizable(true);
+      await win.setMaximizable(true);
+      await win.setMinSize(MAIN_MIN);
+      await win.setSize(MAIN);
+    } else {
+      await win.setMinSize(GUIDE);
+      await win.setSize(GUIDE);
+      await win.setResizable(false);
+      await win.setMaximizable(false);
+    }
+    await win.center();
+    await win.show();
+  } catch {
+    // Not in the app shell (browser preview).
+  }
+}
 
 export type Route =
   | { page: "home" }
@@ -83,6 +110,12 @@ export function AppProvider({ settings: initial, status, children }: { settings:
     },
     [remember],
   );
+
+  // The window: the first-run guide is a small fixed window of its own; the app opens full size
+  // once it is done or skipped. The window starts hidden and appears in its final size.
+  useEffect(() => {
+    shapeWindow(settings.onboarded);
+  }, [settings.onboarded]);
 
   // Appearance: follow the system unless the user picked one.
   useEffect(() => {

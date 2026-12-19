@@ -248,8 +248,9 @@ label.check { display: inline-flex; align-items: center; gap: 6px; cursor: point
 .toast.error { border-color: var(--warn); }
 
 /* ---- onboarding ---- */
-.onb { flex: 1; display: grid; place-items: center; background: radial-gradient(800px 500px at 30% 20%, var(--accent-soft), transparent), var(--bg); overflow: auto; padding: 24px; height: 100%; }
-.onb-card { width: 1040px; max-width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); display: grid; grid-template-columns: 220px 1fr; overflow: hidden; min-height: 520px; max-height: 100%; }
+/* The first-run guide fills its own small window. */
+.onb { height: 100%; display: flex; background: var(--panel); }
+.onb-card { flex: 1; display: grid; grid-template-columns: 220px 1fr; min-height: 0; }
 .onb-steps { background: var(--panel-2); border-right: 1px solid var(--line); padding: 24px 18px; display: flex; flex-direction: column; gap: 12px; }
 .onb-steps .logo { font-weight: 800; font-size: 18px; margin-bottom: 12px; }
 .onb-steps .s { display: flex; align-items: center; gap: 8px; color: var(--muted); }
