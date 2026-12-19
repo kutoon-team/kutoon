@@ -48,21 +48,18 @@ struct ReviewView: View {
         .alert("排字要用的字体还没有", isPresented: Binding(
             get: { !missingFonts.isEmpty }, set: { if !$0 { missingFonts = [] } }
         )) {
-            Button("自动下载") {
-                let fonts = missingFonts
-                Task { await FontDownloader.shared.download(fonts) }
-            }
-            Button("以后再说", role: .cancel) { FontDownloader.shared.declined.formUnion(missingFonts) }
+            Button("导入字体文件…") { FontImporter.shared.importFonts() }
+            Button("以后再说", role: .cancel) { FontImporter.shared.declined.formUnion(missingFonts) }
         } message: {
-            Text("本话拟声词的艺术字要用：\(missingFonts.map(FontDownloader.title).joined(separator: "、"))"
-                 + "（\(FontDownloader.sizeNote(missingFonts))）。是否自动下载？下载后译图和导出会自动用上。")
+            Text("本话拟声词的艺术字要用这些字体，本软件不附带也不下载字体，请获取后导入（导入后译图和导出会自动用上）：\n"
+                 + missingFonts.map(FontImporter.hint).joined(separator: "\n"))
         }
-        .alert("字体下载失败", isPresented: Binding(
-            get: { FontDownloader.shared.lastError != nil }, set: { if !$0 { FontDownloader.shared.lastError = nil } }
+        .alert("字体导入失败", isPresented: Binding(
+            get: { FontImporter.shared.lastError != nil }, set: { if !$0 { FontImporter.shared.lastError = nil } }
         )) {
             Button("好") {}
         } message: {
-            Text(FontDownloader.shared.lastError ?? "")
+            Text(FontImporter.shared.lastError ?? "")
         }
         .task {
             await session.loadGlossary()
@@ -75,8 +72,7 @@ struct ReviewView: View {
 
     private func askForMissingFonts() {
         guard missingFonts.isEmpty, let regions = session.document?.regions else { return }
-        let downloader = FontDownloader.shared
-        missingFonts = downloader.missing(TypesetFonts.wanted(by: regions)).filter { !downloader.downloading.contains($0) }
+        missingFonts = FontImporter.shared.missing(TypesetFonts.wanted(by: regions))
     }
 
     @ViewBuilder

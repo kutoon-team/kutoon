@@ -1,0 +1,10 @@
+{
+  "path": "/Users/example/Comics/Series/ep001",
+  "format": "jpg",
+  "quality": 92,
+  "fonts": {
+    "dialogue": "PingFangSC-Regular",
+    "sfx": "STKaitiSC-Black",
+    "sfxSoft": "HanziPenSC-W5"
+  }
+}

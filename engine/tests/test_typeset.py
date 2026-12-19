@@ -137,3 +137,39 @@ def test_a_sentence_final_particle_never_starts_a_line() -> None:
     assert tx.segments("还硬着呢……！")[-1] == "着呢……！"
     assert tx.segments("现在够了吧…!!")[-1] == "了吧…!!"
     assert tx.segments("啊，美度小姐…")[0] == "啊，"  # an interjection at the start stays where it is
+
+
+def test_export_writes_every_page_with_the_mark_and_replaces_the_old_output(tmp_path) -> None:
+    import numpy as np
+    from PIL import Image
+
+    from kutoon_engine.schemas import RegionKind, RegionOrigin, ReviewRegion
+    from kutoon_engine.strip import build_layout
+    from kutoon_engine.typeset.export import STANDARD_WATERMARK, export_chapter
+
+    raw = tmp_path / "作品" / "1화" / "raw"
+    (raw / ".comic_translate" / "clean").mkdir(parents=True)
+    for name in ("1.png", "2.png"):
+        page = Image.new("RGB", (400, 600), "white")
+        page.save(raw / name)
+        page.save(raw / ".comic_translate" / "clean" / name)
+    layout = build_layout(raw)
+    bubble = ReviewRegion(
+        id="a",
+        kind=RegionKind.BUBBLE,
+        origin=RegionOrigin.AUTO,
+        bubble_box=[60, 100, 340, 300],
+        text_box=[100, 150, 300, 250],
+        score=0.9,
+        translation="你好，世界！",
+    )
+    stale = tmp_path / "作品" / "译图" / "第1话" / "old.jpg"
+    stale.parent.mkdir(parents=True)
+    stale.write_bytes(b"x")
+    out, files = export_chapter(layout, [bubble], ".comic_translate/clean", "zh-Hans")
+    assert out == tmp_path / "作品" / "译图" / "第1话"
+    assert [f.name for f in files] == ["1.jpg", "2.jpg"] and not stale.exists()
+    first = np.asarray(Image.open(files[0]).convert("L"))
+    assert first.shape == (600 + STANDARD_WATERMARK.band_height(400), 400)
+    assert (first[:600] < 100).sum() > 200  # the translation is drawn on the first page
+    assert (first[600:] < 200).sum() > 20  # and the product mark below it

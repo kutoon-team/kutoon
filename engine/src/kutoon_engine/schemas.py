@@ -691,7 +691,7 @@ class JobState(StrEnum):
 
 class JobStatus(WireModel):
     id: str
-    kind: Literal["detect", "ocr", "glossary", "draft", "polish", "clean", "patch", "install"]
+    kind: Literal["detect", "ocr", "glossary", "draft", "polish", "clean", "patch", "install", "export"]
     path: str
     state: JobState
     stage: str = Field(description="Human-readable current stage key, e.g. 'loadModel', 'detect', 'save'.")
@@ -701,6 +701,56 @@ class JobStatus(WireModel):
 
 
 #: Models exported to JSON Schema, keyed by file stem.
+class LetteringFonts(WireModel):
+    """PostScript names of the faces for dialogue, action SFX and soft SFX."""
+
+    dialogue: str = Field("PingFangSC-Regular", max_length=120)
+    sfx: str = Field("STKaitiSC-Black", max_length=120)
+    sfx_soft: str = Field("HanziPenSC-W5", max_length=120)
+
+
+class ExportRequest(ChapterRequest):
+    """Render every page with its translations into `<series>/译图/<chapter>/`."""
+
+    format: Literal["jpg", "png", "webp"] = "jpg"
+    quality: int = Field(92, ge=50, le=100, description="JPEG/WebP quality.")
+    fonts: LetteringFonts = Field(default_factory=LetteringFonts)
+
+
+class ExportStarted(WireModel):
+    job: JobStatus
+    output: str = Field(description="Folder the pages are written to (replaced when the job ends).")
+
+
+class FontInfo(WireModel):
+    name: str = Field(description="PostScript name.")
+    family: str
+    imported: bool = Field(description="A file the user imported (removable); else a system font.")
+
+
+class FontNeed(WireModel):
+    """A font the lettering uses (an art style or a default face) and whether it is here."""
+
+    font: str
+    title: str
+    used_by: str = Field(description="What wants it, in the user's language (e.g. 艺术字「签字笔手写」).")
+    installed: bool
+    hint: str = Field(description="Where to get it (the app never downloads fonts).")
+
+
+class FontsState(WireModel):
+    fonts: list[FontInfo]
+    needs: list[FontNeed]
+
+
+class FontImportRequest(WireModel):
+    paths: list[str] = Field(min_length=1, max_length=50, description="Font files to copy into the app's font folder.")
+
+
+class FontRemoveRequest(WireModel):
+    name: str = Field(min_length=1, max_length=120)
+
+
 class ComponentInfo(WireModel):
     """A downloadable model: the core ones the workflow needs, optional ones installed on request."""
 
@@ -765,4 +815,9 @@ EXPORTED_MODELS: dict[str, type[BaseModel]] = {
     "models_state": ModelsState,
     "model_request": ModelRequest,
     "hardware_state": HardwareState,
+    "export_request": ExportRequest,
+    "export_started": ExportStarted,
+    "fonts_state": FontsState,
+    "font_import_request": FontImportRequest,
+    "font_remove_request": FontRemoveRequest,
 }

@@ -825,6 +825,41 @@ class ChapterService:
 
     # -- erase source text (去字) --------------------------------------------------------------
 
+    def start_export(
+        self, path: str, image_format: str = "jpg", quality: int = 92, fonts=None
+    ) -> tuple[JobStatus, str]:
+        """Render every page with its translations into `<series>/译图/<chapter>/` (engine lettering)."""
+        from kutoon_engine.typeset.export import ExportError, export_chapter, output_folder
+        from kutoon_engine.typeset.lettering import Fonts
+
+        layout = self.layout(path)
+        doc = self.store.load(layout)
+        if doc.clean is None:
+            raise JobFailure(ErrorCode.REVIEW_REQUIRED, "请先去字，再导出")
+        settings = self.settings_for(layout)
+        target = settings.target_language
+        faces = Fonts(fonts.dialogue, fonts.sfx, fonts.sfx_soft) if fonts is not None else Fonts()
+        output = output_folder(Path(layout.root), target)
+
+        def run(ctx: JobContext) -> None:
+            current = self.store.load(layout)
+            try:
+                export_chapter(
+                    layout,
+                    current.regions,
+                    current.clean.folder if current.clean else doc.clean.folder,
+                    target,
+                    defaults=settings.typeset_defaults,
+                    fonts=faces,
+                    image_format=image_format,
+                    quality=quality,
+                    progress=lambda done, total: ctx.progress("export", done, total),
+                )
+            except ExportError as exc:
+                raise JobFailure(ErrorCode.NOT_FOUND, str(exc)) from exc
+
+        return self.jobs.submit("export", layout.root, run), str(output)
+
     def start_clean(self, path: str) -> JobStatus:
         """Write one clean image per slice into `<chapter>/.comic_translate/clean/`."""
         from kutoon_engine.inpaint.clean import CLEAN_DIR, clean_chapter

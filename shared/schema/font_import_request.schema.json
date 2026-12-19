@@ -1,0 +1,20 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "paths": {
+      "description": "Font files to copy into the app's font folder.",
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Paths",
+      "type": "array"
+    }
+  },
+  "required": [
+    "paths"
+  ],
+  "title": "FontImportRequest",
+  "type": "object"
+}

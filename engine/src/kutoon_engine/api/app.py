@@ -16,6 +16,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from kutoon_engine import API_VERSION, __version__
 from kutoon_engine.api.chapters import ApiError, chapter_router
+from kutoon_engine.api.fonts import font_router
 from kutoon_engine.api.models import model_router
 from kutoon_engine.api.security import TokenAuthMiddleware
 from kutoon_engine.glossary.edits import GlossaryEditError
@@ -135,4 +136,5 @@ def create_app(token: str, state: EngineState | None = None) -> FastAPI:
     assert state.chapters is not None
     app.include_router(chapter_router(state.chapters))
     app.include_router(model_router(state.chapters.assets, state.chapters.jobs, ApiError))
+    app.include_router(font_router(ApiError))
     return app

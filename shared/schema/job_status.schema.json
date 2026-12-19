@@ -84,7 +84,8 @@
         "polish",
         "clean",
         "patch",
-        "install"
+        "install",
+        "export"
       ],
       "title": "Kind",
       "type": "string"

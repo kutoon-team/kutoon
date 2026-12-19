@@ -1,0 +1,13 @@
+{
+  "job": {
+    "id": "a1b2c3d4e5f6",
+    "kind": "export",
+    "path": "/Users/example/Comics/Series/ep001",
+    "state": "queued",
+    "stage": "queued",
+    "done": 0,
+    "total": 0,
+    "error": null
+  },
+  "output": "/Users/example/Comics/Series/译图/第1话"
+}
