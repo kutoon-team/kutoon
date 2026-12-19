@@ -204,3 +204,25 @@ def test_moving_a_text_reuses_its_automatic_layout(monkeypatch) -> None:
     assert len(calls) == 1
     lt.letter(region.model_copy(update={"typeset": TypesetStyle(size=30)}), s, 400, cache=cache)
     assert len(calls) == 2  # a new size is a new automatic layout
+
+
+def test_moving_a_text_moves_its_per_line_centres_too() -> None:
+    from kutoon_engine.schemas import RegionKind, RegionOrigin, ReviewRegion, TypesetStyle
+    from kutoon_engine.typeset import lettering as lt
+    from kutoon_engine.typeset.layout import Layout, Rect
+
+    region = ReviewRegion(
+        id="a",
+        kind=RegionKind.BUBBLE,
+        origin=RegionOrigin.AUTO,
+        bubble_box=[0, 0, 400, 300],
+        text_box=None,
+        score=0.9,
+        translation="一行\n两行",
+    )
+    # An irregular bubble: each line has its own centre (strip x).
+    auto = Layout(Rect(100, 100, 200, 100), 40, ["一行", "两行"], STYLE, 48, line_centers=[190.0, 210.0])
+    manual = TypesetStyle(offset_x=50, offset_y=10)
+    moved = lt.apply_manual(auto, region, "一行两行", manual, Typesetter())
+    assert moved.line_centers == [240.0, 260.0] and moved.area.y == 110
+    assert auto.line_centers == [190.0, 210.0]  # the cached automatic layout is left alone

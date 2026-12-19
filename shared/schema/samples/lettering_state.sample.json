@@ -1,0 +1,14 @@
+{
+  "items": [
+    {
+      "id": "r1",
+      "centerX": 200,
+      "centerY": 200,
+      "width": 180,
+      "height": 96,
+      "fontSize": 40,
+      "lines": ["你好，", "世界！"],
+      "rotation": 0
+    }
+  ]
+}

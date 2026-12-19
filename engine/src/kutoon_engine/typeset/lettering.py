@@ -258,6 +258,8 @@ def apply_manual(result: Layout, region: ReviewRegion, text: str, manual: Typese
         result.rotation = manual.rotation * math.pi / 180
     if manual.offset_x is not None or manual.offset_y is not None:
         result.area = result.area.offset(manual.offset_x or 0, manual.offset_y or 0)
+        if result.line_centers and manual.offset_x:  # per-line centres (irregular bubble) move with it
+            result.line_centers = [c + manual.offset_x for c in result.line_centers]
     return result
 
 

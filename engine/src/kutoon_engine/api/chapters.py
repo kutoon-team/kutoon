@@ -33,6 +33,8 @@ from kutoon_engine.schemas import (
     GlossaryState,
     JobState,
     JobStatus,
+    LetteringRequest,
+    LetteringState,
     RegionEditRequest,
     RenderRequest,
     RulesEditRequest,
@@ -261,6 +263,14 @@ def chapter_router(service: ChapterService) -> APIRouter:
         if not file.is_file():
             raise ApiError(404, ErrorCode.NOT_FOUND, "图片不存在")
         return FileResponse(file, headers={"cache-control": "no-cache"})
+
+    @router.post("/chapters/lettering", response_model=LetteringState, response_model_by_alias=True)
+    async def lettering(body: LetteringRequest) -> LetteringState:
+        """Where the texts of one slice are lettered (strip pixels), for the editor's handles."""
+        try:
+            return await run_in_threadpool(service.lettering, body.path, body.index, body.regions, body.fonts)
+        except JobFailure as exc:
+            raise ApiError(404, exc.code, exc.message) from None
 
     @router.post("/chapters/render")
     async def render(body: RenderRequest) -> Response:

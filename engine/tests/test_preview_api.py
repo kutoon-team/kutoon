@@ -82,3 +82,35 @@ def test_render_needs_a_cleaned_chapter(tmp_path: Path) -> None:
     assert response.status_code == 404 and "去字" in response.json()["error"]["message"]
     clean = client.get("/chapters/image", params={"path": str(raw), "index": 0, "kind": "clean"}, headers=AUTH)
     assert clean.status_code == 404
+
+
+def test_lettering_tells_where_each_text_is_drawn(tmp_path: Path) -> None:
+    client, raw = _chapter(tmp_path, cleaned=True)
+    items = client.post("/chapters/lettering", json={"path": str(raw), "index": 0}, headers=AUTH).json()["items"]
+    assert [i["id"] for i in items] == ["a"]
+    box = items[0]
+    assert 60 < box["centerX"] < 340 and 100 < box["centerY"] < 300
+    assert box["width"] > box["fontSize"] and "".join(box["lines"]) == "你好，世界！"
+    assert box["rotation"] == 0
+    moved = client.post(
+        "/chapters/lettering",
+        json={
+            "path": str(raw),
+            "index": 0,
+            "regions": [
+                {
+                    "id": "a",
+                    "kind": "bubble",
+                    "origin": "auto",
+                    "bubbleBox": [60, 100, 340, 300],
+                    "textBox": [100, 150, 300, 250],
+                    "score": 0.9,
+                    "translation": "你好，世界！",
+                    "typeset": {"offsetX": 20, "rotation": 10},
+                }
+            ],
+        },
+        headers=AUTH,
+    ).json()["items"][0]
+    assert abs(moved["centerX"] - box["centerX"] - 20) < 0.01 and moved["rotation"] == 10
+    assert client.post("/chapters/lettering", json={"path": str(raw), "index": 5}, headers=AUTH).status_code == 404

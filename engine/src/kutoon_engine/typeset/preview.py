@@ -8,6 +8,7 @@ or a brush touch-up).
 from __future__ import annotations
 
 import io
+import math
 import threading
 from collections import OrderedDict
 from pathlib import Path
@@ -15,8 +16,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from kutoon_engine.schemas import ReviewRegion, StripLayout, TypesetDefaults
-from kutoon_engine.typeset.lettering import Fonts, LetteringCache, SliceImages
+from kutoon_engine.schemas import LetteringBox, ReviewRegion, StripLayout, TypesetDefaults
+from kutoon_engine.typeset.layout import Typesetter, text_frame
+from kutoon_engine.typeset.lettering import Fonts, LetteringCache, SliceImages, letter
 from kutoon_engine.typeset.render import render_slice
 
 #: Chapters kept warm (decoded slices are large: ~50 MB per 1000×16000 slice pair).
@@ -92,6 +94,47 @@ class ChapterPreview:
         out = io.BytesIO()
         Image.fromarray(pixels).save(out, "JPEG", quality=quality)
         return out.getvalue()
+
+    def lettering(
+        self, index: int, regions: list[ReviewRegion], defaults: TypesetDefaults, fonts: Fonts
+    ) -> list[LetteringBox] | None:
+        """Where each text of this slice is lettered: its centre, block size, font size, lines and turn
+        (strip pixels), for the editor's handles."""
+        images = self.slice(index)
+        if images is None:
+            return None
+        setter = Typesetter()
+        slices = self.neighbours(index)
+        top, bottom = images.offset_y, images.offset_y + images.strip_height
+        out = []
+        for region in regions:
+            area, _shape = text_frame(region)
+            if area.max_y <= top or area.y >= bottom:
+                continue
+            drawn = letter(region, images, self.layout.width, defaults, fonts, setter, slices, self.cache)
+            if drawn is None or not drawn.lines:
+                continue
+            n = len(drawn.lines)
+            widths = [setter.width(line, drawn.font_size, drawn.style) for line in drawn.lines]
+            spread = 0.0
+            center_x = drawn.area.mid_x
+            if drawn.line_centers:
+                spread = max(drawn.line_centers) - min(drawn.line_centers)
+                center_x = (max(drawn.line_centers) + min(drawn.line_centers)) / 2
+            width = max(widths) + abs(drawn.stagger) * (n - 1) + spread
+            out.append(
+                LetteringBox(
+                    id=region.id,
+                    center_x=center_x,
+                    center_y=drawn.area.mid_y,
+                    width=width,
+                    height=n * drawn.line_height,
+                    font_size=drawn.font_size,
+                    lines=list(drawn.lines),
+                    rotation=math.degrees(drawn.rotation),
+                )
+            )
+        return out
 
 
 class PreviewCache:

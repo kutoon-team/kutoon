@@ -863,6 +863,25 @@ class ChapterService:
             raise JobFailure(ErrorCode.NOT_FOUND, "缺少这一张的去字图")
         return image
 
+    def lettering(self, path: str, index: int, regions=None, fonts=None):
+        """Where each text of one slice is lettered (centre, block size, font size, lines, turn)."""
+        from kutoon_engine.schemas import LetteringState
+        from kutoon_engine.typeset.lettering import Fonts
+
+        layout = self.layout(path)
+        if not 0 <= index < len(layout.slices):
+            raise JobFailure(ErrorCode.NOT_FOUND, "没有这一张图")
+        doc = self.store.load(layout)
+        if doc.clean is None:
+            raise JobFailure(ErrorCode.NOT_FOUND, "还没有去字")
+        faces = Fonts(fonts.dialogue, fonts.sfx, fonts.sfx_soft) if fonts is not None else Fonts()
+        items = self.previews.get(layout, doc.clean.folder).lettering(
+            index, regions if regions is not None else doc.regions, self.settings_for(layout).typeset_defaults, faces
+        )
+        if items is None:
+            raise JobFailure(ErrorCode.NOT_FOUND, "缺少这一张的去字图")
+        return LetteringState(items=items)
+
     def start_export(
         self, path: str, image_format: str = "jpg", quality: int = 92, fonts=None
     ) -> tuple[JobStatus, str]:

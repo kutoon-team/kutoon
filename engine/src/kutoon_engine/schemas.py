@@ -709,6 +709,31 @@ class LetteringFonts(WireModel):
     sfx_soft: str = Field("HanziPenSC-W5", max_length=120)
 
 
+class LetteringRequest(ChapterRequest):
+    """Where the texts of one slice are lettered (for the editor's handles)."""
+
+    index: int = Field(ge=0)
+    regions: list[ReviewRegion] | None = Field(None, max_length=2000, description="Unsaved regions, as for render.")
+    fonts: LetteringFonts = Field(default_factory=LetteringFonts)
+
+
+class LetteringBox(WireModel):
+    """One lettered text, in strip pixels."""
+
+    id: str
+    center_x: float
+    center_y: float
+    width: float = Field(description="Width of the block of lines (before turning).")
+    height: float = Field(description="Height of the block of lines (before turning).")
+    font_size: float
+    lines: list[str]
+    rotation: float = Field(description="Degrees, clockwise on screen.")
+
+
+class LetteringState(WireModel):
+    items: list[LetteringBox]
+
+
 class RenderRequest(ChapterRequest):
     """A translated preview of one slice (or a band of its native rows), as JPEG."""
 
@@ -867,6 +892,8 @@ EXPORTED_MODELS: dict[str, type[BaseModel]] = {
     "hardware_state": HardwareState,
     "export_request": ExportRequest,
     "render_request": RenderRequest,
+    "lettering_request": LetteringRequest,
+    "lettering_state": LetteringState,
     "export_started": ExportStarted,
     "fonts_state": FontsState,
     "font_import_request": FontImportRequest,

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Canvas, type View } from "../editor/Canvas";
+import { applyStroke, BrushBar, BrushLayer, type BrushSettings } from "../editor/Brush";
+import { Canvas, type Tool, type View } from "../editor/Canvas";
 import { currentStep, STEPS, useChapter, type ChapterApi, type Step } from "../editor/chapter";
 import { Inspector, RegionList, ReviewInspector } from "../editor/Panels";
 import { useT, type T } from "../i18n";
@@ -74,11 +75,15 @@ export function Editor() {
   const [zoom, setZoom] = useState<number | "fit">("fit");
   const [peek, setPeek] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [tool, setTool] = useState<Tool>("select");
+  const [brush, setBrush] = useState<BrushSettings>({ mode: "smart", radius: 20, color: "#FFFFFF" });
 
   const now = currentStep(summary, doc, settings.draftBackend === "none");
   const reviewing = !!doc?.detection && !doc?.reviewedAt;
   const hasClean = !!doc?.clean;
-  const viewMode: ViewMode = mode ?? (reviewing || !doc?.detection ? "original" : hasClean ? "translated" : "original");
+  let viewMode: ViewMode = mode ?? (reviewing || !doc?.detection ? "original" : hasClean ? "translated" : "original");
+  // The brush works on the cleaned page.
+  if (tool === "brush" && (viewMode === "translated" || viewMode === "original")) viewMode = hasClean ? "clean" : viewMode;
   const views: View[] = viewMode === "split" ? ["original", hasClean ? "translated" : "original"] : [viewMode];
   const numbers = useMemo(() => new Map(regions.map((r, i) => [r.id, i + 1])), [regions]);
   const index = regions.findIndex((r) => r.id === selected);
@@ -132,7 +137,15 @@ export function Editor() {
       } else if (e.key === " ") {
         e.preventDefault();
         setPeek(true);
-      } else if (e.key === "Escape") setSelected(null);
+      } else if (e.key === "Escape") {
+        setSelected(null);
+        setTool("select");
+      } else if (!mod && ["v", "b", "p", "h"].includes(e.key.toLowerCase())) {
+        const next = ({ v: "select", b: "box", p: "brush", h: "hand" } as const)[e.key.toLowerCase() as "v" | "b" | "p" | "h"];
+        if (next !== "brush" || hasClean) setTool(next);
+      } else if (tool === "brush" && (e.key === "[" || e.key === "]")) {
+        setBrush((b) => ({ ...b, radius: Math.min(150, Math.max(3, Math.round(b.radius * (e.key === "]" ? 1.2 : 1 / 1.2)))) }));
+      }
       else if (reviewing && region && ["1", "2", "3"].includes(e.key)) chapter.send([{ op: "update", id: region.id, kind: (["bubble", "text", "sfx"] as const)[Number(e.key) - 1] }]);
       else if (reviewing && region && e.key === "Enter") {
         chapter.send([{ op: "update", id: region.id, review: "confirmed" }]);
@@ -150,7 +163,25 @@ export function Editor() {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
     };
-  }, [chapter, move, now, run, reviewing, region, blocked]);
+  }, [chapter, move, now, run, reviewing, region, blocked, tool, hasClean]);
+
+  const draw = (box: [number, number, number, number]) => {
+    const id = `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    chapter.send([
+      {
+        op: "create",
+        region: { id, kind: "bubble", origin: "manual", bubbleBox: box, textBox: null, score: null, review: "confirmed" },
+      },
+    ]);
+    setSelected(id);
+    setTool("select");
+  };
+  const tools: [Tool, string, string, boolean][] = [
+    ["select", "pointer", t("选择 V", "Select V"), true],
+    ["box", "box", t("画框 B", "Draw a box B"), !!doc?.detection],
+    ["brush", "brush", t("画笔修补 P", "Brush P"), hasClean],
+    ["hand", "hand", t("抓手 H", "Pan H"), true],
+  ];
 
   if (!path) return null;
   const viewOptions: [ViewMode, string][] = [
@@ -224,6 +255,22 @@ export function Editor() {
               onZoom={setZoom}
               showBoxes={!peek}
               numbers={numbers}
+              tool={tool}
+              onTypeset={(id, style) => chapter.send([Object.keys(style).length ? { op: "update", id, typeset: style } : { op: "update", id, clearTypeset: true }])}
+              onBox={(id, box) => {
+                const r = regions.find((x) => x.id === id);
+                if (!r) return;
+                chapter.send([r.kind === "bubble" && r.bubbleBox ? { op: "update", id, bubbleBox: box } : { op: "update", id, textBox: box }]);
+              }}
+              onDraw={draw}
+              brush={(scale, stripEl) => (
+                <BrushLayer
+                  scale={scale}
+                  stripEl={stripEl}
+                  settings={brush}
+                  onStroke={(points) => applyStroke(chapter, brush, points).then((e) => e && toast({ text: t("修补失败", "Touch-up failed"), detail: e, error: true }))}
+                />
+              )}
               tools={
                 !doc?.detection && !chapter.running ? (
                   <div className="canvas-empty">
@@ -233,7 +280,19 @@ export function Editor() {
                       <Icon name="play" /> {t("检测", "Detect")}
                     </button>
                   </div>
-                ) : null
+                ) : (
+                  <>
+                    <div className="canvas-tools">
+                      {tools.map(([k, icon, label, enabled]) => (
+                        <button key={k} className={tool === k ? "on" : ""} title={label} disabled={!enabled} onClick={() => setTool(k)}>
+                          <Icon name={icon} />
+                        </button>
+                      ))}
+                    </div>
+                    {tool === "brush" && <BrushBar settings={brush} onChange={setBrush} chapter={chapter} busy={!!chapter.running} />}
+                    {tool === "box" && <div className="tool-hint">{t("在图上拖出一个框；Esc 退出", "Drag on the page to draw a box; Esc to stop")}</div>}
+                  </>
+                )
               }
             />
           ) : (

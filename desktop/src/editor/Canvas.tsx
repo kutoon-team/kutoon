@@ -1,12 +1,25 @@
 // The chapter as one long strip: one column, or two side by side (original next to the translation)
 // scrolling and zooming together. Only the slices near the viewport load their image.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { api, renderSlice } from "../api";
+import { api, post, renderSlice } from "../api";
+import type { LetteringBox, LetteringState } from "../contract/lettering_state";
 import { useT } from "../i18n";
 import { Icon } from "../ui";
-import { boxOf, type Layout, type Region } from "./chapter";
+import { boxOf, sliceAt, type Box, type Layout, type Region, type Style } from "./chapter";
+import { BoxDrawer, BoxEditor, TextLayer } from "./Handles";
 
 export type View = "original" | "clean" | "translated";
+export type Tool = "select" | "box" | "brush" | "hand";
+
+/** A band of a slice rendered while a text is dragged (strip coordinates). */
+interface Band {
+  index: number;
+  top: number;
+  height: number;
+  url: string;
+  /** Shown until the slice is re-rendered past this key. */
+  key: string;
+}
 
 const GAP = 28; // between the two columns
 const MARGIN = 40; // around the strip
@@ -28,6 +41,22 @@ export interface CanvasProps {
   /** Numbers shown on the boxes (reading order). */
   numbers: Map<string, number>;
   tools?: ReactNode;
+  tool: Tool;
+  /** A text's lettering changed by hand on the page (one undoable edit). */
+  onTypeset: (id: string, style: Style) => void;
+  /** A region's box moved or resized. */
+  onBox: (id: string, box: Box) => void;
+  /** A new box drawn. */
+  onDraw: (box: Box) => void;
+  /** Brush layer (去字 touch-ups), drawn over the page when the brush is the tool. */
+  brush?: (scale: number, stripEl: () => HTMLElement | null) => ReactNode;
+}
+
+interface Live {
+  letter: LetteringBox | null;
+  band: Band | null;
+  preview: (style: Style) => void;
+  commit: (style: Style) => void;
 }
 
 /** Translated slices, re-rendered by the engine when the regions or the clean images change. */
@@ -66,6 +95,7 @@ function Column({
   visible,
   translated,
   handles,
+  live,
 }: {
   props: CanvasProps;
   view: View;
@@ -73,11 +103,17 @@ function Column({
   visible: Set<number>;
   translated: Record<number, { key: string; url: string }>;
   handles: boolean;
+  live: Live;
 }) {
-  const { layout, path, regions, selected, onSelect, cleanVersion, showBoxes, numbers } = props;
+  const { layout, path, regions, selected, onSelect, cleanVersion, showBoxes, numbers, tool } = props;
   const shown: View = props.peek ? "original" : view;
+  const ref = useRef<HTMLDivElement>(null);
+  const stripEl = () => ref.current;
+  const region = regions.find((r) => r.id === selected) ?? null;
+  const band = live.band && shown === "translated" && translated[live.band.index]?.key === live.band.key ? live.band : null;
+  const editing = !props.peek && region && tool === "select";
   return (
-    <div className="strip" style={{ width: layout.width * scale, height: layout.height * scale }} onMouseDown={(e) => e.target === e.currentTarget && onSelect(null)}>
+    <div ref={ref} className={`strip tool-${tool}`} style={{ width: layout.width * scale, height: layout.height * scale }} onMouseDown={(e) => e.target === e.currentTarget && onSelect(null)}>
       {layout.slices.map((s) => {
         let src: string | undefined;
         if (visible.has(s.index)) {
@@ -91,6 +127,7 @@ function Column({
           </div>
         );
       })}
+      {band && <img className="band" src={band.url} alt="" style={{ top: band.top * scale, height: band.height * scale }} />}
       {showBoxes &&
         regions.map((r) => {
           const [x0, y0, x1, y1] = boxOf(r);
@@ -107,10 +144,15 @@ function Column({
               }}
             >
               <span className="lbl">{numbers.get(r.id)}</span>
-              {isSel && handles && <span className="sel-ring" />}
             </div>
           );
         })}
+      {editing && handles && shown === "translated" && live.letter && (
+        <TextLayer key={region.id} base={live.letter} style={region.typeset ?? {}} scale={scale} stripEl={stripEl} onPreview={live.preview} onCommit={live.commit} />
+      )}
+      {editing && shown !== "translated" && <BoxEditor key={region.id} region={region} box={boxOf(region)} scale={scale} stripEl={stripEl} onCommit={(b) => props.onBox(region.id, b)} />}
+      {tool === "box" && !props.peek && <BoxDrawer scale={scale} stripEl={stripEl} onDraw={props.onDraw} />}
+      {tool === "brush" && !props.peek && shown !== "translated" && props.brush?.(scale, stripEl)}
     </div>
   );
 }
@@ -183,6 +225,96 @@ export function Canvas(props: CanvasProps) {
   const key = `${props.revision}:${props.cleanVersion}`;
   const translated = useTranslated(props.path, key, visibleList, views.includes("translated") && !!props.cleanVersion);
 
+  // The selected text's lettering (where the engine draws it), for its handles.
+  const selectedRegion = regions.find((r) => r.id === selected) ?? null;
+  const [letter, setLetter] = useState<LetteringBox | null>(null);
+  const [band, setBand] = useState<Band | null>(null);
+  const sliceIndex = selectedRegion ? sliceAt(layout, (boxOf(selectedRegion)[1] + boxOf(selectedRegion)[3]) / 2) : -1;
+  useEffect(() => {
+    setLetter(null);
+    if (!selectedRegion || !props.cleanVersion || !views.includes("translated")) return;
+    let alive = true;
+    post<LetteringState>("/chapters/lettering", { path: props.path, index: sliceIndex })
+      .then((r) => alive && setLetter(r.items.find((i) => i.id === selectedRegion.id) ?? null))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [selected, key, views.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (band && translated[band.index]?.key !== band.key) {
+      URL.revokeObjectURL(band.url);
+      setBand(null);
+    }
+  }, [translated, band]);
+
+  // While dragging: only the band around the text is re-rendered (one request at a time, the latest wins).
+  const inFlight = useRef(false);
+  const queued = useRef<Style | null>(null);
+  const renderBand = useCallback(
+    (style: Style) => {
+      if (!selectedRegion || !letter || sliceIndex < 0) return;
+      if (inFlight.current) {
+        queued.current = style;
+        return;
+      }
+      inFlight.current = true;
+      const s = layout.slices[sliceIndex];
+      const reach = Math.max(letter.width, letter.height) * 1.6 + 3 * letter.fontSize + 120 + Math.abs(style.offsetY ?? 0) + Math.abs(style.offsetX ?? 0);
+      const top = Math.max(s.offsetY, letter.centerY - reach);
+      const bottom = Math.min(s.offsetY + s.stripHeight, letter.centerY + reach);
+      const r0 = Math.max(0, Math.floor((top - s.offsetY) / s.scale));
+      const r1 = Math.min(s.height, Math.ceil((bottom - s.offsetY) / s.scale));
+      const edited = regions.map((r) => (r.id === selectedRegion.id ? { ...r, typeset: style } : r));
+      const keyNow = translated[sliceIndex]?.key ?? key;
+      renderSlice(props.path, sliceIndex, { rows: [r0, r1], regions: edited })
+        .then((blob) => {
+          const url = URL.createObjectURL(blob);
+          setBand((old) => {
+            if (old) URL.revokeObjectURL(old.url);
+            return { index: sliceIndex, top: s.offsetY + r0 * s.scale, height: (r1 - r0) * s.scale, url, key: keyNow };
+          });
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          inFlight.current = false;
+          const next = queued.current;
+          queued.current = null;
+          if (next) renderBand(next);
+        });
+    },
+    [selectedRegion, letter, sliceIndex, layout, regions, props.path, translated, key],
+  );
+  const live: Live = {
+    letter,
+    band,
+    preview: renderBand,
+    commit: (style) => {
+      renderBand(style);
+      if (selectedRegion) props.onTypeset(selectedRegion.id, style);
+    },
+  };
+
+  // The hand tool pans.
+  const pan = (e: React.PointerEvent) => {
+    if (props.tool !== "hand" || !scroller.current) return;
+    const el = scroller.current;
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    const left = el.scrollLeft;
+    const top0 = el.scrollTop;
+    const move = (ev: PointerEvent) => {
+      el.scrollLeft = left - (ev.clientX - x0);
+      el.scrollTop = top0 - (ev.clientY - y0);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
   const viewName = (v: View) => ({ original: t("原图", "Original"), clean: t("去字", "Cleaned"), translated: t("译图", "Translated") })[v];
   const viewTop = Math.max(0, (scroll - MARGIN) / scale / layout.height);
   const viewH = Math.min(1, size.height / scale / layout.height);
@@ -190,12 +322,12 @@ export function Canvas(props: CanvasProps) {
   return (
     <div className="canvas">
       {props.tools}
-      <div className="scroller" ref={scroller} onScroll={(e) => setScroll(e.currentTarget.scrollTop)} onWheel={onWheel}>
+      <div className={props.tool === "hand" ? "scroller panning" : "scroller"} ref={scroller} onScroll={(e) => setScroll(e.currentTarget.scrollTop)} onWheel={onWheel} onPointerDown={pan}>
         <div className="columns" style={{ padding: MARGIN, gap: GAP }}>
           {views.map((v, i) => (
             <div key={i} className="column">
               {columns > 1 && <div className="colhead">{props.peek ? t("原图（按住空格）", "Original (Space)") : viewName(v)}</div>}
-              <Column props={props} view={v} scale={scale} visible={visible} translated={translated} handles={v === "translated"} />
+              <Column props={props} view={v} scale={scale} visible={visible} translated={translated} handles={v === "translated"} live={live} />
             </div>
           ))}
         </div>

@@ -1,0 +1,75 @@
+{
+  "$defs": {
+    "LetteringBox": {
+      "additionalProperties": false,
+      "description": "One lettered text, in strip pixels.",
+      "properties": {
+        "centerX": {
+          "title": "Centerx",
+          "type": "number"
+        },
+        "centerY": {
+          "title": "Centery",
+          "type": "number"
+        },
+        "fontSize": {
+          "title": "Fontsize",
+          "type": "number"
+        },
+        "height": {
+          "description": "Height of the block of lines (before turning).",
+          "title": "Height",
+          "type": "number"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "lines": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Lines",
+          "type": "array"
+        },
+        "rotation": {
+          "description": "Degrees, clockwise on screen.",
+          "title": "Rotation",
+          "type": "number"
+        },
+        "width": {
+          "description": "Width of the block of lines (before turning).",
+          "title": "Width",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "centerX",
+        "centerY",
+        "width",
+        "height",
+        "fontSize",
+        "lines",
+        "rotation"
+      ],
+      "title": "LetteringBox",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "items": {
+        "$ref": "#/$defs/LetteringBox"
+      },
+      "title": "Items",
+      "type": "array"
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "title": "LetteringState",
+  "type": "object"
+}
