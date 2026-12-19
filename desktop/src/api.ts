@@ -1,0 +1,91 @@
+// The engine, reached through the shell's `engine://` scheme (the shell adds the token and
+// forwards to the local engine). On Windows, custom schemes are served as http://<scheme>.localhost.
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import type { ExportStarted } from "./contract/export_started";
+import type { FontsState } from "./contract/fonts_state";
+import type { HardwareState } from "./contract/hardware_state";
+import type { JobStatus } from "./contract/job_status";
+import type { ModelsState } from "./contract/models_state";
+import type { SeriesState } from "./contract/series_state";
+
+export const ENGINE = navigator.userAgent.includes("Windows") ? "http://engine.localhost" : "engine://localhost";
+
+export class EngineError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code: string,
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+  const response = await fetch(ENGINE + path, {
+    method,
+    headers: body === undefined ? undefined : { "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await response.text();
+  const data = text ? JSON.parse(text) : undefined;
+  if (!response.ok) {
+    const error = data?.error ?? {};
+    throw new EngineError(error.message ?? `HTTP ${response.status}`, response.status, error.code ?? "unknown");
+  }
+  return data as T;
+}
+
+export const get = <T>(path: string) => request<T>("GET", path);
+export const post = <T>(path: string, body: unknown) => request<T>("POST", path, body);
+
+/** A job's progress until it ends (polled: the shell's scheme answers whole responses). */
+export async function follow(job: JobStatus, onProgress?: (job: JobStatus) => void): Promise<JobStatus> {
+  let current = job;
+  while (current.state === "queued" || current.state === "running") {
+    onProgress?.(current);
+    await new Promise((r) => setTimeout(r, 400));
+    current = await get<JobStatus>(`/jobs/${current.id}`);
+  }
+  onProgress?.(current);
+  return current;
+}
+
+export const api = {
+  hardware: () => get<HardwareState>("/system/hardware"),
+  models: () => get<ModelsState>("/models"),
+  installModel: (id: string) => post<JobStatus>("/models/install", { id }),
+  removeModel: (id: string) => post<ModelsState>("/models/remove", { id }),
+  fonts: () => get<FontsState>("/fonts"),
+  importFonts: (paths: string[]) => post<FontsState>("/fonts/import", { paths }),
+  removeFont: (name: string) => post<FontsState>("/fonts/remove", { name }),
+  series: (path: string) => post<SeriesState>("/series/chapters", { path }),
+  exportChapter: (path: string) => post<ExportStarted>("/chapters/export", { path }),
+};
+
+// -- the shell ------------------------------------------------------------------------------
+
+export type EngineStatus =
+  | { state: "starting" }
+  | { state: "ready"; port: number; version: string }
+  | { state: "failed"; message: string };
+
+export interface Settings {
+  language: "zh" | "en";
+  draftBackend: "local" | "none";
+  deepseekBase: string;
+  extractModel: string;
+  polishModel: string;
+  geminiModel: string;
+  generativeClean: boolean;
+}
+
+export const shell = {
+  status: () => invoke<EngineStatus>("engine_status"),
+  onStatus: (handler: (status: EngineStatus) => void) => listen<EngineStatus>("engine-status", (e) => handler(e.payload)),
+  restart: () => invoke<void>("engine_restart"),
+  settings: () => invoke<Settings>("settings_get"),
+  saveSettings: (value: Settings) => invoke<void>("settings_set", { value }),
+  secrets: () => invoke<Record<string, boolean>>("secrets_status"),
+  setSecret: (name: string, value: string) => invoke<void>("secret_set", { name, value }),
+};
