@@ -1,0 +1,762 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>咕咚汉化界面设计</title>
+<style>
+:root{
+  --bg:#f4f3f0;--chrome:#ecebe7;--panel:#ffffff;--panel-2:#f8f7f4;--fg:#1c1c1e;--fg-2:#45454a;--muted:#8a8a90;
+  --line:#e3e1db;--line-2:#d6d4cd;--accent:#e8590c;--accent-soft:#fff1e8;--ok:#2b8a3e;--ok-soft:#ebfbee;
+  --warn:#c92a2a;--warn-soft:#fff5f5;--info:#1c7ed6;--info-soft:#e7f5ff;--amber:#e67700;--amber-soft:#fff9db;
+  --canvas:#d9d7d1;--shadow:0 1px 2px rgba(0,0,0,.06),0 2px 8px rgba(0,0,0,.05);--r:8px;
+  font:13px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;color:var(--fg);
+}
+:root[data-theme=dark]{
+  --bg:#18181a;--chrome:#1f1f22;--panel:#242428;--panel-2:#2a2a2e;--fg:#ececee;--fg-2:#c7c7cc;--muted:#8e8e94;
+  --line:#323237;--line-2:#3c3c42;--accent:#ff8a4c;--accent-soft:#3a2418;--ok:#51cf66;--ok-soft:#1d3323;
+  --warn:#ff6b6b;--warn-soft:#3b1f1f;--info:#4dabf7;--info-soft:#18293a;--amber:#ffc078;--amber-soft:#3a2f17;
+  --canvas:#121214;--shadow:0 1px 2px rgba(0,0,0,.4),0 2px 10px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box}
+body{margin:0;background:#8f8d87;padding:20px;min-height:100vh}
+:root[data-theme=dark] body{background:#0b0b0c}
+.mock-bar{max-width:1440px;margin:0 auto 12px;display:flex;gap:8px;align-items:center;color:#fff;font-size:13px}
+.mock-bar b{margin-right:auto;font-size:15px}
+.mock-bar button{font:inherit;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;border-radius:6px;padding:4px 12px;cursor:pointer}
+.mock-bar button.on{background:#fff;color:#222}
+.window{max-width:1440px;height:880px;margin:0 auto;border-radius:12px;overflow:hidden;background:var(--bg);box-shadow:0 20px 60px rgba(0,0,0,.35);display:flex;flex-direction:column}
+.titlebar{height:38px;background:var(--chrome);border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 12px;gap:8px;flex:none}
+.lights{display:flex;gap:7px;margin-right:10px}.lights i{width:12px;height:12px;border-radius:50%;background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.crumbs{display:flex;align-items:center;gap:6px;color:var(--muted)}.crumbs b{color:var(--fg)}.crumbs span{opacity:.6}
+.tb-right{margin-left:auto;display:flex;gap:8px;align-items:center}
+.body{flex:1;display:flex;min-height:0}
+/* nav rail */
+.rail{width:64px;background:var(--chrome);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:10px 0;gap:4px;flex:none}
+.rail button{width:48px;height:48px;border:0;background:none;border-radius:10px;color:var(--muted);font:inherit;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+.rail button svg{width:20px;height:20px}
+.rail button.on{background:var(--panel);color:var(--fg);box-shadow:var(--shadow)}
+.rail .grow{flex:1}
+.engine-dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px var(--ok-soft);margin-bottom:8px}
+/* generic */
+button.btn{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--line-2);border-radius:6px;padding:4px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+button.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.btn.ghost{background:none;border-color:transparent;color:var(--fg-2)}
+button.btn.small{padding:2px 8px;font-size:12px}
+.seg{display:inline-flex;background:var(--panel-2);border:1px solid var(--line);border-radius:7px;padding:2px}
+.seg button{font:inherit;font-size:12px;border:0;background:none;color:var(--fg-2);padding:3px 10px;border-radius:5px;cursor:pointer}
+.seg button.on{background:var(--panel);color:var(--fg);box-shadow:var(--shadow)}
+.kbd{font-size:11px;color:var(--muted);border:1px solid var(--line-2);border-radius:4px;padding:0 4px}
+.pill{font-size:11px;border-radius:10px;padding:1px 7px;border:1px solid var(--line-2);color:var(--muted);white-space:nowrap}
+.pill.ok{color:var(--ok);background:var(--ok-soft);border-color:transparent}
+.pill.warn{color:var(--warn);background:var(--warn-soft);border-color:transparent}
+.pill.amber{color:var(--amber);background:var(--amber-soft);border-color:transparent}
+.pill.info{color:var(--info);background:var(--info-soft);border-color:transparent}
+.pill.accent{color:var(--accent);background:var(--accent-soft);border-color:transparent}
+.muted{color:var(--muted)}.small{font-size:12px}
+.screen{display:none;flex:1;min-width:0}.screen.on{display:flex}
+/* ===== editor ===== */
+.editor{flex-direction:column}
+.toolbar{height:48px;border-bottom:1px solid var(--line);background:var(--panel);display:flex;align-items:center;gap:12px;padding:0 12px;flex:none}
+.stepper{display:flex;align-items:center;gap:2px}
+.step{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);padding:4px 8px;border-radius:6px}
+.step .n{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--line-2);display:grid;place-items:center;font-size:10px}
+.step.done{color:var(--fg-2)}.step.done .n{background:var(--ok);border-color:var(--ok);color:#fff}
+.step.now{color:var(--fg);background:var(--accent-soft)}.step.now .n{border-color:var(--accent);color:var(--accent);font-weight:700}
+.step + .step::before{content:"";width:10px;height:1px;background:var(--line-2);margin-right:4px}
+.toolbar .sep{width:1px;height:24px;background:var(--line)}
+.work{flex:1;display:flex;min-height:0}
+/* left panel */
+.left{width:272px;border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;flex:none}
+.panel-head{padding:10px 12px 8px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.panel-head .row{display:flex;align-items:center;gap:8px}
+.panel-head h3{margin:0;font-size:13px}
+.search{display:flex;align-items:center;gap:6px;background:var(--panel-2);border:1px solid var(--line);border-radius:6px;padding:4px 8px;color:var(--muted);font-size:12px}
+.filters{display:flex;gap:4px;flex-wrap:wrap}
+.filters span{font-size:11px;padding:2px 8px;border-radius:10px;background:var(--panel-2);color:var(--fg-2);cursor:pointer}
+.filters span.on{background:var(--fg);color:var(--panel)}
+.regions{flex:1;overflow:auto;padding:4px 0}
+.reg{display:grid;grid-template-columns:26px 1fr auto;gap:2px 8px;padding:7px 12px;border-left:3px solid transparent;cursor:pointer}
+.reg:hover{background:var(--panel-2)}
+.reg.sel{background:var(--accent-soft);border-left-color:var(--accent)}
+.reg .no{grid-row:span 2;font-size:11px;color:var(--muted);padding-top:2px}
+.reg .src{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reg .tr{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reg .tag{grid-row:span 2;align-self:center}
+.kind{width:8px;height:8px;border-radius:2px;display:inline-block;margin-right:5px;vertical-align:middle}
+.k-bubble{background:#1c7ed6}.k-text{background:#7048e8}.k-sfx{background:#e8590c}
+.left-foot{border-top:1px solid var(--line);padding:8px 12px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between}
+/* canvas */
+.canvas{flex:1;background:var(--canvas);position:relative;overflow:hidden;display:flex;justify-content:center}
+.canvas-tools{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px;box-shadow:var(--shadow);z-index:3}
+.canvas-tools button{width:32px;height:32px;border:0;background:none;border-radius:6px;color:var(--fg-2);cursor:pointer;display:grid;place-items:center}
+.canvas-tools button.on{background:var(--accent-soft);color:var(--accent)}
+.canvas-tools svg{width:17px;height:17px}
+.zoom{position:absolute;right:12px;bottom:12px;display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px 8px;box-shadow:var(--shadow);font-size:12px;z-index:3}
+.minimap{position:absolute;right:12px;top:12px;width:46px;height:230px;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow);overflow:hidden;z-index:3}
+.minimap i{position:absolute;left:4px;right:4px;border-radius:2px;background:var(--line-2)}
+.minimap .view{position:absolute;left:1px;right:1px;top:58px;height:38px;border:2px solid var(--accent);border-radius:3px}
+.strip{width:520px;margin-top:-40px;position:relative;box-shadow:0 0 0 1px rgba(0,0,0,.1),0 6px 24px rgba(0,0,0,.2)}
+.panel-art{height:360px;position:relative;overflow:hidden}
+.p1{background:radial-gradient(120px 140px at 70% 62%,#f3d2c0 0 60%,transparent 61%),radial-gradient(160px 90px at 64% 92%,#3a2d2a 0 70%,transparent 71%),linear-gradient(160deg,#f7efe9,#e6cfc4)}
+.p2{background:radial-gradient(90px 110px at 30% 55%,#2d2420 0 55%,transparent 56%),radial-gradient(110px 120px at 35% 70%,#f1cdb9 0 55%,transparent 56%),linear-gradient(180deg,#d9c7bf,#b79d91)}
+.p3{background:linear-gradient(180deg,#1d1d22,#2c2a30)}
+.gutter{height:28px;background:#111}
+:root:not([data-theme=dark]) .gutter{background:#fff}
+.bubble{position:absolute;background:#fff;border:2px solid #222;border-radius:50%;display:grid;place-items:center;text-align:center;font-size:17px;line-height:1.25;color:#111;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+.sfx{position:absolute;font-family:"Kaiti SC","STKaiti","KaiTi",serif;font-weight:900;color:#c2255c;-webkit-text-stroke:5px #fff;paint-order:stroke fill;font-size:46px;transform:rotate(-12deg)}
+.box{position:absolute;border:1.5px solid rgba(28,126,214,.9);border-radius:3px}
+.box .lbl{position:absolute;left:-1px;top:-18px;background:rgba(28,126,214,.95);color:#fff;font-size:10px;padding:0 4px;border-radius:3px 3px 0 0}
+.box.sfxb{border-color:rgba(232,89,12,.95)}.box.sfxb .lbl{background:rgba(232,89,12,.95)}
+.box.pending{border-style:dashed}
+.box.sel{border:2px solid var(--accent);box-shadow:0 0 0 3px rgba(232,89,12,.18)}
+.box.sel .lbl{background:var(--accent)}
+.handles i{position:absolute;width:9px;height:9px;background:#fff;border:1.5px solid var(--accent);border-radius:2px}
+.handles .side{width:6px;height:18px;border-radius:3px}
+.handles .rot{border-radius:50%;width:11px;height:11px}
+.handles .stem{position:absolute;width:1.5px;background:var(--accent);border:0}
+/* right inspector */
+.right{width:340px;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;flex:none}
+.tabs{display:flex;border-bottom:1px solid var(--line);padding:0 8px}
+.tabs button{font:inherit;border:0;background:none;color:var(--muted);padding:10px 10px 8px;border-bottom:2px solid transparent;cursor:pointer}
+.tabs button.on{color:var(--fg);border-bottom-color:var(--accent);font-weight:600}
+.insp{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:14px}
+.insp-head{display:flex;align-items:center;gap:8px}
+.insp-head b{font-size:14px}
+.field{display:flex;flex-direction:column;gap:5px}
+.field .lab{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--fg-2);font-weight:600}
+.field .lab .r{margin-left:auto;font-weight:400}
+.ta{background:var(--panel-2);border:1px solid var(--line);border-radius:6px;padding:7px 9px;font-size:13px;min-height:34px;white-space:pre-wrap}
+.ta.main{background:var(--panel);border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);font-size:15px;min-height:60px}
+.note{font-size:12px;background:var(--info-soft);color:var(--info);border-radius:6px;padding:7px 9px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ctrl{display:flex;flex-direction:column;gap:4px}
+.ctrl label{font-size:11px;color:var(--muted)}
+.ctrl .in{display:flex;align-items:center;justify-content:space-between;background:var(--panel-2);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:12px}
+.ctrl .in.auto{color:var(--muted)}
+.ctrl .in.set{border-color:var(--accent);color:var(--fg)}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid var(--line-2);vertical-align:middle}
+.insp-foot{border-top:1px solid var(--line);padding:10px 14px;display:flex;gap:8px;justify-content:space-between;align-items:center}
+/* status bar */
+.status{height:28px;border-top:1px solid var(--line);background:var(--chrome);display:flex;align-items:center;gap:14px;padding:0 12px;font-size:12px;color:var(--muted);flex:none}
+.prog{width:140px;height:5px;border-radius:3px;background:var(--line-2);overflow:hidden}.prog i{display:block;height:100%;width:62%;background:var(--accent)}
+/* ===== library ===== */
+.lib{flex-direction:column;overflow:auto}
+.lib-head{padding:22px 32px 14px;display:flex;gap:20px;align-items:flex-end;border-bottom:1px solid var(--line);background:var(--panel)}
+.cover{width:84px;height:116px;border-radius:6px;background:linear-gradient(160deg,#f3d2c0,#7b4f4f);box-shadow:var(--shadow);flex:none}
+.lib-head h1{margin:0 0 4px;font-size:22px}
+.stats{display:flex;gap:18px;margin-top:10px}
+.stats div{display:flex;flex-direction:column}.stats b{font-size:18px}.stats span{font-size:11px;color:var(--muted)}
+.lib-actions{margin-left:auto;display:flex;gap:8px}
+.table{margin:16px 32px 32px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.trow{display:grid;grid-template-columns:28px 180px 1fr 150px 160px;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid var(--line)}
+.trow.head{border-top:0;background:var(--panel-2);font-size:11px;color:var(--muted);padding:7px 16px}
+.trow:not(.head):hover{background:var(--panel-2)}
+.pipe{display:flex;gap:3px}
+.pipe i{flex:1;height:6px;border-radius:3px;background:var(--line)}
+.pipe i.d{background:var(--ok)}.pipe i.r{background:var(--accent)}.pipe i.x{background:var(--warn)}
+.tact{display:flex;gap:6px;justify-content:flex-end}
+/* ===== settings ===== */
+.set{overflow:auto}
+.set-nav{width:200px;border-right:1px solid var(--line);background:var(--panel);padding:16px 8px;display:flex;flex-direction:column;gap:2px;flex:none}
+.set-nav a{padding:6px 10px;border-radius:6px;color:var(--fg-2);text-decoration:none}
+.set-nav a.on{background:var(--panel-2);color:var(--fg);font-weight:600}
+.set-main{flex:1;overflow:auto;padding:24px 36px}
+.set-main h2{font-size:18px;margin:0 0 4px}
+.group{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);margin:14px 0}
+.gr{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line)}
+.gr:first-child{border-top:0}
+.gr .t{flex:1}.gr .t div:first-child{font-weight:500}
+.input{min-width:260px;background:var(--panel-2);border:1px solid var(--line);border-radius:6px;padding:5px 9px;color:var(--muted)}
+.bar{width:120px;height:5px;border-radius:3px;background:var(--line-2);overflow:hidden}.bar i{display:block;height:100%;width:40%;background:var(--accent)}
+.dual{display:flex;gap:0;margin-top:-40px;position:relative}
+.dual .col{display:flex;flex-direction:column;align-items:center}
+.dual .colhead{position:sticky;top:0;z-index:2;margin:52px 0 8px;display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:3px 6px;box-shadow:var(--shadow);font-size:12px}
+.dual .colhead select{font:inherit;font-size:12px;border:0;background:none;color:var(--fg)}
+.dual .divider{width:22px;display:flex;flex-direction:column;align-items:center;padding-top:56px;color:var(--muted)}
+.dual .divider .lock{width:22px;height:22px;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;font-size:11px;box-shadow:var(--shadow)}
+.dual .divider .line{flex:1;width:1px;background:rgba(0,0,0,.15);margin-top:6px}
+.dual .strip{width:360px;margin-top:0}
+.dual .strip .panel-art{height:250px}
+.ko{position:absolute;background:#fff;border:2px solid #222;border-radius:50%;display:grid;place-items:center;text-align:center;font-size:12px;line-height:1.3;color:#111}
+.sfxko{position:absolute;font-weight:900;color:#c2255c;-webkit-text-stroke:4px #fff;paint-order:stroke fill;font-size:30px;transform:rotate(-12deg)}
+.left.collapsed{width:44px}
+.left.collapsed > *:not(.collapse-tab){display:none}
+.collapse-tab{display:none}
+.left.collapsed .collapse-tab{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0;color:var(--muted);font-size:11px;writing-mode:vertical-rl}
+.notes{max-width:1440px;margin:14px auto 0;color:#fff;font-size:13px;line-height:1.7}
+.notes h3{margin:10px 0 4px;font-size:14px}
+:root[data-theme=dark] .notes{color:#ddd}
+
+/* ---- frame of the mockup ---- */
+body{padding:16px}
+.mock{max-width:1640px;margin:0 auto;display:grid;grid-template-columns:200px 1fr;gap:16px;align-items:start}
+.index{position:sticky;top:16px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:10px;color:#fff;font-size:12px}
+:root[data-theme=dark] .index{background:rgba(255,255,255,.04)}
+.index b{display:block;margin:10px 6px 4px;font-size:11px;opacity:.7}
+.index a{display:block;color:#fff;text-decoration:none;padding:4px 8px;border-radius:5px;cursor:pointer}
+.index a.on{background:#fff;color:#222}
+.index .tools{display:flex;gap:6px;margin-top:10px;padding:0 4px}
+.index button{font:inherit;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;border-radius:6px;padding:3px 8px;cursor:pointer}
+.mock .window{max-width:none;margin:0}
+.caption{margin-top:12px;color:#fff;font-size:13px;line-height:1.7;background:rgba(0,0,0,.18);border-radius:10px;padding:12px 16px}
+:root[data-theme=dark] .caption{background:rgba(255,255,255,.04);color:#ddd}
+.caption h3{margin:0 0 4px;font-size:14px}
+.caption ul{margin:4px 0;padding-left:18px}
+/* ---- modal ---- */
+.overlay{position:absolute;inset:0;background:rgba(20,20,22,.35);display:grid;place-items:center;z-index:20}
+.window{position:relative}
+.modal{width:620px;max-height:90%;background:var(--panel);border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden}
+.modal.wide{width:880px}
+.modal-head{padding:16px 20px 10px;display:flex;align-items:flex-start;gap:12px}
+.modal-head h2{margin:0;font-size:17px}
+.modal-body{padding:4px 20px 16px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.modal-foot{padding:12px 20px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.modal-foot .left-note{margin-right:auto}
+/* ---- onboarding ---- */
+.onb{flex:1;display:grid;place-items:center;background:radial-gradient(800px 500px at 30% 20%,var(--accent-soft),transparent),var(--bg)}
+.onb-card{width:760px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);display:grid;grid-template-columns:220px 1fr;overflow:hidden;min-height:500px}
+.onb-steps{background:var(--panel-2);border-right:1px solid var(--line);padding:24px 18px;display:flex;flex-direction:column;gap:10px}
+.onb-steps .logo{font-weight:800;font-size:18px;margin-bottom:12px}
+.onb-steps div{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.onb-steps div .n{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--line-2);display:grid;place-items:center;font-size:11px}
+.onb-steps div.done{color:var(--fg-2)}.onb-steps div.done .n{background:var(--ok);border-color:var(--ok);color:#fff}
+.onb-steps div.now{color:var(--fg);font-weight:600}.onb-steps div.now .n{border-color:var(--accent);color:var(--accent)}
+.onb-main{padding:28px 32px;display:flex;flex-direction:column;gap:14px}
+.onb-main h1{margin:0;font-size:22px}
+.tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tier{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;font-size:12px}
+.tier.on{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.tier b{font-size:14px}
+.tier ul{margin:0;padding-left:16px;color:var(--fg-2)}
+/* ---- home ---- */
+.home{flex-direction:column;overflow:auto;padding:28px 36px;gap:18px}
+.home h1{margin:0;font-size:24px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.work-card{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;cursor:pointer}
+.work-card .cv{height:150px}
+.work-card .meta{padding:10px 12px;display:flex;flex-direction:column;gap:4px}
+.work-card .bar{width:100%}
+.open-tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{background:var(--panel);border:1.5px dashed var(--line-2);border-radius:10px;padding:18px;display:flex;gap:14px;align-items:center;cursor:pointer}
+.tile .ic{width:40px;height:40px;border-radius:10px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-size:20px}
+/* ---- tables & lists ---- */
+.tbl{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:13px}
+.tbl th{font-weight:500;text-align:left;font-size:11px;color:var(--muted);background:var(--panel-2);padding:7px 10px}
+.tbl td{padding:7px 10px;border-top:1px solid var(--line)}
+.tbl input,.inp{font:inherit;color:var(--fg);background:var(--panel-2);border:1px solid var(--line);border-radius:5px;padding:3px 7px;width:100%}
+.check{display:inline-flex;align-items:center;gap:6px}
+.box-check{width:14px;height:14px;border-radius:3px;border:1.5px solid var(--line-2);display:inline-grid;place-items:center;font-size:10px}
+.box-check.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.queue li{display:grid;grid-template-columns:90px 1fr 70px;gap:10px;align-items:center}
+.hl{background:var(--amber-soft);border-radius:3px;padding:0 2px}
+.sub-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 -20px;padding:0 20px}
+.sub-tabs span{padding:8px 10px;color:var(--muted);border-bottom:2px solid transparent;cursor:pointer}
+.sub-tabs span.on{color:var(--fg);border-bottom-color:var(--accent);font-weight:600}
+.cand{display:flex;flex-wrap:wrap;gap:6px}
+.cand span{border:1px solid var(--line-2);border-radius:14px;padding:3px 10px;font-size:13px;cursor:pointer;background:var(--panel)}
+.cand span.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.cand span small{color:var(--muted);margin-left:4px}
+.crop{height:110px;border-radius:8px;background:radial-gradient(70px 40px at 40% 50%,#f3d2c0,transparent),linear-gradient(160deg,#e9d6cc,#c9a596);display:grid;place-items:center;font-size:34px;font-weight:900;color:#c2255c;-webkit-text-stroke:4px #fff;paint-order:stroke fill;font-family:serif}
+.brushbar{position:absolute;left:60px;top:12px;display:flex;gap:6px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 8px;box-shadow:var(--shadow);z-index:3;font-size:12px}
+.stroke-paint{position:absolute;border-radius:30px;background:rgba(232,89,12,.35);border:1.5px solid rgba(232,89,12,.8)}
+.banner-big{margin:16px;border-radius:10px;padding:14px 16px;display:flex;gap:12px;align-items:flex-start}
+.banner-big.warn{background:var(--warn-soft);color:var(--warn)}
+.banner-big.info{background:var(--info-soft);color:var(--info)}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;font-size:13px}
+.kv span:nth-child(odd){color:var(--muted)}
+.toast{position:absolute;right:20px;bottom:44px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:12px 14px;display:flex;gap:12px;align-items:center;z-index:15}
+.empty-art{width:120px;height:90px;border-radius:12px;background:linear-gradient(160deg,var(--panel-2),var(--line));margin:0 auto 12px}
+button.btn.danger{color:var(--warn)}
+.banner{background:var(--amber-soft);color:var(--fg-2);border-radius:8px;padding:10px 12px;font-size:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.selectable{user-select:text}
+.dual .colhead{margin-top:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px}
+a.lnk{color:var(--info);cursor:pointer;white-space:nowrap}
+.onb-card{width:1040px}.onb-main{min-width:0}
+</style>
+</head>
+<body>
+<div class="mock">
+<aside class="index" id="index">
+  <div style="font-weight:700;font-size:14px;padding:2px 6px 4px">咕咚汉化 · 全部页面</div>
+  <div class="tools"><button id="theme">深色 / 浅色</button></div>
+</aside>
+<div>
+  <div class="window" style="height:880px">
+    <div class="titlebar">
+      <div class="lights"><i></i><i></i><i></i></div>
+      <div class="crumbs" id="crumbs"></div>
+      <div class="tb-right" id="tbright"></div>
+    </div>
+    <div class="body">
+      <nav class="rail" id="rail">
+        <button data-rail="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 11l8-6 8 6v8a1 1 0 01-1 1h-4v-6h-6v6H5a1 1 0 01-1-1z"/></svg>开始</button>
+        <button data-rail="library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/></svg>作品</button>
+        <button data-rail="editor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>编辑</button>
+        <button data-rail="glossary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M5 17a3 3 0 013-3h11"/></svg>术语</button>
+        <button data-rail="sfxdict"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 15c3-6 6-6 8 0s5 6 8 0"/></svg>拟声</button>
+        <div class="grow"></div>
+        <div class="engine-dot" id="dot" title="引擎就绪"></div>
+        <button data-rail="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>设置</button>
+      </nav>
+      <div id="stage" style="flex:1;display:flex;min-width:0;position:relative"></div>
+    </div>
+  </div>
+  <div class="caption" id="caption"></div>
+</div>
+</div>
+
+<script>
+// All screens of the mockup. Each: group, title, rail, crumbs, html (or editor parts), caption.
+const MODELS = [
+  // [title, tag, repo, files, size, status, note]
+  ["气泡与文字检测", "必需", "ogkalu/comic-text-and-bubble-detector", ["detector.onnx"], "168 MB", "ok-import", "Apache-2.0"],
+  ["去字修补 LaMa", "必需", "Carve/LaMa-ONNX", ["lama_fp32.onnx"], "208 MB", "ok-link", "Apache-2.0"],
+  ["文字分割（去字质量检查）", "必需", "TareHimself/comic-text-mask", ["model.pt"], "58 MB", "missing", "MIT"],
+  ["本地初译 Hy-MT3-7B（Q8）", "推荐", "tencent/Hy-MT3-7B-GGUF", ["Hy-MT3-7B-Q8_0.gguf"], "8.7 GB", "checking", "Apache-2.0"],
+  ["本地初译 Hy-MT3-7B（Q4）", "", "tencent/Hy-MT3-7B-GGUF", ["Hy-MT3-7B-Q4_K_M.gguf"], "5.1 GB", "none", "Apache-2.0 · 标准档用"],
+  ["生成式重画 FLUX.2 Klein 4B", "推荐", "Runpod/FLUX.2-klein-4B-mflux-4bit", ["整个仓库（文件夹）"], "4.6 GB", "bad", "Apache-2.0 · 建议 16 GB 以上内存"],
+  ["手写拟声词识别", "可选", "localdeel/ko-hand-ocr-vl-GGUF", ["ko-hand-ocr-vl-Q8_0.gguf", "mmproj-ko-hand-ocr-vl-F16.gguf"], "0.8 GB", "none", "Apache-2.0 · 没有 Gemini Key 时建议"],
+];
+const STATUS = {
+  "ok-import": '<span class="pill ok">已导入</span>',
+  "ok-link": '<span class="pill ok">已关联</span>',
+  missing: '<span class="pill warn">缺少</span>',
+  checking: '<span class="pill info">校验中 62%</span>',
+  bad: '<span class="pill warn">校验不通过</span>',
+  none: '<span class="pill">未准备</span>',
+};
+function modelRows(compact) {
+  return MODELS.map(([t, tag, repo, files, size, st, note]) => {
+    const tagPill = tag ? `<span class="pill ${tag === "必需" ? "" : tag === "推荐" ? "accent" : ""}">${tag}</span>` : "";
+    const done = st.startsWith("ok");
+    const act = done
+      ? `<button class="btn small ghost">${st === "ok-link" ? "取消关联" : "删除"}</button>`
+      : `<button class="btn small">导入…</button><button class="btn small">关联…</button>`;
+    const extra = st === "bad" ? `<div class="small" style="color:var(--warn)">缺少 transformer/diffusion_pytorch_model.safetensors，请下载整个仓库</div>`
+      : st === "ok-link" ? `<div class="muted small">→ D:\\AI\\models\\lama_fp32.onnx（不复制，原地使用）</div>` : "";
+    return `<div class="gr" style="align-items:flex-start"><div class="t">
+        <div>${t} ${tagPill}</div>
+        <div class="small" style="display:flex;gap:6px;align-items:center;margin-top:3px"><span class="mono">huggingface.co/${repo}</span><a class="lnk">打开</a><a class="lnk">复制</a><a class="lnk">国内镜像</a></div>
+        <div class="muted small">文件：<span class="mono">${files.join("、")}</span> · ${size}${compact ? "" : " · " + note}</div>${extra}
+      </div>${STATUS[st]}<div style="display:flex;gap:6px">${act}</div></div>`;
+  }).join("");
+}
+const RUNTIME_ROW = `<div class="gr" style="align-items:flex-start"><div class="t"><div>运行库 llama.cpp b13435 <span class="pill">必需</span></div>
+  <div class="small" style="display:flex;gap:6px;align-items:center;margin-top:3px"><span class="mono">github.com/ggml-org/llama.cpp/releases/tag/b13435</span><a class="lnk">打开</a><a class="lnk">复制</a></div>
+  <div class="muted small">这台电脑要下载：<span class="mono">llama-b13435-bin-macos-arm64.zip</span>（Windows 按显卡显示 cuda-12.4 / cuda-13.5 / vulkan 版）· 本地初译、拟声词识别用</div></div>
+  <span class="pill ok">已关联</span><div style="display:flex;gap:6px"><button class="btn small ghost">取消关联</button></div></div>`;
+
+const STEPS = ["检测", "审查", "识别", "术语", "初译", "润色", "去字", "导出"];
+function stepper(now) {
+  return `<div class="stepper">${STEPS.map((s, i) =>
+    `<div class="step ${i < now ? "done" : i === now ? "now" : ""}"><span class="n">${i < now ? "✓" : i + 1}</span>${s}</div>`).join("")}</div>`;
+}
+const PRIMARY = ["▶ 检测", "✓ 完成审查", "▶ 识别", "▶ 提取术语", "▶ 初译", "▶ 润色", "▶ 去字", "⤓ 导出"];
+
+const REGIONS = [
+  [31, "bubble", "흐으…", "呼嗯……", ""],
+  [32, "bubble", "으, 아!", "呃、啊！", ""],
+  [33, "bubble", "미도 씨가 많이 느껴야, 하아…", "美度小姐得多有感觉，哈啊……", '<span class="pill info">润色</span>'],
+  [34, "sfx", "쭈욱…", "滋——", '<span class="pill amber">待确认</span>'],
+  [35, "bubble", "그 입닥쳐…!!!", "闭上你的嘴……！！！", ""],
+  [36, "sfx", "할짝", "舔——", '<span class="pill">手动</span>'],
+  [37, "text", "몇 달 전", "几个月前", ""],
+  [38, "bubble", "수고하셨습니다~", "辛苦了～", ""],
+  [39, "bubble", "미도야, 고깃값 좀 챙겨 넣었다.", "美度啊，肉钱我给你放进去了。", '<span class="pill warn">术语</span>'],
+  [40, "bubble", "어, 진짜요? 안 챙겨주셔도 되는데…", "呃，真的吗？不用特意给的啦……", ""],
+];
+
+function regionList({ sel = 33, filters, showTr = true, review = false } = {}) {
+  const f = filters ?? ["全部 152", "待确认 3", "拟声词 75", "有提示 4", "手动排字 6"];
+  return `<aside class="left">
+    <div class="panel-head">
+      <div class="row"><button class="btn ghost small" title="收起">◂</button><h3>区域</h3><span class="muted small">152 个</span><button class="btn small" style="margin-left:auto">＋ 画框 <span class="kbd">B</span></button></div>
+      <div class="search">⌕ 搜索原文或译文</div>
+      <div class="filters">${f.map((x, i) => `<span class="${i === 0 ? "on" : ""}">${x}</span>`).join("")}</div>
+    </div>
+    <div class="regions">${REGIONS.map(([n, k, src, tr, tag]) => {
+      const reviewTag = review ? (n === 34 ? '<span class="pill amber">待确认</span>' : n === 37 ? '<span class="pill amber">疑似拟声</span>' : '<span class="pill ok">✓</span>') : tag;
+      return `<div class="reg ${n === sel ? "sel" : ""}"><span class="no">${n}</span><div class="src"><i class="kind k-${k}"></i>${review ? ({ bubble: "对白", text: "旁白", sfx: "拟声词" })[k] : src}</div><span class="tag">${reviewTag}</span><div class="tr">${review ? `<span class="muted">${src}</span>` : showTr ? tr : ""}</div></div>`;
+    }).join("")}</div>
+    <div class="left-foot"><span>13 张 · 宽 1000</span><span>↑↓ 切换 · ⌘F 查找</span></div>
+  </aside>`;
+}
+
+function canvasTools(on = 0) {
+  const icons = [
+    ["选择 V", '<path d="M5 3l14 8-6 1.5L9.5 19z" fill="currentColor"/>'],
+    ["画框 B", '<rect x="4" y="5" width="16" height="14" rx="2" stroke-dasharray="3 2" fill="none" stroke="currentColor" stroke-width="1.8"/>'],
+    ["画笔修补 P", '<path d="M4 20c3 0 4-2 4-4l9-9 3 3-9 9c-2 0-4 1-4 4z" fill="none" stroke="currentColor" stroke-width="1.8"/>'],
+    ["抓手 H（按住空格）", '<path d="M8 13V6a1.5 1.5 0 013 0v5m0-6a1.5 1.5 0 013 0v6m0-5a1.5 1.5 0 013 0v8c0 4-3 6-6 6s-5-2-6-4l-2-4a1.5 1.5 0 012.5-1.5L8 13" fill="none" stroke="currentColor" stroke-width="1.8"/>'],
+  ];
+  return `<div class="canvas-tools">${icons.map(([t, p], i) => `<button class="${i === on ? "on" : ""}" title="${t}"><svg viewBox="0 0 24 24">${p}</svg></button>`).join("")}</div>`;
+}
+const MINIMAP = `<div class="minimap"><i style="top:6px;height:40px"></i><i style="top:50px;height:50px"></i><i style="top:104px;height:36px"></i><i style="top:144px;height:44px"></i><i style="top:192px;height:30px"></i><div class="view"></div></div>`;
+const ZOOM = `<div class="zoom">－<b>68%</b>＋<span class="muted">· 适合宽度</span></div>`;
+
+function art(mode, { handles = true, sel = 33, review = false, paint = false, wide = true } = {}) {
+  // mode: original | clean | translated ; wide: single column (520) vs half (360)
+  const k = wide ? 1 : 0.69;
+  const W = (v) => Math.round(v * k);
+  const font = wide ? 17 : 12;
+  const ko = mode === "original";
+  const tr = mode === "translated";
+  const bubbleText = (koText, zhText) => ko ? koText : tr ? zhText : "";
+  const B = (l, t, w, h, koText, zhText, n, cls = "") => `
+    <div class="${ko ? "ko" : "bubble"}" style="left:${W(l)}px;top:${W(t)}px;width:${W(w)}px;height:${W(h)}px;font-size:${ko ? (wide ? 15 : 11) : font}px">${bubbleText(koText, zhText)}</div>
+    <div class="box ${cls} ${n === sel ? "sel" : ""}" style="left:${W(l - 6)}px;top:${W(t - 6)}px;width:${W(w + 12)}px;height:${W(h + 12)}px"><span class="lbl">${n}${review ? (cls.includes("pending") ? " · 待确认" : " · 对白") : n === sel ? " · 对白" : ""}</span></div>`;
+  const sfxText = ko ? "쭈욱…" : tr ? "滋溜" : "";
+  const sfxCls = ko ? "sfxko" : "sfx";
+  return `<div class="strip" style="width:${W(520)}px;${wide ? "" : "margin-top:0"}">
+    <div class="panel-art p1" style="height:${W(360)}px">${B(30, 30, 200, 132, "미도씨,<br>좋을수록 물도<br>잘 터지잖아요.", "美度小姐，<br>越舒服的话，<br>水也喷得越多嘛。", 32)}</div>
+    <div class="gutter"></div>
+    <div class="panel-art p2" style="height:${W(360)}px">
+      ${B(250, 26, 230, 150, "미도 씨가<br>많이 느껴야, 하아…<br>나도 마실 게<br>많아지니까…", "美度小姐得多有<br>感觉，哈啊……<br>我才能喝到<br>更多嘛……", 33)}
+      ${handles && tr && sel === 33 ? `<div class="handles">
+        <i style="left:${W(281)}px;top:${W(55)}px"></i><i style="left:${W(441)}px;top:${W(55)}px"></i><i style="left:${W(281)}px;top:${W(146)}px"></i><i style="left:${W(441)}px;top:${W(146)}px"></i>
+        <i class="side" style="left:${W(276)}px;top:${W(92)}px"></i><i class="side" style="left:${W(448)}px;top:${W(92)}px"></i>
+        <i class="stem" style="left:${W(365)}px;top:${W(34)}px;height:${W(20)}px"></i><i class="rot" style="left:${W(360)}px;top:${W(26)}px"></i></div>` : ""}
+      <div class="${sfxCls}" style="left:${W(60)}px;top:${W(230)}px;font-size:${W(46)}px">${sfxText}</div>
+      <div class="box sfxb pending ${sel === 34 ? "sel" : ""}" style="left:${W(52)}px;top:${W(226)}px;width:${W(170)}px;height:${W(70)}px"><span class="lbl">34 · ${review ? "拟声词" : "待确认"}</span></div>
+      ${paint ? `<div class="stroke-paint" style="left:${W(70)}px;top:${W(238)}px;width:${W(150)}px;height:${W(40)}px"></div>` : ""}
+    </div>
+    <div class="gutter"></div>
+    <div class="panel-art p3" style="height:${W(200)}px">
+      ${B(150, 40, 220, 120, "그 입닥쳐…!!!", "闭上你的嘴……！！！", 35)}
+      ${review ? `<div class="box pending" style="left:${W(20)}px;top:${W(150)}px;width:${W(90)}px;height:${W(40)}px"><span class="lbl">37 · 疑似拟声</span></div>` : ""}
+    </div>
+  </div>`;
+}
+
+function single(mode, opts = {}) {
+  return `<div class="canvas">${canvasTools(opts.tool ?? 0)}${opts.brushbar ?? ""}${MINIMAP}<div style="margin-top:-40px">${art(mode, opts)}</div>${ZOOM}</div>`;
+}
+function dual(left, right, opts = {}) {
+  const head = (side, v) => `<div class="colhead">${side} <select><option>${v}</option></select></div>`;
+  const name = { original: "原图", clean: "去字", translated: "译图" };
+  return `<div class="canvas">${canvasTools(opts.tool ?? 0)}${MINIMAP}
+    <div class="dual" style="display:flex">
+      <div class="col">${head("左", name[left])}${art(left, { ...opts, wide: false, handles: false })}</div>
+      <div class="divider"><div class="lock" title="同步滚动与缩放">🔗</div><div class="line"></div></div>
+      <div class="col">${head("右", name[right])}${art(right, { ...opts, wide: false })}</div>
+    </div>${ZOOM}</div>`;
+}
+
+function editor({ now, view = "translated", canvas, left, right, status, overlay = "", primary }) {
+  const views = [["原图", "original"], ["去字", "clean"], ["译图", "translated"], ["⇆ 并排对照", "split"]];
+  return `<section class="screen editor on" style="display:flex;flex-direction:column;flex:1;min-width:0">
+    <div class="toolbar">
+      ${stepper(now)}
+      <button class="btn primary">${primary ?? PRIMARY[now]} <span class="kbd" style="color:#fff;border-color:rgba(255,255,255,.5)">⌘↩</span></button>
+      <div class="sep"></div>
+      <div class="seg">${views.map(([t, v]) => `<button class="${v === view ? "on" : ""}">${t}</button>`).join("")}</div>
+      <div style="margin-left:auto;display:flex;gap:6px;align-items:center">
+        <span class="muted small">按住 <span class="kbd">空格</span> 看原图</span>
+        <button class="btn ghost">↶</button><button class="btn ghost">↷</button><button class="btn">查找替换</button>
+      </div>
+    </div>
+    <div class="work">${left}${canvas}${right}</div>
+    <div class="status">${status ?? '<span>● 引擎就绪</span><span>没有进行中的任务</span>'}</div>
+    ${overlay}
+  </section>`;
+}
+
+function inspector(tabs, on, body, foot) {
+  return `<aside class="right"><div class="tabs">${tabs.map((t) => `<button class="${t === on ? "on" : ""}">${t}</button>`).join("")}</div>
+    <div class="insp">${body}</div>${foot ? `<div class="insp-foot">${foot}</div>` : ""}</aside>`;
+}
+
+const TEXT_TAB = `
+  <div class="insp-head"><b>#33</b><span class="pill info">对白</span><span class="pill ok">已审查</span><span class="muted small" style="margin-left:auto">第 2 张</span></div>
+  <div class="field"><div class="lab">原文<span class="r muted">识别置信 0.96 · 可改</span></div><div class="ta selectable">미도 씨가 많이 느껴야, 하아.;.
+나도 마실 게 많아지니까…</div></div>
+  <div class="field"><div class="lab">初译<span class="r muted">Hy-MT3-7B</span></div><div class="ta">美度小姐得 好好感受才行啊，哈啊…。
+我也要喝的东西 也变多了嘛…</div></div>
+  <div class="field"><div class="lab">译文<span class="r"><span class="pill accent">润色</span></span></div><div class="ta main">美度小姐得多有感觉，哈啊……
+我才能喝到更多嘛……</div></div>
+  <div class="note">润色说明：「마실 게 많아지니까」指能喝到的变多，不是「要喝的东西变多」。</div>
+  <div class="field"><div class="lab">只重做这一句</div><div style="display:flex;gap:6px"><button class="btn small">重新初译</button><button class="btn small">重新润色</button></div></div>`;
+const FOOT = `<span class="muted small">↑↓ 上一个 / 下一个</span><button class="btn small">确认 ✓ <span class="kbd">⌘↩</span></button>`;
+
+const TYPE_TAB = `
+  <div class="insp-head"><b>#33 排字</b><span class="muted small" style="margin-left:auto">灰色 = 自动 · 橙框 = 你设的</span></div>
+  <div class="grid2">
+    <div class="ctrl"><label>字体</label><div class="in auto">苹方 常规 ▾</div></div>
+    <div class="ctrl"><label>字号</label><div class="in set">58 px <span title="恢复自动">⟲</span></div></div>
+    <div class="ctrl"><label>颜色</label><div class="in auto"><span><span class="sw" style="background:#141414"></span> 自动</span></div></div>
+    <div class="ctrl"><label>描边</label><div class="in auto">无 ▾</div></div>
+    <div class="ctrl"><label>描边粗细</label><div class="in auto">—</div></div>
+    <div class="ctrl"><label>不透明度</label><div class="in auto">100%</div></div>
+    <div class="ctrl"><label>行距</label><div class="in auto">1.22</div></div>
+    <div class="ctrl"><label>旋转</label><div class="in auto">0°</div></div>
+    <div class="ctrl"><label>宽度</label><div class="in set">186 px <span>⟲</span></div></div>
+    <div class="ctrl"><label>位置</label><div class="in auto">x 0 · y 0</div></div>
+  </div>
+  <div class="field"><div class="lab">断行<span class="r"><button class="btn small">固定当前断行</button></span></div><div class="ta">美度小姐得多有 / 感觉，哈啊…… / 我才能喝到 / 更多嘛……</div><div class="muted small">拖画布上的侧边手柄改宽度会自动重新断行；固定后改宽度不再断行。</div></div>
+  <div style="display:flex;gap:6px"><button class="btn small">全部恢复自动</button><button class="btn small">复制样式</button><button class="btn small">粘贴样式</button></div>
+  <div class="note">没有选中文本时，这一页是「本作品排版默认值」：字号上限、描边、行距对所有没单独调过的文本生效。</div>`;
+
+const CLEAN_TAB = `
+  <div class="insp-head"><b>#34 去字</b><span class="pill amber">检查有残留</span></div>
+  <div class="kv"><span>方式</span><span>自动 · 生成式重画 → LaMa</span><span>结果</span><span>文字残留 2%（已用 LaMa 补）</span></div>
+  <div class="field"><div class="lab">重新去字</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small">默认方式</button><button class="btn small">Nano Banana</button><button class="btn small">发光字</button></div></div>
+  <div class="field"><div class="lab">还原</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small">还原框内背景（保留去字）</button><button class="btn small">整个框还原为原图</button></div></div>
+  <div class="note">画面上的字没去干净：选左侧「画笔修补 P」涂抹残留，松手后只修涂到的地方；画笔有 4 种：智能去字、Nano Banana、还原原图、还原去字。</div>`;
+
+const SFX_TAB = `
+  <div class="insp-head"><b>#34 拟声词</b><span class="pill amber">待确认</span><span class="muted small" style="margin-left:auto">快捷键 1/2/3 改类型</span></div>
+  <div class="crop">쭈욱…</div>
+  <div class="kv"><span>看图读出</span><span>쭈욱（按词表）</span><span>Gemini</span><span>쭈욱 · 吸吮、拉长的声音 · 斜排 · 签字笔手写</span><span>润色判断</span><span>쭉 → 吸溜</span></div>
+  <div class="field"><div class="lab">原字<span class="r muted">改了会重新查词表</span></div><input class="inp" value="쭈욱"></div>
+  <div class="field"><div class="lab">译法<span class="r muted">点选只改下面的译文框</span></div>
+    <div class="cand"><span class="on">滋——<small>Gemini</small></span><span>吸溜——<small>润色</small></span><span>嘬——<small>词表 · 用过 4 次</small></span><span>啾——<small>词表</small></span></div></div>
+  <div class="field"><div class="lab">译文</div><div class="ta main">滋——</div></div>
+  <div class="grid2"><div class="ctrl"><label>排列</label><div class="in auto">斜排（按原字）▾</div></div><div class="ctrl"><label>艺术字</label><div class="in auto">签字笔手写 ▾</div></div></div>
+  <label class="check"><span class="box-check on">✓</span> 记入拟声词表：쭈욱 → 滋——</label>
+  <div style="display:flex;gap:6px"><button class="btn small">让 Gemini 再看一次</button><button class="btn small">不是拟声词</button></div>`;
+
+const REVIEW_TAB = `
+  <div class="insp-head"><b>#34</b><span class="pill amber">待确认</span></div>
+  <div class="field"><div class="lab">类型</div><div class="seg"><button>对白 <span class="kbd">1</span></button><button>旁白 <span class="kbd">2</span></button><button class="on">拟声词 <span class="kbd">3</span></button></div></div>
+  <div class="kv"><span>检测置信</span><span>0.71</span><span>来源</span><span>自动检测</span><span>框</span><span>文字框 170×70 · 无气泡框</span></div>
+  <div class="note">审查只看框：位置、类型对不对，漏掉的字补画框，误检的删掉。文字内容在「识别」之后再改。</div>
+  <div style="display:flex;gap:6px"><button class="btn small">确认 ✓ <span class="kbd">⏎</span></button><button class="btn small danger">删除 <span class="kbd">⌫</span></button><button class="btn small">恢复我删掉的框</button></div>`;
+
+function modal(title, sub, body, foot, wide) {
+  return `<div class="overlay"><div class="modal ${wide ? "wide" : ""}"><div class="modal-head"><div><h2>${title}</h2>${sub ? `<div class="muted small">${sub}</div>` : ""}</div><button class="btn ghost" style="margin-left:auto">✕</button></div><div class="modal-body">${body}</div><div class="modal-foot">${foot}</div></div></div>`;
+}
+
+const SCREENS = [
+  // ---------- 入门
+  { group: "入门", id: "onb1", title: "首次启动 ① 欢迎", rail: null, crumbs: "<b>欢迎使用咕咚汉化</b>",
+    html: () => onboarding(0, `<div class="muted small">韩漫 · 日漫 → 中文</div><h1>把整话漫画翻成中文：检测、识别、翻译、去字、排字、导出</h1>
+      <p class="muted">接下来 3 步：看看这台电脑适合怎么跑，填翻译服务的密钥，装需要的组件。随时可以在「设置」里改。</p>
+      <div class="kv"><span>数据</span><span>全部在你自己的电脑上，不收集任何数据</span><span>需要联网</span><span>DeepSeek（润色、术语）；可选 Gemini（拟声词）、Nano Banana（去字）</span></div>
+      <div style="margin-top:auto;display:flex;gap:8px;justify-content:flex-end"><button class="btn">English</button><button class="btn primary">开始 →</button></div>`),
+    caption: "首次打开时出现，4 步完成：欢迎 → 本机配置 → 密钥 → 组件与字体。可跳过，之后在设置里改。" },
+  { group: "入门", id: "onb2", title: "首次启动 ② 本机配置", rail: null, crumbs: "<b>欢迎使用咕咚汉化</b>",
+    html: () => onboarding(1, `<h1>这台电脑：Apple M5 Pro · 48 GB</h1><div class="muted">按配置推荐了「高性能」，你也可以选别的。</div>
+      <div class="tiers">
+        <div class="tier on"><b>高性能 <span class="pill accent">推荐</span></b><ul><li>本地初译 Hy-MT3-7B（Q8）</li><li>生成式重画</li><li>全部本地完成</li></ul><span class="muted">需准备约 14 GB 模型</span></div>
+        <div class="tier"><b>标准</b><ul><li>本地初译（Q4）</li><li>复杂去字用 Nano Banana</li></ul><span class="muted">需准备约 6 GB 模型</span></div>
+        <div class="tier"><b>轻量</b><ul><li>DeepSeek 直接翻译</li><li>去字用 LaMa / Nano Banana</li></ul><span class="muted">需准备约 0.5 GB 模型</span></div>
+      </div>
+      <div class="muted small">依据：48 GB 统一内存，本地初译和生成式重画都能流畅运行。Windows 上会显示显卡和显存。</div>
+      <div style="margin-top:auto;display:flex;gap:8px;justify-content:flex-end"><button class="btn">← 上一步</button><button class="btn primary">下一步 →</button></div>`),
+    caption: "三档用卡片对比：每档写清楚要准备哪些模型、多大；推荐的一档预选并标注依据。" },
+  { group: "入门", id: "onb3", title: "首次启动 ③ 密钥", rail: null, crumbs: "<b>欢迎使用咕咚汉化</b>",
+    html: () => onboarding(2, `<h1>翻译服务</h1><div class="muted">密钥保存在系统钥匙串（Windows：凭据管理器），不会写进任何文件。</div>
+      <div class="field"><div class="lab">DeepSeek API Key <span class="pill warn">必填</span><span class="r muted">术语提取、内容检查、润色</span></div><div class="row" style="display:flex;gap:6px"><input class="inp" placeholder="sk-…"><button class="btn">验证</button></div><div class="muted small">没有账号？到 platform.deepseek.com 注册（按用量付费，一话约 ¥0.1–0.3）。</div></div>
+      <div class="field"><div class="lab">Gemini API Key <span class="pill">可选</span><span class="r muted">拟声词看图翻译、Nano Banana 去字</span></div><div class="row" style="display:flex;gap:6px"><input class="inp" placeholder="AIza…"><button class="btn">验证</button></div></div>
+      <div style="margin-top:auto;display:flex;gap:8px;justify-content:flex-end"><button class="btn">← 上一步</button><button class="btn ghost">以后再填</button><button class="btn primary">下一步 →</button></div>`),
+    caption: "必填/可选清楚标注，旁边写用途和费用；有「验证」按钮当场测试密钥是否可用。" },
+  { group: "入门", id: "onb4", title: "首次启动 ④ 准备模型", rail: null, crumbs: "<b>欢迎使用咕咚汉化</b>",
+    html: () => onboarding(3, `<h1>准备模型文件</h1><div class="muted">程序不下载模型。按下面的名称和地址自己下载，然后「导入」（复制进程序的模型目录）或「关联」（文件留在原处，程序直接用）。</div>
+      <div style="display:flex;gap:8px;align-items:center"><button class="btn primary">从文件夹识别…</button><span class="muted small">选一个放模型的文件夹，自动按文件名和校验值配上，可一次配好全部</span></div>
+      <div class="group" style="margin:0;max-height:330px;overflow:auto">${RUNTIME_ROW}${modelRows(true)}</div>
+      <div class="banner"><b>字体</b>同样不下载：艺术字缺 3 款时会提示你导入。<button class="btn small">现在导入字体…</button></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;align-items:center"><span class="muted small" style="margin-right:auto">必需的 4 项准备好就能开始；其余以后在设置里补</span><button class="btn">稍后再配</button><button class="btn primary">完成 →</button></div>`),
+    caption: "改为「不下载」：每个模型给出名称、下载页（可打开/复制/国内镜像）、需要的文件名和大小。用户下载后两种方式：<b>导入</b>（复制进模型目录）或<b>关联</b>（只记路径，不占双倍空间）。导入/关联后按 models.lock 的 sha256 校验，不通过会写清楚缺哪个文件。「从文件夹识别」可一次配好全部。" },
+  // ---------- 作品
+  { group: "作品", id: "home", title: "开始页", rail: "home", crumbs: "<b>开始</b>",
+    html: () => `<section class="screen home on" style="display:flex">
+      <h1>开始</h1>
+      <div class="open-tiles"><div class="tile"><div class="ic">▤</div><div><b>打开作品…</b><div class="muted small">选一部漫画的文件夹（每话一个子文件夹），可以批量处理</div></div></div>
+      <div class="tile"><div class="ic">▭</div><div><b>打开一话…</b><div class="muted small">只处理一个章节文件夹</div></div></div></div>
+      <h2 class="section-title" style="margin:6px 0 0">最近的作品</h2>
+      <div class="cards">${[["野狗沉溺于狩猎噬食之梦", "12 话 · 8 已导出", 67, "linear-gradient(160deg,#f3d2c0,#7b4f4f)"], ["怦然心动的初恋", "11 话 · 6 已导出", 55, "linear-gradient(160deg,#ffd6e7,#a6406a)"], ["珊瑚之棺", "12 话 · 10 已导出", 83, "linear-gradient(160deg,#c5f6fa,#1864ab)"], ["作品W4", "3 话 · 未开始", 0, "linear-gradient(160deg,#e9ecef,#868e96)"]].map(([t, m, p, g]) => `<div class="work-card"><div class="cv" style="background:${g}"></div><div class="meta"><b>${t}</b><span class="muted small">${m}</span><div class="bar" style="width:100%"><i style="width:${p}%"></i></div></div></div>`).join("")}</div>
+      <div class="muted small">提示：把文件夹直接拖进窗口也能打开。</div></section>`,
+    caption: "打开程序的默认页：两个大入口 + 最近作品卡片（封面取第 1 话第 1 张，进度条 = 已导出话数）。" },
+  { group: "作品", id: "library", title: "作品库（进度表）", rail: "library", crumbs: "<span>作品</span>›<b>野狗沉溺于狩猎噬食之梦</b>",
+    html: () => `<section class="screen lib on" style="display:flex">${LIB_HEAD}<div class="table">
+        <div class="trow head"><span></span><span>章节</span><span>进度（检测 · 审查 · 识别 · 术语 · 初译 · 润色 · 去字 · 导出）</span><span>状态</span><span></span></div>
+        ${LIB_ROWS}</div></section>`,
+    caption: "每话一行：8 段进度条 + 状态标签（正在跑的任务显示百分比）。行可多选做批量；双击进入编辑。" },
+  { group: "作品", id: "batch", title: "批量处理", rail: "library", crumbs: "<span>作品</span>›<b>野狗沉溺于狩猎噬食之梦</b>",
+    html: () => `<section class="screen lib on" style="display:flex">${LIB_HEAD}<div class="table">${LIB_ROWS}</div></section>` + modal("批量处理", "分两段：先批量检测，你审查框；再批量翻译到导出", `
+      <div class="sub-tabs"><span class="on">① 批量检测（4 话）</span><span>② 批量翻译（3 话）</span></div>
+      <table class="tbl"><tr><th></th><th>章节</th><th>要做的</th><th>状态</th></tr>
+        <tr><td><span class="box-check on">✓</span></td><td>第06话</td><td>检测</td><td class="muted">排队</td></tr>
+        <tr><td><span class="box-check on">✓</span></td><td>第07话</td><td>检测</td><td><div class="bar" style="width:120px"><i style="width:30%"></i></div></td></tr>
+        <tr><td><span class="box-check on">✓</span></td><td>第08话</td><td>检测</td><td class="muted">排队</td></tr>
+        <tr><td><span class="box-check"></span></td><td>第04话</td><td>已检测，待你审查</td><td><span class="pill amber">需要你</span></td></tr></table>
+      <div class="note">② 批量翻译只处理已审查的话：识别 → 术语（内容检查）→ 初译 → 润色 → 去字 → 导出。命中内容检查的话会自动跳过并标出。</div>
+      <label class="check"><span class="box-check on">✓</span> 完成后导出到「译图」文件夹</label>`,
+      `<span class="left-note muted small">关掉窗口任务也会继续，进度在作品库和底部状态栏</span><button class="btn">取消</button><button class="btn primary">开始检测</button>`),
+    caption: "沿用现在的两段式：批量检测 → 人工审查 → 批量翻译。队列逐话显示进度，需要人处理的标「需要你」。" },
+  // ---------- 编辑
+  { group: "编辑器", id: "ed-review", title: "审查（检测后）", rail: "editor", crumbs: "<span>作品</span>›<span>野狗…</span>›<b>第01话</b>",
+    html: () => editor({ now: 1, view: "original", left: regionList({ sel: 34, review: true, filters: ["全部 152", "待确认 3", "对白 79", "旁白 0", "拟声词 73"] }), canvas: single("original", { review: true, sel: 34 }), right: inspector(["审查"], "审查", REVIEW_TAB, `<span class="muted small">还有 3 个待确认</span><button class="btn small">全部确认</button>`) }),
+    caption: "检测后先审查框：画布显示原图，待确认的框是虚线；1/2/3 改类型，⏎ 确认，⌫ 删除，B 画框补漏。全部确认后才能识别。" },
+  { group: "编辑器", id: "ed-text", title: "翻译 · 单栏", rail: "editor", crumbs: "<span>作品</span>›<span>野狗…</span>›<b>第01话</b>",
+    html: () => editor({ now: 5, left: regionList(), canvas: single("translated"), right: inspector(["文本", "排字", "去字"], "文本", TEXT_TAB, FOOT), status: '<span>● 引擎就绪</span><span>润色中 · 第 48 / 77 句</span><div class="prog"><i></i></div><span style="margin-left:auto">任务进行时可以继续编辑</span>' }),
+    caption: "主工作视图：左列表、中画布（译图）、右检查器。原文/初译/译文三段，译文是主编辑框；润色说明用蓝色提示。" },
+  { group: "编辑器", id: "ed-split", title: "翻译 · 并排对照", rail: "editor", crumbs: "<span>作品</span>›<span>野狗…</span>›<b>第01话</b>",
+    html: () => editor({ now: 5, view: "split", left: regionList().replace('class="left"', 'class="left collapsed"').replace('<div class="panel-head">', '<div class="collapse-tab">▸ 区域列表 152</div><div class="panel-head">'), canvas: dual("original", "translated"), right: inspector(["文本", "排字", "去字"], "文本", TEXT_TAB, FOOT) }),
+    caption: "你提出的对照功能：左右两栏各选 原图/去字/译图，滚动与缩放同步（🔗 可解锁），两栏同时高亮选中框；手柄只在译图栏。区域列表自动收成窄条把宽度让给画布。任何视图按住空格临时看原图。" },
+  { group: "编辑器", id: "ed-type", title: "排字 · 文字手柄", rail: "editor", crumbs: "<span>作品</span>›<span>野狗…</span>›<b>第01话</b>",
+    html: () => editor({ now: 6, left: regionList(), canvas: single("translated"), right: inspector(["文本", "排字", "去字"], "排字", TYPE_TAB, FOOT) }),
+    caption: "画布上：4 角等比缩放字号、左右侧边改宽度（自动重排断行）、顶部圆点旋转、拖文字移动，每帧约 5 ms。检查器里灰色是自动值，橙框是手动值，每项单独「⟲ 恢复自动」。" },
+  { group: "编辑器", id: "ed-clean", title: "去字 · 画笔修补", rail: "editor", crumbs: "<span>作品</span>›<span>野狗…</span>›<b>第01话</b>",
+    html: () => editor({ now: 6, view: "clean", left: regionList({ sel: 34 }), canvas: single("clean", { tool: 2, sel: 34, paint: true, brushbar: `<div class="brushbar"><b>画笔</b><div class="seg"><button class="on">智能去字</button><button>Nano Banana</button><button>还原原图</button><button>还原去字</button></div><span class="muted">大小</span><input type="range" style="width:90px"><span>40</span><span class="muted">[ ] 调大小</span></div>` }), right: inspector(["文本", "排字", "去字"], "去字", CLEAN_TAB, FOOT), status: '<span>● 引擎就绪</span><span>画笔修补中…</span><div class="prog"><i style="width:30%"></i></div>' }),
+    caption: "去字视图 + 画笔：顶部浮条选 4 种画笔和大小（[ ] 键调），涂抹后松手只修涂到的地方，可撤销。检查器显示这个框用了什么方式、检查结果，可单框重去或还原。" },
+  { group: "编辑器", id: "ed-sfx", title: "拟声词审核", rail: "editor", crumbs: "<span>作品</span>›<span>野狗…</span>›<b>第01话</b>",
+    html: () => editor({ now: 6, left: regionList({ sel: 34, filters: ["拟声词 75", "待确认 3", "猜的 5", "未翻译 0"] }), canvas: dual("original", "translated", { sel: 34 }), right: inspector(["拟声词", "排字", "去字"], "拟声词", SFX_TAB, `<span class="muted small">还有 2 个待确认</span><button class="btn small">确认 ✓ <span class="kbd">⌘↩</span></button>`) }),
+    caption: "拟声词单独一页：原字特写、各方读出的结果（词表/Gemini/润色）、候选译法按来源标注，点选只改译文框；可记入词表、选排列和艺术字。" },
+  { group: "编辑器", id: "ed-find", title: "查找替换", rail: "editor", crumbs: "<span>作品</span>›<span>野狗…</span>›<b>第01话</b>",
+    html: () => editor({ now: 5, left: regionList(), canvas: single("translated"), right: inspector(["文本", "排字", "去字"], "文本", TEXT_TAB, FOOT), overlay: modal("查找替换", "", `
+      <div class="grid2"><div class="ctrl"><label>查找</label><input class="inp" value="美度小姐"></div><div class="ctrl"><label>替换为</label><input class="inp" value="美度姐"></div></div>
+      <div style="display:flex;gap:14px;align-items:center"><span class="muted small">范围</span><div class="seg"><button class="on">本话</button><button>整部作品</button></div><span class="muted small">在</span><div class="seg"><button class="on">译文</button><button>初译</button><button>原文</button></div><label class="check"><span class="box-check"></span> 区分全角半角</label></div>
+      <table class="tbl"><tr><th>#</th><th>章节</th><th>匹配</th><th></th></tr>
+        <tr><td>32</td><td>第01话</td><td><span class="hl">美度小姐</span>，越舒服的话…</td><td><span class="box-check on">✓</span></td></tr>
+        <tr><td>33</td><td>第01话</td><td><span class="hl">美度小姐</span>得多有感觉，哈啊……</td><td><span class="box-check on">✓</span></td></tr>
+        <tr><td>40</td><td>第01话</td><td>呃，真的吗？<span class="hl">美度小姐</span>…</td><td><span class="box-check"></span></td></tr></table>
+      <div class="note">人名改了之后，可以顺便把术语表里的译名也改成「美度姐」。</div>`, `<span class="left-note muted small">3 处 · 已选 2</span><button class="btn">替换选中的</button><button class="btn primary">全部替换</button>`, true) }),
+    caption: "⌘F 打开：本话或整部作品，可选查找哪一层文字；结果逐条可勾选，改人名时提示同步术语表。" },
+  { group: "编辑器", id: "ed-export", title: "导出完成", rail: "editor", crumbs: "<span>作品</span>›<span>野狗…</span>›<b>第01话</b>",
+    html: () => editor({ now: 8, primary: "⤓ 再次导出", left: regionList(), canvas: single("translated", { handles: false }), right: inspector(["文本", "排字", "去字"], "文本", TEXT_TAB, FOOT), overlay: `<div class="toast"><div><b>第01话 已导出 13 张</b><div class="muted small">野狗沉溺于狩猎噬食之梦/译图/第01话 · JPG · 带「咕咚汉化」水印</div></div><button class="btn small">在访达中显示</button><button class="btn ghost small">✕</button></div>` }),
+    caption: "导出不弹窗打断：完成后右下角提示，可直接打开文件夹。格式（JPG/PNG/WebP、质量）在设置里定。" },
+  // ---------- 作品数据
+  { group: "作品数据", id: "glossary", title: "人物与术语", rail: "glossary", crumbs: "<span>作品</span>›<b>野狗沉溺于狩猎噬食之梦</b>›<span>人物与术语</span>",
+    html: () => `<section class="screen set on" style="display:flex"><nav class="set-nav"><a class="on">人物 6</a><a>术语 14</a><a>称呼 5</a><a>替换规则 3</a><a>语言</a><a>排版默认</a></nav><div class="set-main">
+      <div style="display:flex;align-items:center;gap:10px"><h2>人物</h2><span class="muted small">所有章节共用，初译和润色都会按这里的译名</span><button class="btn" style="margin-left:auto">从当前话提取</button><button class="btn primary">＋ 添加</button></div>
+      <table class="tbl" style="margin-top:12px"><tr><th>原名</th><th>译名</th><th>性别</th><th>说明</th><th>出现</th><th></th></tr>
+        ${[["김미도", "金美度", "女", "主角，餐馆打工", "第1–12话"], ["미도", "美度", "女", "金美度的昵称", "第1–12话"], ["이영", "英儿", "女", "美度的妹妹", "第1、3话"], ["사장님", "老板", "男", "餐馆老板", "第1话"], ["태주", "泰柱", "男", "", "第4话"], ["김", "金", "未知", "姓", "第2话"]].map(r => `<tr><td>${r[0]}</td><td><input value="${r[1]}"></td><td>${r[2]}</td><td class="muted">${r[3]}</td><td class="muted small">${r[4]}</td><td><button class="btn ghost small">删除</button></td></tr>`).join("")}</table>
+      <div class="banner-big info" style="margin:14px 0">ℹ️ 第05话 命中未成年人内容检查，不会翻译。涉及：高中生角色。依据：第 23–31 区域的描写。 <button class="btn small" style="margin-left:auto">查看</button></div></div></section>`,
+    caption: "原「作品设置与人物术语」拆成左侧分组：人物 / 术语 / 称呼 / 替换规则 / 语言 / 排版默认。内容检查结果也在这里显示。" },
+  { group: "作品数据", id: "worklang", title: "作品语言与排版默认", rail: "glossary", crumbs: "<span>作品</span>›<b>野狗沉溺于狩猎噬食之梦</b>›<span>语言与排版</span>",
+    html: () => `<section class="screen set on" style="display:flex"><nav class="set-nav"><a>人物 6</a><a>术语 14</a><a>称呼 5</a><a>替换规则 3</a><a class="on">语言与排版</a></nav><div class="set-main">
+      <h2>语言</h2><div class="group"><div class="gr"><div class="t"><div>漫画语言</div></div><div class="seg"><button class="on">韩语</button><button>日语</button><button>英语</button></div></div>
+      <div class="gr"><div class="t"><div>译成</div><div class="muted small">切换时可同时把本话已有译文转成繁体/简体</div></div><div class="seg"><button class="on">简体中文</button><button>繁體（台灣）</button><button>繁體（香港）</button></div></div></div>
+      <h2 style="margin-top:22px">排版默认（本作品）</h2><div class="muted small">所有没单独调过的文本都按这里排；单个文本在编辑器「排字」里调。</div>
+      <div class="group">
+        <div class="gr"><div class="t"><div>对白字号上限</div><div class="muted small">占页宽比例；自动 = 6%，但不超过原文字高</div></div><div class="seg"><button class="on">自动</button><button>自定</button></div><input class="inp" style="width:80px" value="6.0%"></div>
+        <div class="gr"><div class="t"><div>对白字体</div></div><div class="inp" style="width:200px">苹方 常规 ▾</div></div>
+        <div class="gr"><div class="t"><div>拟声词字体</div><div class="muted small">动作 / 轻声</div></div><div class="inp" style="width:140px">楷体 特粗 ▾</div><div class="inp" style="width:140px">翩翩体 ▾</div></div>
+        <div class="gr"><div class="t"><div>旁白描边</div></div><div class="seg"><button class="on">自动</button><button>无</button><button>白边</button><button>黑边</button></div></div>
+        <div class="gr"><div class="t"><div>行距</div></div><input type="range"><span>1.22</span></div>
+      </div></div></section>`,
+    caption: "作品级设置集中一处：语言（含繁简转换）、整部作品的排版默认。每项都有「自动」，自定后才生效。" },
+  { group: "作品数据", id: "sfxdict", title: "拟声词表", rail: "sfxdict", crumbs: "<b>拟声词表</b>",
+    html: () => `<section class="screen home on" style="display:flex"><div style="display:flex;align-items:center;gap:10px"><h1>韩语拟声词表</h1><span class="muted small">所有韩漫共用；一个拟声词可有多个译法，用过的排在前面</span></div>
+      <div style="display:flex;gap:8px"><div class="search" style="flex:1">⌕ 搜索韩文 / 中文 / 含义</div><div class="seg"><button class="on">全部 1,204</button><button>我加的 86</button><button>隐藏的 12</button></div></div>
+      <table class="tbl"><tr><th>韩文</th><th>中文译法</th><th>含义</th><th>来源</th><th>用过</th><th></th></tr>
+        ${[["쭈욱", "嘬—— · 滋——", "吸吮、拉长", "我加的", 4], ["쾅", "轰 · 砰", "撞击、爆炸", "内置", 37], ["두근", "怦怦 · 扑通", "心跳", "内置", 22], ["할짝", "舔——", "舔", "我加的", 9], ["저벅", "嗒 · 踏", "脚步", "内置", 11]].map(r => `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td class="muted">${r[2]}</td><td><span class="pill ${r[3] === "我加的" ? "accent" : ""}">${r[3]}</span></td><td>${r[4]}</td><td><button class="btn ghost small">编辑</button></td></tr>`).join("")}</table>
+      <div style="display:flex;gap:6px"><input class="inp" style="width:120px" placeholder="韩文"><input class="inp" style="width:140px" placeholder="中文译法"><input class="inp" placeholder="含义（可选）"><button class="btn primary">添加</button></div></section>`,
+    caption: "全局词表：搜索、按来源筛选、改译法、隐藏内置条目；编辑器里确认拟声词时可顺手记入。" },
+  // ---------- 设置
+  { group: "设置", id: "set-trans", title: "设置 · 翻译服务", rail: "settings", crumbs: "<b>设置</b>",
+    html: () => settings(0, `<h2>翻译服务</h2><div class="muted small">密钥保存在系统钥匙串（Windows：凭据管理器），不写入任何文件。</div>
+      <div class="group"><div class="gr"><div class="t"><div>DeepSeek API Key</div><div class="muted small">术语提取、内容检查、润色</div></div><span class="pill ok">已设置</span><div class="input">••••••••••••</div><button class="btn small">更换</button><button class="btn small">验证</button></div>
+      <div class="gr"><div class="t"><div>Gemini API Key</div><div class="muted small">拟声词看图翻译、Nano Banana 去字（可选）</div></div><span class="pill">未设置</span><div class="input">粘贴密钥</div><button class="btn small">保存</button></div></div>
+      <div class="group"><div class="gr"><div class="t"><div>初译方式</div></div><div class="seg"><button class="on">本地模型 + DeepSeek 润色</button><button>DeepSeek 直接翻译</button></div></div>
+      <div class="gr"><div class="t"><div>润色模型</div><div class="muted small">reasoner 先理解再改写，约 30–60 秒/话；chat 快但保守</div></div><div class="inp" style="width:200px">deepseek-reasoner ▾</div></div>
+      <div class="gr"><div class="t"><div>术语提取模型</div></div><div class="inp" style="width:200px">deepseek-chat ▾</div></div>
+      <div class="gr"><div class="t"><div>Gemini 模型</div></div><div class="inp" style="width:200px">gemini-3.8-flash ▾</div></div></div>`),
+    caption: "设置页左侧分组。改了模型相关设置会提示「引擎将重启」，不需要手动点。" },
+  { group: "设置", id: "set-comp", title: "设置 · 本机与模型", rail: "settings", crumbs: "<b>设置</b>",
+    html: () => settings(1, `<h2>本机与模型</h2>
+      <div class="group"><div class="gr"><div class="t"><div>Apple M5 Pro · 48 GB 统一内存</div><div class="muted small">本地初译和生成式重画都能流畅运行 · 推荐的模型标了「推荐」</div></div><span class="pill accent">推荐：高性能</span><div class="seg"><button class="on">高性能</button><button>标准</button><button>轻量</button></div></div></div>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:14px"><div class="muted small" style="flex:1">程序不下载模型：按名称和地址自己下载，然后导入或关联。导入后自动校验文件完整性。</div><button class="btn">从文件夹识别…</button></div>
+      <div class="group">${RUNTIME_ROW}${modelRows(false)}</div>
+      <div class="group"><div class="gr"><div class="t"><div>模型目录</div><div class="muted small mono">~/Library/Application Support/Kutoon/models · 导入的 9.1 GB · 关联的不计</div></div><button class="btn small">更改…</button><button class="btn small">在访达中显示</button></div></div>`),
+    caption: "同样不下载：每项一行写清下载页、要的文件名和大小、状态（未准备 / 校验中 / 已导入 / 已关联 / 校验不通过 / 缺少）。关联的文件被移走或删掉时状态变「缺少」，用到时提示重新关联。" },
+  { group: "设置", id: "set-link", title: "设置 · 关联模型（对话框）", rail: "settings", crumbs: "<b>设置</b>",
+    html: () => settings(1, `<h2>本机与模型</h2><div class="group">${modelRows(false)}</div>`) + modal("关联：本地初译 Hy-MT3-7B（Q8）", "文件留在原处，程序直接读取；移动或删除后需要重新关联", `
+      <div class="kv"><span>需要的文件</span><span class="mono">Hy-MT3-7B-Q8_0.gguf · 8.7 GB</span><span>下载页</span><span class="mono">huggingface.co/tencent/Hy-MT3-7B-GGUF</span></div>
+      <div class="field"><div class="lab">选择的文件</div><div style="display:flex;gap:6px"><input class="inp mono" value="/Volumes/Data/models/Hy-MT3-7B-Q8_0.gguf"><button class="btn">选择…</button></div></div>
+      <div class="field"><div class="lab">校验<span class="r muted">sha256，和发布时的一致才可用</span></div><div style="display:flex;gap:10px;align-items:center"><div class="bar" style="width:260px"><i style="width:62%"></i></div><span class="small">62% · 约 10 秒</span></div></div>
+      <div class="note">文件名不对没关系，按内容校验；选错了文件（例如 Q4）会提示「这是 Hy-MT3-7B（Q4），要改为关联到 Q4 吗？」。</div>`,
+      `<span class="left-note muted small">导入 = 复制一份进模型目录；关联 = 不复制</span><button class="btn">取消</button><button class="btn primary">关联</button>`),
+    caption: "关联/导入的对话框：显示需要的文件、选择路径后当场 sha256 校验；选错版本会识别出来并建议改关联对象。" },
+  { group: "设置", id: "set-fonts", title: "设置 · 字体", rail: "settings", crumbs: "<b>设置</b>",
+    html: () => settings(2, `<h2>字体</h2><div class="muted small">本软件不附带也不下载字体。导入的字体存在 App 的字体目录，Mac 版和新版共用。</div>
+      <div style="display:flex;gap:8px;margin:12px 0"><button class="btn primary">导入字体文件…</button><button class="btn">打开字体目录</button></div>
+      <div class="group">${[["悠哉字体", "艺术字「签字笔手写」", false, "SIL OFL · github.com/lxgw/yozai-font"], ["小赖字体", "艺术字「圆润小赖」", false, "SIL OFL · github.com/lxgw/kose-font"], ["龙藏体", "艺术字「钢笔潦草」", false, "SIL OFL · fonts.google.com"], ["寒蝉手拙体", "艺术字「稚拙手写」", true, "已导入"], ["楷体 特粗", "动作拟声词（默认）", true, "macOS 自带"], ["翩翩体", "轻声拟声词（默认）", true, "macOS 自带"]].map(([t, u, ok, h]) => `<div class="gr"><div class="t"><div>${t}</div><div class="muted small">${u}</div></div><span class="muted small selectable">${h}</span>${ok ? '<span class="pill ok">已有</span>' : '<span class="pill warn">缺少</span>'}</div>`).join("")}</div>`),
+    caption: "列出排字用到的每款字体：缺的标红并给出获取地址（可复制），导入后立即可用。" },
+  { group: "设置", id: "set-general", title: "设置 · 通用与导出", rail: "settings", crumbs: "<b>设置</b>",
+    html: () => settings(3, `<h2>通用</h2><div class="group">
+      <div class="gr"><div class="t"><div>界面语言</div></div><div class="seg"><button class="on">中文</button><button>English</button></div></div>
+      <div class="gr"><div class="t"><div>外观</div></div><div class="seg"><button class="on">跟随系统</button><button>浅色</button><button>深色</button></div></div>
+      <div class="gr"><div class="t"><div>新作品默认语言</div></div><div class="inp" style="width:120px">韩语 ▾</div><span>→</span><div class="inp" style="width:140px">简体中文 ▾</div></div></div>
+      <h2 style="margin-top:22px">导出</h2><div class="group">
+      <div class="gr"><div class="t"><div>格式</div></div><div class="seg"><button class="on">JPG</button><button>PNG</button><button>WebP</button></div></div>
+      <div class="gr"><div class="t"><div>JPG / WebP 质量</div></div><input type="range"><span>92</span></div>
+      <div class="gr"><div class="t"><div>导出位置</div><div class="muted small">每部作品的「译图」文件夹，章节名转成中文（1화 → 第1话）</div></div></div></div>
+      <h2 style="margin-top:22px">快捷键</h2><div class="group"><div class="gr"><div class="t kv" style="grid-template-columns:160px 1fr"><span>下一步</span><span>⌘↩</span><span>上一个 / 下一个区域</span><span>↑ ↓</span><span>改类型</span><span>1 / 2 / 3</span><span>工具</span><span>V 选择 · B 画框 · P 画笔 · 空格 抓手/看原图</span><span>查找替换</span><span>⌘F</span></div></div></div>`),
+    caption: "语言、外观（跟随系统/浅/深）、新作品默认语言、导出格式与质量、快捷键一览。" },
+  { group: "设置", id: "set-about", title: "设置 · 关于与授权", rail: "settings", crumbs: "<b>设置</b>",
+    html: () => settings(4, `<h2>关于咕咚汉化</h2><div class="kv" style="margin:10px 0"><span>版本</span><span>0.5.0（引擎 0.1.0）</span><span>许可</span><span>AGPL-3.0 开源 · 第三方组件见「第三方声明」</span><span>反馈</span><span>GitHub Issues</span></div>
+      <h2 style="margin-top:22px">导出水印</h2><div class="group">
+      <div class="gr"><div class="t"><div>导出图片下方加「咕咚汉化」水印带</div><div class="muted small">编辑预览里不显示。商业授权可去除水印。</div></div><span class="pill">未授权</span></div>
+      <div class="gr"><div class="t"><div>授权码</div></div><input class="inp" style="width:280px" placeholder="粘贴授权码"><button class="btn small">激活</button></div></div>
+      <div class="group"><div class="gr"><div class="t"><div>日志</div><div class="muted small">出问题时附到 Issue 里</div></div><button class="btn small">打开日志文件夹</button><button class="btn small">复制诊断信息</button></div></div>`),
+    caption: "版本与许可、水印与授权码（离线验证）、日志与诊断信息。" },
+  // ---------- 状态
+  { group: "状态", id: "st-engine", title: "引擎出错", rail: "editor", crumbs: "<span>作品</span>›<span>野狗…</span>›<b>第01话</b>", dot: "fail",
+    html: () => editor({ now: 5, left: regionList(), canvas: `<div class="canvas" style="align-items:center"><div class="modal" style="width:440px"><div class="modal-head"><div><h2>引擎停止了</h2><div class="muted small">已自动重启 3 次仍失败，你的修改都已保存。</div></div></div><div class="modal-body"><div class="ta small">ModuleNotFoundError: No module named 'skia'</div></div><div class="modal-foot"><button class="btn">复制诊断信息</button><button class="btn">打开日志</button><button class="btn primary">重启引擎</button></div></div></div>`, right: inspector(["文本", "排字", "去字"], "文本", TEXT_TAB, FOOT), status: '<span style="color:var(--warn)">● 引擎出错</span>' }),
+    caption: "引擎崩溃先自动重启（3 次），仍失败时在画布中央说明原因，给出重启、日志、复制诊断三个操作；已保存的修改不受影响。" },
+  { group: "状态", id: "st-minor", title: "内容检查未通过", rail: "editor", crumbs: "<span>作品</span>›<span>野狗…</span>›<b>第05话</b>",
+    html: () => editor({ now: 3, primary: "不可翻译", left: regionList(), canvas: `<div class="canvas" style="flex-direction:column;align-items:center"><div class="banner-big warn" style="max-width:560px;margin-top:40px">⛔ <div><b>这一话命中未成年人内容检查，不会进行翻译。</b><div class="small" style="margin-top:4px">涉及：高中生角色 · 依据：第 23–31 区域。审查和去字仍可使用；初译、润色、导出不可用。</div></div></div>${art("original", { handles: false })}</div>`, right: inspector(["文本", "排字", "去字"], "文本", `<div class="muted">这一话不会翻译。</div>`), status: '<span>● 引擎就绪</span>' }),
+    caption: "命中内容检查时：画布上方固定提示原因和依据；翻译相关按钮不可用，其它功能照常。" },
+  { group: "状态", id: "st-empty", title: "空状态 · 没有作品", rail: "home", crumbs: "<b>开始</b>",
+    html: () => `<section class="screen home on" style="display:flex;justify-content:center;align-items:center;text-align:center"><div><div class="empty-art"></div><h1>还没有打开过作品</h1><p class="muted">选一部漫画的文件夹开始，或把文件夹拖进窗口。</p><button class="btn primary">打开作品…</button> <button class="btn">打开一话…</button></div></section>`,
+    caption: "第一次使用、最近列表为空时的开始页。" },
+];
+
+const LIB_HEAD = `<div class="lib-head"><div class="cover"></div><div><div class="muted small">韩漫 → 简体中文</div><h1>野狗沉溺于狩猎噬食之梦</h1>
+  <div class="stats"><div><b>12</b><span>话</span></div><div><b>8</b><span>已导出</span></div><div><b>2</b><span>进行中</span></div><div><b>5</b><span>待确认拟声词</span></div></div></div>
+  <div class="lib-actions"><button class="btn">人物与术语</button><button class="btn">作品设置</button><button class="btn primary">批量处理…</button></div></div>`;
+const LIB_ROWS = [
+  ["第01话", "d d d d d r - -", '<span class="pill info">润色中 62%</span>', "primary"],
+  ["第02话", "d d d d d d d d", '<span class="pill ok">已导出 · 12-18</span>', ""],
+  ["第03话", "d d d d d d d -", '<span class="pill amber">3 个拟声词待确认</span>', ""],
+  ["第04话", "d r - - - - - -", '<span class="pill amber">待审查 · 需要你</span>', ""],
+  ["第05话", "d d d x - - - -", '<span class="pill warn">内容检查未通过</span>', ""],
+  ["第06话", "- - - - - - - -", '<span class="pill">未开始 · 31 张</span>', ""],
+].map(([t, p, s, cls], i) => `<div class="trow"><span class="muted">${i + 1}</span><b>${t}</b><div class="pipe">${p.split(" ").map(x => `<i class="${x === "-" ? "" : x}"></i>`).join("")}</div>${s}<div class="tact"><button class="btn small ${cls}">打开</button><button class="btn small">导出</button></div></div>`).join("");
+
+function onboarding(now, main) {
+  const steps = ["欢迎", "本机配置", "翻译服务", "准备模型"];
+  return `<section class="onb"><div class="onb-card"><div class="onb-steps"><div class="logo">咕咚汉化</div>${steps.map((s, i) => `<div class="${i < now ? "done" : i === now ? "now" : ""}"><span class="n">${i < now ? "✓" : i + 1}</span>${s}</div>`).join("")}</div><div class="onb-main">${main}</div></div></section>`;
+}
+function settings(on, main) {
+  const items = ["翻译服务", "本机与模型", "字体", "通用与导出", "关于与授权"];
+  return `<section class="screen set on" style="display:flex"><nav class="set-nav">${items.map((x, i) => `<a class="${i === on ? "on" : ""}">${x}</a>`).join("")}</nav><div class="set-main">${main}</div></section>`;
+}
+
+// ---- runtime
+const index = document.getElementById("index");
+let group = "";
+for (const s of SCREENS) {
+  if (s.group !== group) { group = s.group; index.insertAdjacentHTML("beforeend", `<b>${group}</b>`); }
+  index.insertAdjacentHTML("beforeend", `<a data-id="${s.id}">${s.title}</a>`);
+}
+function show(id) {
+  const s = SCREENS.find((x) => x.id === id);
+  document.getElementById("stage").innerHTML = s.html();
+  document.getElementById("crumbs").innerHTML = s.crumbs;
+  document.getElementById("caption").innerHTML = `<h3>${s.title.startsWith(s.group) ? s.title : s.group + ' · ' + s.title}</h3>${s.caption}`;
+  document.getElementById("rail").style.display = s.rail === null ? "none" : "flex";
+  document.querySelectorAll("[data-rail]").forEach((b) => b.classList.toggle("on", b.dataset.rail === s.rail));
+  document.getElementById("dot").style.background = s.dot === "fail" ? "var(--warn)" : "";
+  document.getElementById("tbright").innerHTML = s.rail === "editor" ? '<span class="pill ok">已保存</span>' : "";
+  index.querySelectorAll("a").forEach((a) => a.classList.toggle("on", a.dataset.id === id));
+  location.hash = id;
+}
+index.addEventListener("click", (e) => { const a = e.target.closest("a[data-id]"); if (a) show(a.dataset.id); });
+document.getElementById("rail").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-rail]"); if (!b) return;
+  const first = { home: "home", library: "library", editor: "ed-text", glossary: "glossary", sfxdict: "sfxdict", settings: "set-trans" }[b.dataset.rail];
+  show(first);
+});
+document.getElementById("theme").onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === "dark" ? "light" : "dark"; };
+show(location.hash.slice(1) && SCREENS.some((s) => s.id === location.hash.slice(1)) ? location.hash.slice(1) : "ed-split");
+
+</script>
+</body>
+</html>

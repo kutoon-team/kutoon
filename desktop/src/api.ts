@@ -6,9 +6,10 @@ import type { ExportStarted } from "./contract/export_started";
 import type { FontsState } from "./contract/fonts_state";
 import type { HardwareState } from "./contract/hardware_state";
 import type { JobStatus } from "./contract/job_status";
-import type { ModelsState } from "./contract/models_state";
+import type { ComponentInfo, ModelsState } from "./contract/models_state";
 import type { SeriesState } from "./contract/series_state";
 
+export const WINDOWS = navigator.userAgent.includes("Windows");
 export const ENGINE = navigator.userAgent.includes("Windows") ? "http://engine.localhost" : "engine://localhost";
 
 export class EngineError extends Error {
@@ -51,16 +52,34 @@ export async function follow(job: JobStatus, onProgress?: (job: JobStatus) => vo
   return current;
 }
 
+/** Fields the engine always sends (defaults in its schema make them optional in the contract). */
+export type Component = Required<Omit<ComponentInfo, "location">> & { location?: string | null };
+export interface Models {
+  models: Component[];
+  runtime: Component | null;
+  folder: string;
+}
+function component(c: ComponentInfo): Component {
+  return { state: "none", linked: false, source: "", files: [], needsRuntime: false, ...c } as Component;
+}
+function normalizeModels(m: ModelsState): Models {
+  return { models: m.models.map(component), runtime: m.runtime ? component(m.runtime) : null, folder: m.folder ?? "" };
+}
+
 export const api = {
   hardware: () => get<HardwareState>("/system/hardware"),
-  models: () => get<ModelsState>("/models"),
-  installModel: (id: string) => post<JobStatus>("/models/install", { id }),
-  removeModel: (id: string) => post<ModelsState>("/models/remove", { id }),
+  models: () => get<ModelsState>("/models").then(normalizeModels),
+  attachModel: (id: string, paths: string[], mode: "import" | "link") => post<JobStatus>("/models/attach", { id, paths, mode }),
+  scanModels: (folder: string, mode: "import" | "link") => post<JobStatus>("/models/scan", { folder, mode }),
+  removeModel: (id: string) => post<ModelsState>("/models/remove", { id }).then(normalizeModels),
   fonts: () => get<FontsState>("/fonts"),
   importFonts: (paths: string[]) => post<FontsState>("/fonts/import", { paths }),
   removeFont: (name: string) => post<FontsState>("/fonts/remove", { name }),
   series: (path: string) => post<SeriesState>("/series/chapters", { path }),
-  exportChapter: (path: string) => post<ExportStarted>("/chapters/export", { path }),
+  exportChapter: (path: string, format = "jpg", quality = 92) => post<ExportStarted>("/chapters/export", { path, format, quality }),
+  /** URL of one slice's original or clean image (an <img> source). */
+  imageUrl: (path: string, index: number, kind: "original" | "clean" = "original", version = 0) =>
+    `${ENGINE}/chapters/image?path=${encodeURIComponent(path)}&index=${index}&kind=${kind}&v=${version}`,
 };
 
 // -- the shell ------------------------------------------------------------------------------
@@ -78,6 +97,13 @@ export interface Settings {
   polishModel: string;
   geminiModel: string;
   generativeClean: boolean;
+  appearance: "system" | "light" | "dark";
+  onboarded: boolean;
+  tier: "" | "high" | "standard" | "light";
+  exportFormat: "jpg" | "png" | "webp";
+  exportQuality: number;
+  recent: string[];
+  modelsDir: string;
 }
 
 export const shell = {

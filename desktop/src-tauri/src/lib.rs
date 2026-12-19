@@ -31,13 +31,18 @@ fn settings_get(app: AppHandle) -> Settings {
     settings::load(&app)
 }
 
-/// Saves the settings; the engine restarts with them (they reach it as its environment).
+/// Saves the settings; the engine restarts only when its environment changes (interface-only
+/// settings such as the appearance or the recent works do not touch it).
 #[tauri::command]
 async fn settings_set(app: AppHandle, engine: State<'_, Engine>, value: Settings) -> Result<(), String> {
+    let before = settings::environment(&settings::load(&app));
     settings::save(&app, &value)?;
-    let engine = Arc::clone(&engine);
-    engine.set_environment(settings::environment(&value));
-    engine.start(&app).await;
+    let after = settings::environment(&value);
+    if after != before {
+        let engine = Arc::clone(&engine);
+        engine.set_environment(after);
+        engine.start(&app).await;
+    }
     Ok(())
 }
 

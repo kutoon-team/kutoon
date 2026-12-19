@@ -1,0 +1,104 @@
+// What the whole interface shares: the settings, the engine's status, and where the user is.
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { shell, type EngineStatus, type Settings } from "./api";
+
+export type Route =
+  | { page: "home" }
+  | { page: "library" }
+  | { page: "editor" }
+  | { page: "glossary" }
+  | { page: "sfx" }
+  | { page: "settings"; section?: SettingsSection };
+
+export type SettingsSection = "translation" | "models" | "fonts" | "general" | "about";
+
+interface AppState {
+  settings: Settings;
+  /** Saves a change (the engine restarts only when it is affected). */
+  update: (change: Partial<Settings>) => Promise<void>;
+  status: EngineStatus;
+  ready: boolean;
+  route: Route;
+  go: (route: Route) => void;
+  /** The open work (its folder) and chapter (its folder), if any. */
+  work: string | null;
+  chapter: string | null;
+  openWork: (path: string) => void;
+  openChapter: (path: string, work?: string) => void;
+}
+
+const AppContext = createContext<AppState | null>(null);
+
+export function useApp(): AppState {
+  const app = useContext(AppContext);
+  if (!app) throw new Error("useApp outside AppProvider");
+  return app;
+}
+
+const RECENT_MAX = 12;
+
+export function AppProvider({ settings: initial, status, children }: { settings: Settings; status: EngineStatus; children: ReactNode }) {
+  const [settings, setSettings] = useState(initial);
+  const latest = useRef(initial);
+  const [route, setRoute] = useState<Route>({ page: initial.recent.length ? "library" : "home" });
+  const [work, setWork] = useState<string | null>(initial.recent[0] ?? null);
+  const [chapter, setChapter] = useState<string | null>(null);
+
+  const update = useCallback(async (change: Partial<Settings>) => {
+    const next = { ...latest.current, ...change };
+    latest.current = next;
+    setSettings(next);
+    await shell.saveSettings(next);
+  }, []);
+
+  const remember = useCallback(
+    (path: string) => {
+      const recent = [path, ...settings.recent.filter((p) => p !== path)].slice(0, RECENT_MAX);
+      if (recent.join("\n") !== settings.recent.join("\n")) update({ recent });
+    },
+    [settings.recent, update],
+  );
+
+  const openWork = useCallback(
+    (path: string) => {
+      setWork(path);
+      setChapter(null);
+      remember(path);
+      setRoute({ page: "library" });
+    },
+    [remember],
+  );
+
+  const openChapter = useCallback(
+    (path: string, inWork?: string) => {
+      if (inWork) {
+        setWork(inWork);
+        remember(inWork);
+      }
+      setChapter(path);
+      setRoute({ page: "editor" });
+    },
+    [remember],
+  );
+
+  // Appearance: follow the system unless the user picked one.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (settings.appearance === "system") delete root.dataset.theme;
+    else root.dataset.theme = settings.appearance;
+  }, [settings.appearance]);
+
+  const value: AppState = {
+    settings,
+    update,
+    status,
+    ready: status.state === "ready",
+    route,
+    go: setRoute,
+    work,
+    chapter,
+    openWork,
+    openChapter,
+  };
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+}

@@ -28,6 +28,19 @@ pub struct Settings {
     pub gemini_model: String,
     /// 去字: lettering on the artwork redrawn by the generative model (when installed).
     pub generative_clean: bool,
+    /// "system" | "light" | "dark"
+    pub appearance: String,
+    /// The first-run guide was finished or skipped.
+    pub onboarded: bool,
+    /// "high" | "standard" | "light", or "" to follow the recommendation.
+    pub tier: String,
+    /// "jpg" | "png" | "webp"
+    pub export_format: String,
+    pub export_quality: u8,
+    /// Works opened lately (folders), most recent first.
+    pub recent: Vec<String>,
+    /// Where imported models are copied; "" = the default folder.
+    pub models_dir: String,
 }
 
 impl Default for Settings {
@@ -40,6 +53,13 @@ impl Default for Settings {
             polish_model: "deepseek-reasoner".into(),
             gemini_model: "gemini-3.8-flash".into(),
             generative_clean: true,
+            appearance: "system".into(),
+            onboarded: false,
+            tier: String::new(),
+            export_format: "jpg".into(),
+            export_quality: 92,
+            recent: Vec::new(),
+            models_dir: String::new(),
         }
     }
 }
@@ -96,6 +116,9 @@ pub fn environment(settings: &Settings) -> Vec<(String, String)> {
         ("COMIC_GEMINI_MODEL".into(), settings.gemini_model.clone()),
         ("COMIC_CLEAN_GENERATIVE".into(), if settings.generative_clean { "1" } else { "0" }.into()),
     ];
+    if !settings.models_dir.trim().is_empty() {
+        env.push(("COMIC_ENGINE_MODELS_DIR".into(), settings.models_dir.trim().into()));
+    }
     for (name, variable) in SECRETS {
         if let Some(value) = secret(name) {
             env.push(((*variable).into(), value));
