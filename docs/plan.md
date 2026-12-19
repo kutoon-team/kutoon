@@ -378,7 +378,7 @@ omlx（127.0.0.1:8999，模型 `Hy-MT2-7B-8bit`，本机无需 Key）；DeepSeek
 - [x] Windows OCR：PaddleOCR-VL-1.6 作为可选组件（2026-12-18）：`runtime/llama.py`（固定版本的 llama.cpp，按显卡选择，每个任务启动一个 llama-server）、`ocr/vlm.py`（遇到非韩文结果回退到系统 OCR）、安装组件时一起安装 llama.cpp。Windows 实机：62/75，整话 169 秒；系统 OCR 48/75。
 - [x] 初译模型换成 Hy-MT3-7B（2026-12-18，用户决定：统一用 llama.cpp，所有档位都用 7B）。第01话 DeepSeek 盲评（78 句）：意思得分 Hy-MT2 8bit 4.17 / Hy-MT3 Q8 4.19 / Q4 4.27，被指出的错误 29 / 26 / 22；Hy-MT2 错而 Hy-MT3 没错的有 14 句，反过来 7 句。改动：可选组件 `hy-mt3-7b-q8`（高性能档）和 `hy-mt3-7b-q4`（标准档），Mac 和 Windows 都提供；初译任务只在运行期间启动 llama-server；硬件推荐给出 `draftModel`；设置里去掉 omlx 的地址和模型选项，可选组件里标出「推荐」。Mac 实测整话 77 句用时 26 秒。
 - [x] 手写拟声词改为 GGUF 版，跑在 llama.cpp 上，两个平台通用（2026-12-19）：组件 `ko-hand-ocr-vl-gguf`（0.8GB，替代 1.4GB 的 MLX 版），去掉了 mlx-vlm 依赖。Mac 整话实测：27 个拟声词读对 21 个，字母相似度 95%，整话识别 21 秒。第三方声明改由 `python -m kutoon_engine.assets.notices` 生成（模型清单加运行时依赖，加上 llama.cpp）。
-- [ ] 在 8GB 以上的 NVIDIA 显卡上测初译速度和生成式重画。
+- [ ] Windows 生成式重画（用户决定 2026-12-19：先跳过，等有机器再测）：做成按硬件档位可选的组件，需要 NVIDIA 显卡、显存 8GB 以上（diffusers + CUDA 运行 FLUX.2 Klein 4B）；不满足时用 LaMa 或 Nano Banana。中高端显卡上的初译速度一起测。
 - [ ] 新增 `/system/hardware`（检测结果 + 推荐档位）与档位配置接口。
 - [ ] CI：GitHub Actions 的 windows-latest 和 macos-latest 跑引擎测试。
 - 验收：Windows 上能用命令行或 HTTP 接口跑完整话流程（检测 → 识别 → 初译 → 润色 → 去字）；用户在 Windows 实机试一次。
