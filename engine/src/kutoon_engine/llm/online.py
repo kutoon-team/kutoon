@@ -26,6 +26,11 @@ class OnlineClient:
         self.vision_name, self.image_name = vision_name, image_name
 
     @property
+    def model(self) -> str:
+        """The vision model (recorded with the draft, like the local model's name)."""
+        return getattr(self.vision, "model", self.vision_name or "")
+
+    @property
     def can_see(self) -> bool:
         return self.vision is not None
 

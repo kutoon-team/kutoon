@@ -466,7 +466,7 @@ function TextTab({ r, number, chapter }: { r: Region; number?: number; chapter: 
           {r.sfxTranslator && (
             <>
               <span>{t("翻译", "By")}</span>
-              <span>{r.sfxTranslator === "gemini" ? t("Gemini 看图", "Gemini (picture)") : r.sfxTranslator}</span>
+              <span>{r.sfxTranslator === "gemini" ? t("Gemini 看图", "Gemini (picture)") : r.sfxTranslator === "qwen" ? t("千问看图", "Qwen (picture)") : r.sfxTranslator}</span>
             </>
           )}
         </div>

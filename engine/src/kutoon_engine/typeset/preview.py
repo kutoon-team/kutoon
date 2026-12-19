@@ -39,9 +39,13 @@ class ChapterPreview:
         return Path(self.layout.root) / self.clean_folder / f"{Path(s.file).stem}.png"
 
     def slice(self, index: int) -> SliceImages | None:
+        """The slice's pixels: its clean image, or the original before any 去字 (manual lettering
+        is previewed on the page as it is)."""
         path = self._clean_path(index)
         if not path.is_file():
-            return None
+            path = Path(self.layout.root) / self.layout.slices[index].file
+            if not path.is_file():
+                return None
         mtime = path.stat().st_mtime
         with self._lock:
             hit = self._slices.get(index)

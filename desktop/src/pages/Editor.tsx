@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { post } from "../api";
+import type { JobStatus } from "../contract/job_status";
 import { applyStroke, BrushBar, BrushLayer, type BrushSettings } from "../editor/Brush";
 import { Canvas, type Tool, type View } from "../editor/Canvas";
 import { FindReplace } from "../editor/FindReplace";
@@ -37,6 +39,9 @@ function RegionMenu({
   onDelete,
   onRedo,
   canTranslate,
+  onErase,
+  canErase,
+  erased,
   onClose,
 }: {
   x: number;
@@ -46,6 +51,9 @@ function RegionMenu({
   onDelete: () => void;
   onRedo: (what: "translate" | "polish" | "look") => void;
   canTranslate: boolean;
+  onErase: (how: "auto" | "nano_banana" | "restore") => void;
+  canErase: boolean;
+  erased: boolean;
   onClose: () => void;
 }) {
   const t = useT();
@@ -72,7 +80,7 @@ function RegionMenu({
     ["sfx", t("改成拟声词", "Make it SFX"), "3"],
   ];
   return (
-    <div className="ctx-menu" style={{ left: Math.min(x, window.innerWidth - 220), top: Math.min(y, window.innerHeight - 260) }} onMouseDown={(e) => e.stopPropagation()}>
+    <div className="ctx-menu" style={{ left: Math.min(x, window.innerWidth - 220), top: Math.min(y, window.innerHeight - 380) }} onMouseDown={(e) => e.stopPropagation()}>
       {region.kind === "sfx" ? (
         <button disabled={!canTranslate} onClick={act(() => onRedo("look"))}>
           <span>{t("看图重译（Gemini / 千问）", "Read the picture and translate again")}</span>
@@ -84,6 +92,16 @@ function RegionMenu({
       )}
       <button disabled={!canTranslate || !region.sourceText} onClick={act(() => onRedo("polish"))}>
         <span>{region.kind === "sfx" ? t("重新润色", "Polish again") : t("只重新润色", "Polish again only")}</span>
+      </button>
+      <div className="sep" />
+      <button disabled={!canErase} onClick={act(() => onErase("auto"))}>
+        <span>{t("只去字（默认方式）", "Erase only (default)")}</span>
+      </button>
+      <button disabled={!canErase} onClick={act(() => onErase("nano_banana"))}>
+        <span>{t("只去字（AI 重画）", "Erase only (AI redraw)")}</span>
+      </button>
+      <button disabled={!canErase || !erased} onClick={act(() => onErase("restore"))}>
+        <span>{t("这个框还原为原图", "Back to the original")}</span>
       </button>
       <div className="sep" />
       {kinds.map(([k, label, key]) => (
@@ -156,10 +174,11 @@ export function Editor() {
   const now = currentStep(summary, doc, settings.draftBackend === "none");
   const reviewing = !!doc?.detection && !doc?.reviewedAt;
   const hasClean = !!doc?.clean;
-  let viewMode: ViewMode = mode ?? (reviewing || !doc?.detection ? "original" : hasClean ? "translated" : "original");
-  // The brush works on the cleaned page.
-  if (tool === "brush" && (viewMode === "translated" || viewMode === "original")) viewMode = hasClean ? "clean" : viewMode;
-  const views: View[] = viewMode === "split" ? ["original", hasClean ? "translated" : "original"] : [viewMode];
+  // Nothing waits for AI: the translated page is shown (lettered over the original) before any 去字.
+  let viewMode: ViewMode = mode ?? (reviewing || !doc?.detection ? "original" : hasClean || regions.some((r) => r.translation) ? "translated" : "original");
+  // The brush works on the cleaned page (copies of the originals until something is erased).
+  if (tool === "brush" && (viewMode === "translated" || viewMode === "original")) viewMode = "clean";
+  const views: View[] = viewMode === "split" ? ["original", "translated"] : [viewMode];
   const numbers = useMemo(() => new Map(regions.map((r, i) => [r.id, i + 1])), [regions]);
   const index = regions.findIndex((r) => r.id === selected);
   const region = index >= 0 ? regions[index] : null;
@@ -203,6 +222,18 @@ export function Editor() {
       else toast({ text: t(`#${numbers.get(id)} 已重新翻译`, `#${numbers.get(id)} translated again`) });
     },
     [chapter, settings.draftBackend, toast, t, numbers],
+  );
+
+  /** Erases one region only (or puts its original back), whatever the rest of the chapter is at. */
+  const erase = useCallback(
+    async (id: string, how: "auto" | "nano_banana" | "restore") => {
+      const error =
+        how === "restore"
+          ? await chapter.runJob("clean", () => post<JobStatus>("/chapters/clean/restore", { path: chapter.path, regionIds: [id] }))
+          : await chapter.runJob("clean", () => post<JobStatus>("/chapters/clean/regions", { path: chapter.path, regionIds: [id], method: how }));
+      if (error) toast({ text: t(`#${numbers.get(id)} 去字没有完成`, `#${numbers.get(id)}: erase failed`), detail: error, error: true });
+    },
+    [chapter, toast, t, numbers],
   );
 
   const run = useCallback(
@@ -249,7 +280,7 @@ export function Editor() {
         setTool("select");
       } else if (!mod && ["v", "b", "p", "h"].includes(e.key.toLowerCase())) {
         const next = ({ v: "select", b: "box", p: "brush", h: "hand" } as const)[e.key.toLowerCase() as "v" | "b" | "p" | "h"];
-        if (next !== "brush" || hasClean) setTool(next);
+        setTool(next);
       } else if (tool === "brush" && (e.key === "[" || e.key === "]")) {
         setBrush((b) => ({ ...b, radius: Math.min(150, Math.max(3, Math.round(b.radius * (e.key === "]" ? 1.2 : 1 / 1.2)))) }));
       }
@@ -270,7 +301,7 @@ export function Editor() {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
     };
-  }, [chapter, move, now, run, reviewing, region, blocked, tool, hasClean]);
+  }, [chapter, move, now, run, reviewing, region, blocked, tool]);
 
   const draw = (box: [number, number, number, number]) => {
     const id = `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -286,7 +317,7 @@ export function Editor() {
   const tools: [Tool, string, string, boolean][] = [
     ["select", "pointer", t("选择 V", "Select V"), true],
     ["box", "box", t("画框 B", "Draw a box B"), !!doc?.detection],
-    ["brush", "brush", t("画笔修补 P", "Brush P"), hasClean],
+    ["brush", "brush", t("画笔修补 P", "Brush P"), !!doc?.detection || !!layout],
     ["hand", "hand", t("抓手 H", "Pan H"), true],
   ];
 
@@ -314,7 +345,7 @@ export function Editor() {
           <div className="sep" />
           <div className="seg">
             {viewOptions.map(([v, label]) => (
-              <button key={v} className={v === viewMode ? "on" : ""} disabled={(v === "clean" || v === "translated") && !hasClean} title={(v === "clean" || v === "translated") && !hasClean ? t("去字之后才有", "Available after cleaning") : undefined} onClick={() => setMode(v)}>
+              <button key={v} className={v === viewMode ? "on" : ""} title={v === "clean" && !hasClean ? t("还没去字：显示的是原图", "Nothing erased yet: the original") : undefined} onClick={() => setMode(v)}>
                 {label}
               </button>
             ))}
@@ -425,6 +456,9 @@ export function Editor() {
             onDelete={() => remove(menu.id)}
             onRedo={(what) => retranslate(menu.id, what)}
             canTranslate={!chapter.running && !blocked && !!doc?.ocr}
+            onErase={(how) => erase(menu.id, how)}
+            canErase={!chapter.running}
+            erased={hasClean}
             onClose={() => setMenu(null)}
           />
         )}

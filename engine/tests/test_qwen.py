@@ -91,3 +91,24 @@ def test_each_job_uses_the_service_chosen_for_it(monkeypatch) -> None:
     assert not chosen_but_no_key.can_see and chosen_but_no_key.can_erase
     with pytest.raises(LLMRejected):
         chosen_but_no_key.sfx(Image.new("RGB", (4, 4)), Image.new("RGB", (4, 4)))
+
+
+def test_a_draft_records_which_service_read_the_sfx(tmp_path, monkeypatch) -> None:
+    from kutoon_engine.llm.gemini import SfxAnswer
+    from kutoon_engine.llm.online import OnlineClient
+
+    class Vision:
+        model = "qwen3-vl-plus"
+
+        def sfx(self, *_a):
+            return SfxAnswer("쾅", "撞击", "砰", "full", "horizontal", "brush")
+
+    client = OnlineClient(Vision(), "qwen", None, None)
+    assert client.model == "qwen3-vl-plus" and client.can_see and not client.can_erase
+    from kutoon_engine.review.service import _gemini_sfx_update
+    from kutoon_engine.schemas import RegionKind, RegionOrigin, ReviewRegion
+
+    region = ReviewRegion(
+        id="s", kind=RegionKind.SFX, origin=RegionOrigin.AUTO, bubble_box=None, text_box=[0, 0, 9, 9], score=0.9
+    )
+    assert _gemini_sfx_update(region, client.sfx(None, None), client.vision_name)["sfx_translator"] == "qwen"

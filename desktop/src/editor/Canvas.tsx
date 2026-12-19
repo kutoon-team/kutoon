@@ -133,7 +133,8 @@ function Column({
         let src: string | undefined;
         if (visible.has(s.index)) {
           if (shown === "original") src = api.imageUrl(path, s.index, "original");
-          else if (shown === "clean") src = cleanVersion ? api.imageUrl(path, s.index, "clean", hash(cleanVersion)) : undefined;
+          // Before any 去字 the cleaned page is still the original.
+          else if (shown === "clean") src = cleanVersion ? api.imageUrl(path, s.index, "clean", hash(cleanVersion)) : api.imageUrl(path, s.index, "original");
           else src = translated[s.index]?.url ?? (cleanVersion ? api.imageUrl(path, s.index, "clean", hash(cleanVersion)) : api.imageUrl(path, s.index, "original"));
         }
         return (
@@ -239,7 +240,7 @@ export function Canvas(props: CanvasProps) {
   const visibleList = layout.slices.filter((s) => s.offsetY + s.stripHeight > top - margin && s.offsetY < bottom + margin).map((s) => s.index);
   const visible = new Set(visibleList);
   const key = `${props.revision}:${props.cleanVersion}`;
-  const translated = useTranslated(props.path, key, visibleList, views.includes("translated") && !!props.cleanVersion);
+  const translated = useTranslated(props.path, key, visibleList, views.includes("translated"));
 
   // The selected text's lettering (where the engine draws it), for its handles.
   const selectedRegion = regions.find((r) => r.id === selected) ?? null;
@@ -248,7 +249,7 @@ export function Canvas(props: CanvasProps) {
   const sliceIndex = selectedRegion ? sliceAt(layout, (boxOf(selectedRegion)[1] + boxOf(selectedRegion)[3]) / 2) : -1;
   useEffect(() => {
     setLetter(null);
-    if (!selectedRegion || !props.cleanVersion || !views.includes("translated")) return;
+    if (!selectedRegion || !views.includes("translated")) return;
     let alive = true;
     post<LetteringState>("/chapters/lettering", { path: props.path, index: sliceIndex })
       .then((r) => alive && setLetter(r.items.find((i) => i.id === selectedRegion.id) ?? null))

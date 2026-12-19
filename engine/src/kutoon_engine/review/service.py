@@ -127,10 +127,11 @@ def gemini_views(reader: StripReader, region) -> tuple[Image.Image, Image.Image]
     return close, scene
 
 
-def _gemini_sfx_update(region, answer: SfxAnswer) -> dict:
-    """Fields a Gemini translation sets on a sound effect at draft time (final: polish skips it)."""
+def _gemini_sfx_update(region, answer: SfxAnswer, translator: str = "gemini") -> dict:
+    """Fields a translation from the picture (Gemini or Qwen) sets on a sound effect at draft time
+    (final: polish skips it)."""
     return {
-        "sfx_translator": "gemini",
+        "sfx_translator": translator,
         "translation": answer.translation,
         "draft_text": answer.translation,
         "draft_source": region.source_text,
@@ -696,11 +697,13 @@ class ChapterService:
                             r = r.model_copy(update={"draft_text": text, "draft_source": source, "draft_edited": False})
                     answer = sfx_results.get(r.id)
                     if answer is not None and (only is not None or not r.translation_edited):
-                        r = r.model_copy(update=_gemini_sfx_update(r, answer))
+                        r = r.model_copy(
+                            update=_gemini_sfx_update(r, answer, getattr(gemini, "vision_name", None) or "gemini")
+                        )
                     updated.append(r)
                 ok = sum(1 for text, _ in results.values() if text) + len(sfx_results)
                 parts = [client_ref[0].model] if client_ref[0] is not None else ["无本地初译"]
-                model = " + ".join(parts + ([gemini.model] if sfx_todo else []))
+                model = " + ".join(parts + ([getattr(gemini, "model", "")] if sfx_todo else []))
                 info = DraftInfo(model=model, ran_at=datetime.now(UTC), drafted=ok, failed=total - ok)
                 if only is not None and current.draft is not None:
                     info = current.draft  # one sentence redone: the chapter's draft record stands
@@ -853,6 +856,14 @@ class ChapterService:
             raise JobFailure(ErrorCode.NOT_FOUND, "还没有去字")
         return Path(layout.root) / doc.clean.folder / f"{Path(s.file).stem}.png"
 
+    @staticmethod
+    def _clean_folder_name(doc: ChapterRegions) -> str:
+        """Where the clean images are (or will be): before any 去字 the preview letters the originals."""
+        from kutoon_engine.inpaint.clean import CLEAN_DIR
+        from kutoon_engine.review.store import DATA_DIR
+
+        return doc.clean.folder if doc.clean is not None and doc.clean.folder else f"{DATA_DIR}/{CLEAN_DIR}"
+
     def render_preview(self, path: str, index: int, rows=None, regions=None, fonts=None) -> bytes:
         """One slice (or a band of its native rows) with its translations lettered, as JPEG."""
         from kutoon_engine.typeset.lettering import Fonts
@@ -861,10 +872,8 @@ class ChapterService:
         if not 0 <= index < len(layout.slices):
             raise JobFailure(ErrorCode.NOT_FOUND, "没有这一张图")
         doc = self.store.load(layout)
-        if doc.clean is None:
-            raise JobFailure(ErrorCode.NOT_FOUND, "还没有去字")
         faces = Fonts(fonts.dialogue, fonts.sfx, fonts.sfx_soft) if fonts is not None else Fonts()
-        image = self.previews.get(layout, doc.clean.folder).render(
+        image = self.previews.get(layout, self._clean_folder_name(doc)).render(
             index,
             regions if regions is not None else doc.regions,
             self.settings_for(layout).typeset_defaults,
@@ -884,10 +893,8 @@ class ChapterService:
         if not 0 <= index < len(layout.slices):
             raise JobFailure(ErrorCode.NOT_FOUND, "没有这一张图")
         doc = self.store.load(layout)
-        if doc.clean is None:
-            raise JobFailure(ErrorCode.NOT_FOUND, "还没有去字")
         faces = Fonts(fonts.dialogue, fonts.sfx, fonts.sfx_soft) if fonts is not None else Fonts()
-        items = self.previews.get(layout, doc.clean.folder).lettering(
+        items = self.previews.get(layout, self._clean_folder_name(doc)).lettering(
             index, regions if regions is not None else doc.regions, self.settings_for(layout).typeset_defaults, faces
         )
         if items is None:
@@ -1024,13 +1031,30 @@ class ChapterService:
             raise JobFailure(ErrorCode.NOT_FOUND, str(exc)) from None
 
     def _clean_folder(self, layout: StripLayout) -> Path:
+        """The chapter's clean images. Before any 去字 they start as copies of the originals, so a
+        person can erase box by box or with the brush without running the automatic erase
+        (AI is optional at every step)."""
         from kutoon_engine.inpaint.clean import CLEAN_DIR
         from kutoon_engine.review.store import DATA_DIR
 
         doc = self.store.load(layout)
-        if doc.clean is None:
-            raise JobFailure(ErrorCode.REVIEW_REQUIRED, "请先去字，再用画笔修补")
-        return Path(layout.root) / (doc.clean.folder or f"{DATA_DIR}/{CLEAN_DIR}")
+        if doc.clean is not None:
+            return Path(layout.root) / (doc.clean.folder or f"{DATA_DIR}/{CLEAN_DIR}")
+        relative = f"{DATA_DIR}/{CLEAN_DIR}"
+        folder = Path(layout.root) / relative
+        folder.mkdir(parents=True, exist_ok=True)
+        for s in layout.slices:
+            target = folder / f"{Path(s.file).stem}.png"
+            if not target.exists():
+                Image.open(Path(layout.root) / s.file).convert("RGB").save(target)
+
+        def start(current: ChapterRegions) -> ChapterRegions:
+            if current.clean is None:
+                current.clean = CleanInfo(ran_at=datetime.now(UTC), solid=0, inpainted=0, folder=relative)
+            return current
+
+        self.store.update(layout, start)
+        return folder
 
     def start_clean_patch(
         self,
@@ -1219,8 +1243,8 @@ class ChapterService:
         from kutoon_engine.inpaint.patch import CleanCanvas, backup, clean_path, history
 
         layout = self.layout(path)
-        # Before the first 去字 the choice is only remembered: the whole-chapter erase uses it.
-        folder = self._clean_folder(layout) if self.store.load(layout).clean is not None else None
+        # Before the first 去字 the clean images start as copies of the originals.
+        folder = self._clean_folder(layout)
         wanted = None if method == "auto" else method
         if wanted == "nano_banana" and self._erasing() is None:
             raise JobFailure(

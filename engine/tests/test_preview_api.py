@@ -25,7 +25,8 @@ def _chapter(tmp_path: Path, cleaned: bool) -> tuple[TestClient, Path]:
     (raw / ".comic_translate" / "clean").mkdir(parents=True)
     for name, shade in (("1.png", 255), ("2.png", 250)):
         Image.new("RGB", (400, 600), (shade,) * 3).save(raw / name)
-        Image.new("RGB", (400, 600), "white").save(raw / ".comic_translate" / "clean" / name)
+        if cleaned:
+            Image.new("RGB", (400, 600), "white").save(raw / ".comic_translate" / "clean" / name)
     models = ModelRegistry()
     service = ChapterService(models)
     layout = service.layout(str(raw))
@@ -76,12 +77,27 @@ def test_render_letters_the_saved_or_the_given_regions(tmp_path: Path) -> None:
     assert np.asarray(Image.open(io.BytesIO(band.content))).shape[:2] == (200, 400)
 
 
-def test_render_needs_a_cleaned_chapter(tmp_path: Path) -> None:
+def test_before_any_erasing_the_translation_is_previewed_on_the_original(tmp_path: Path) -> None:
+    # Translating and lettering by hand need no 去字 first (AI is optional at every step).
     client, raw = _chapter(tmp_path, cleaned=False)
-    response = client.post("/chapters/render", json={"path": str(raw), "index": 0}, headers=AUTH)
-    assert response.status_code == 404 and "去字" in response.json()["error"]["message"]
+    page = client.post("/chapters/render", json={"path": str(raw), "index": 1}, headers=AUTH)
+    assert page.status_code == 200
+    assert abs(int(np.asarray(Image.open(io.BytesIO(page.content)).convert("L"))[5, 5]) - 250) <= 2  # the original
     clean = client.get("/chapters/image", params={"path": str(raw), "index": 0, "kind": "clean"}, headers=AUTH)
     assert clean.status_code == 404
+
+
+def test_erasing_by_hand_starts_from_copies_of_the_originals(tmp_path: Path) -> None:
+    raw = tmp_path / "作品" / "1화"
+    raw.mkdir(parents=True)
+    Image.new("RGB", (40, 60), (250, 250, 250)).save(raw / "1.jpg")
+    service = ChapterService(ModelRegistry())
+    layout = service.layout(str(raw))
+    folder = service._clean_folder(layout)
+    assert (folder / "1.png").is_file()
+    assert np.asarray(Image.open(folder / "1.png"))[0, 0, 0] == 250
+    assert service.store.load(layout).clean is not None  # the chapter now has clean images to touch up
+    assert service._clean_folder(layout) == folder
 
 
 def test_lettering_tells_where_each_text_is_drawn(tmp_path: Path) -> None:
