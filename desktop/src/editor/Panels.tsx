@@ -208,6 +208,22 @@ function Field({ label, right, children }: { label: ReactNode; right?: ReactNode
   );
 }
 
+/** The kind of a region, each in its box colour on the page; the chosen one is filled. */
+export function KindPicker({ kind, onPick }: { kind: Region["kind"]; onPick: (k: Region["kind"]) => void }) {
+  const t = useT();
+  return (
+    <div className="kindpick">
+      {(["bubble", "text", "sfx"] as const).map((k, i) => (
+        <button key={k} className={`k-${k} ${kind === k ? "on" : ""}`} onClick={() => onPick(k)}>
+          {kind === k && <Icon name="check" size={14} />}
+          {kindName(k, t)}
+          <span className="kbd">{i + 1}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function ReviewInspector({ r, number, chapter, onNext }: { r: Region | null; number?: number; chapter: ChapterApi; onNext: () => void }) {
   const t = useT();
   const pending = chapter.regions.filter((x) => x.review !== "confirmed").length;
@@ -224,13 +240,7 @@ export function ReviewInspector({ r, number, chapter, onNext }: { r: Region | nu
               {r.review === "confirmed" ? <span className="pill ok">{t("已确认", "Confirmed")}</span> : <span className="pill amber">{t("待确认", "To confirm")}</span>}
             </div>
             <Field label={t("类型", "Kind")}>
-              <div className="seg">
-                {(["bubble", "text", "sfx"] as const).map((k, i) => (
-                  <button key={k} className={r.kind === k ? "on" : ""} onClick={() => chapter.send([{ op: "update", id: r.id, kind: k }])}>
-                    {kindName(k, t)} <span className="kbd">{i + 1}</span>
-                  </button>
-                ))}
-              </div>
+              <KindPicker kind={r.kind} onPick={(k) => chapter.send([{ op: "update", id: r.id, kind: k }])} />
             </Field>
             <div className="kv">
               <span>{t("来源", "Origin")}</span>

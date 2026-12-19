@@ -437,3 +437,8 @@ textarea.ta.main { font-size: 15px; background: var(--panel); border-color: var(
 .ctx-menu .submenu { position: absolute; left: 100%; top: -4px; margin-left: 2px; }
 .ctx-menu button.open { background: var(--accent); color: #fff; }
 .bulk { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-bottom: 1px solid var(--line); background: var(--amber-soft); }
+.kindpick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.kindpick button { font: inherit; display: flex; align-items: center; justify-content: center; gap: 6px; height: 34px; border-radius: 7px; cursor: pointer; border: 1.5px solid var(--line-2); background: var(--panel-2); color: var(--fg-2); }
+.kindpick button:hover:not(.on) { border-color: var(--k); color: var(--fg); }
+.kindpick button.on { background: var(--k); border-color: var(--k); color: #fff; font-weight: 600; box-shadow: 0 0 0 3px color-mix(in srgb, var(--k) 25%, transparent); }
+.kindpick button.on .kbd { color: #fff; border-color: rgba(255, 255, 255, 0.55); }
