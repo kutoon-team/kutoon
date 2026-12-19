@@ -330,8 +330,14 @@ public struct SliceRenderer: Sendable {
         let pseudo = StripSlice(
             index: -1, file: "", width: w, height: h, scale: 1, offsetY: Int(rect.minY), stripHeight: h
         )
-        return inkShape(
-            original: stitchedOriginal, clean: stitchedClean, stripRect: rect, slice: pseudo, level: level, steep: steep)
+        // The stitched images start at the box's left edge: measure them from x = 0 and move the
+        // result back. (Measuring at the box's own x cropped the wrong columns, found nothing and
+        // lettered every SFX across a seam as plain text, 2026-12-19.)
+        var shape = inkShape(
+            original: stitchedOriginal, clean: stitchedClean, stripRect: rect.offsetBy(dx: -rect.minX, dy: 0),
+            slice: pseudo, level: level, steep: steep)
+        shape?.center.x += rect.minX
+        return shape
     }
 
     /// A repeated SFX drawn as stacked words (문질 / 문질): set it as staggered lines, not one tilted line.

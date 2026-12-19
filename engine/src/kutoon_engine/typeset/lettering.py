@@ -260,6 +260,87 @@ def apply_manual(result: Layout, region: ReviewRegion, text: str, manual: Typese
     return result
 
 
+def _sfx_ink(region: ReviewRegion, text: str, s: SliceImages, slices: list[SliceImages], direction: str | None):
+    """The SFX ink in its text box: measured in the slice, or across a seam on the parts of every
+    slice it spans stitched together (so both slices letter it the same way)."""
+    from kutoon_engine.typeset import sfx
+
+    box = Rect.from_box(region.text_box)
+    level = sfx.is_stacked(region, text) or direction == "horizontal"
+    steep = direction == "rotated"
+    top, bottom = s.offset_y, s.offset_y + s.strip_height
+    if box.y >= top and box.max_y <= bottom:
+        native = _native(box, s, s.original)
+        if native is None:
+            return None
+        return sfx.ink_shape(
+            s.original, s.clean, native, lambda x, y: (x * s.scale, s.offset_y + y * s.scale, s.scale), level, steep
+        )
+    x0, y0 = math.floor(box.x), math.floor(box.y)
+    w, h = math.ceil(box.max_x) - x0, math.ceil(box.max_y) - y0
+    if w <= 0 or h <= 0:
+        return None
+    stitched_o = np.zeros((h, w, 3), np.uint8)
+    stitched_c = np.zeros((h, w, 3), np.uint8)
+    for part in slices:
+        p_top, p_bottom = part.offset_y, part.offset_y + part.strip_height
+        if p_bottom <= y0 or p_top >= y0 + h:
+            continue
+        if part.original is None:
+            return None
+        sw = round(part.clean.shape[1] * part.scale)
+        for src, dst in ((part.original, stitched_o), (part.clean, stitched_c)):
+            page = np.asarray(Image.fromarray(src[..., :3]).resize((sw, round(part.strip_height)), Image.BILINEAR))
+            a, b = max(y0, round(p_top)), min(y0 + h, round(p_bottom))
+            dst[a - y0 : b - y0] = page[a - round(p_top) : b - round(p_top), x0 : x0 + w][: b - a, :w]
+    return sfx.ink_shape(stitched_o, stitched_c, (0, 0, w, h), lambda x, y: (x0 + x, y0 + y, 1.0), level, steep)
+
+
+def _sfx_automatic(
+    region: ReviewRegion,
+    text: str,
+    s: SliceImages,
+    slices: list[SliceImages],
+    manual: TypesetStyle,
+    setter: Typesetter,
+    fonts: Fonts,
+) -> Layout | None:
+    """An SFX lettered like the original (angle, extent, colour), or None without its ink."""
+    from kutoon_engine.typeset import sfx
+
+    if s.original is None or region.text_box is None:
+        return None
+    direction = manual.direction or region.sfx_direction  # "horizontal" | "vertical" | "rotated"
+    ink = _sfx_ink(region, text, s, slices, direction)
+    if ink is None:
+        return None
+    if direction == "vertical":  # the column is the detected box (tight around the letters)
+        box = Rect.from_box(region.text_box)
+        ink = replace(ink, cx=box.mid_x, cy=box.mid_y, length=box.h, thickness=box.w)
+    style = sfx.sfx_style(ink, fonts.sfx, fonts.sfx_soft)
+    art = sfx.art_style(region.sfx_style)
+    if art is not None:
+        style = replace(style, font_name=art.font, jitter=art.jitter)
+    if manual.font:
+        style = replace(style, font_name=manual.font)
+    vertical = direction == "vertical"
+    if vertical:
+        lines = "\n".join(c for c in text if not c.isspace())
+    elif sfx.is_stacked(region, text) and not region.translation_edited:
+        lines = text.replace(" ", "\n")
+    else:
+        lines = text
+    syllables = sum(1 for c in (region.sfx_reading or region.source_text or "") if "\uac00" <= c <= "\ud7a3")
+    per_line = syllables if vertical else syllables // max(1, len([p for p in lines.split("\n") if p]))
+    result = sfx.sfx_layout(setter, lines, ink, style, per_line if per_line > 0 else None, vertical)
+    if manual.size is not None:
+        rotation, stagger = result.rotation, result.stagger
+        result = setter.layout_fixed(lines, result.area, style, manual.size, line_spacing=manual.line_spacing)
+        result.rotation = rotation
+        result.stagger = stagger if len(result.lines) > 1 else 0.0
+    return result
+
+
 def letter(
     region: ReviewRegion,
     s: SliceImages,
@@ -267,11 +348,13 @@ def letter(
     defaults: TypesetDefaults | None = None,
     fonts: Fonts | None = None,
     setter: Typesetter | None = None,
+    slices: list[SliceImages] | None = None,
 ) -> Layout | None:
-    """The lettering drawn for `region` in slice `s`, or None (nothing to draw, or an SFX)."""
+    """The lettering drawn for `region` in slice `s` (every slice of the strip in `slices`, for an
+    SFX that crosses a seam), or None when there is nothing to draw."""
     shown = region.translation if region.translation is not None else region.draft_text
     text = (shown or "").strip()
-    if not text or is_sfx(region):
+    if not text:
         return None
     defaults = defaults or TypesetDefaults()
     fonts = fonts or Fonts()
@@ -279,7 +362,11 @@ def letter(
     base = setter or Typesetter()
     base = replace(base, verbatim=region.translation_edited)
     work = base if manual.line_spacing is None else base.with_spacing(manual.line_spacing)
-    result = automatic(region, text, s, manual, base, defaults, strip_width, fonts)
+    result = None
+    if is_sfx(region):
+        result = _sfx_automatic(region, text, s, slices or [s], manual, base, fonts)
+    if result is None:
+        result = automatic(region, text, s, manual, base, defaults, strip_width, fonts)
     if result is None:
         return None
     return apply_manual(result, region, text, manual, work)
