@@ -75,6 +75,7 @@ class Layout:
     rotation: float = 0.0  # radians around the area's centre, clockwise on screen
     stagger: float = 0.0  # successive lines shifted sideways
     line_centers: list[float] | None = None  # per-line centres (strip x) in an irregular bubble
+    align: str = "center"  # "left" / "right": lines flush with the area's edge (a style's choice)
 
 
 RECT, ELLIPSE = "rect", "ellipse"
@@ -128,6 +129,7 @@ def font_ceiling(region) -> float:
 @dataclass
 class Typesetter:
     verbatim: bool = False  # a person's text: no punctuation rewriting, every break kept
+    punctuated: bool = False  # the work's own punctuation rules were applied: no rewriting either
     min_font_size: float = 12.0
     max_font_size: float = 220.0
     line_spacing: float = 1.22
@@ -158,14 +160,14 @@ class Typesetter:
         if ceiling is not None:
             setter = replace(self, max_font_size=max(self.min_font_size, min(self.max_font_size, ceiling)))
             setter._widths = self._widths
-        return setter._fit(text if self.verbatim else tx.normalize(text), area, shape, style)
+        return setter._fit(text if self.verbatim or self.punctuated else tx.normalize(text), area, shape, style)
 
     def layout_fixed(
         self, text: str, area: Rect, style: Style, size: float, shape: str = RECT, line_spacing: float | None = None
     ) -> Layout:
         """A size the user chose: lines re-wrapped to the area at that size, overflowing rather than shrinking."""
         setter = self if line_spacing is None else self.with_spacing(line_spacing)
-        normalized = text if self.verbatim else tx.normalize(text)
+        normalized = text if self.verbatim or self.punctuated else tx.normalize(text)
         paras = tx.paragraphs(normalized, self.verbatim)
         width = self._measure(size, style)
         if len(paras) > 1:

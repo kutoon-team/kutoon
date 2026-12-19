@@ -105,6 +105,10 @@ def draw(canvas: skia.Canvas, layout: Layout) -> None:
         centers = layout.line_centers
         centre = centers[index] if centers and index < len(centers) else layout.area.mid_x
         x = centre - w / 2 + layout.stagger * (index - (n - 1) / 2)
+        if layout.align == "left":
+            x = layout.area.x
+        elif layout.align == "right":
+            x = layout.area.max_x - w
         y = baseline + layout.line_height / 2 + ink_middle
         canvas.save()
         canvas.translate(x, y)

@@ -219,6 +219,7 @@ class ReviewRegion(WireModel):
         None, description="SFX: the handwriting model's own reading, when snapping changed it."
     )
     typeset: TypesetStyle | None = Field(None, description="Manual lettering adjustments (font, size, colour…).")
+    style: str | None = Field(None, max_length=40, description="Lettering style id; null: its kind's default.")
     polish_change: str | None = Field(
         None, description="Why the polish changed the draft (None: the draft was kept as is)."
     )
@@ -359,12 +360,59 @@ class CategoryDefaults(WireModel):
     line_spacing: float | None = Field(None, ge=0.6, le=3)
 
 
+HEX_OR_NONE = r"^(#[0-9A-Fa-f]{6}|none)$"
+
+
+class LetterStyle(WireModel):
+    """A named lettering style of a work (对白, 喊叫, 动作拟声词…). Regions use one (their kind's
+    default unless set); unset fields stay automatic; a region's own adjustments win."""
+
+    id: str = Field(pattern=r"^[a-z0-9-]{1,40}$")
+    name: str = Field(min_length=1, max_length=20)
+    font: str | None = Field(None, max_length=120, description="PostScript name; null: the built-in face.")
+    size_mode: Literal["auto", "fixed"] = Field("auto", description="auto: from the original lettering; fixed.")
+    size_max: float | None = Field(None, ge=0.01, le=0.4, description="auto: largest size, share of page width.")
+    size_min: float | None = Field(None, ge=0.005, le=0.2, description="auto: smallest size, share of page width.")
+    size_fixed: float | None = Field(None, ge=0.005, le=0.4, description="fixed: the size, share of page width.")
+    color: str | None = Field(None, pattern=r"^#[0-9A-Fa-f]{6}$")
+    stroke_color: str | None = Field(None, pattern=HEX_OR_NONE)
+    stroke_width: float | None = Field(None, ge=0, le=0.5, description="Fraction of the font size.")
+    line_spacing: float | None = Field(None, ge=0.6, le=3)
+    align: Literal["center", "left", "right"] | None = None
+    art_mode: Literal["auto", "fixed"] = Field(
+        "auto", description="SFX: auto picks an art style matching the original; fixed always uses `font`."
+    )
+    arts: list[str] | None = Field(None, max_length=40, description="SFX: art styles auto may pick (null: all).")
+    jitter: float | None = Field(None, ge=0, le=1, description="Hand-drawn feel.")
+
+
+class LetteringRules(WireModel):
+    """How a work writes punctuation, and which style each kind of region starts with."""
+
+    ellipsis: Literal["auto", "……", "…", "···"] = Field(
+        "auto", description="auto: …… in captions, one … in bubbles (as scanlations do)."
+    )
+    marks: Literal["half", "full", "keep"] = Field("half", description="Runs of ?! (half-width), ？！, or as typed.")
+    quotes: Literal["keep", "corner", "curly"] = "keep"
+    tilde: Literal["keep", "full", "half"] = "keep"
+    period: Literal["keep", "drop"] = Field("keep", description="drop: no 。 at the end of a bubble.")
+    dialogue_style: str = "dialogue"
+    caption_style: str = "caption"
+    sfx_style: str = "sfx"
+    sfx_soft_style: str = "sfx-soft"
+
+
 class TypesetDefaults(WireModel):
-    """Work-wide lettering defaults; a region's own adjustments win over these."""
+    """Work-wide lettering: the style sheet and its rules (and the older per-kind values, which a
+    style's own values win over). A region's own adjustments win over all of these."""
 
     dialogue: CategoryDefaults = Field(default_factory=CategoryDefaults)
     sfx: CategoryDefaults = Field(default_factory=CategoryDefaults)
     caption: CategoryDefaults = Field(default_factory=CategoryDefaults)
+    styles: list[LetterStyle] = Field(
+        default_factory=list, max_length=60, description="The style sheet; empty: the built-in styles."
+    )
+    rules: LetteringRules = Field(default_factory=LetteringRules)
 
 
 class WorkSettings(WireModel):
@@ -482,6 +530,8 @@ class RegionUpdate(WireModel):
     sfx_reading: str | None = Field(None, description="SFX: the Korean a person confirmed for this drawing.")
     typeset: TypesetStyle | None = Field(None, description="Replaces the region's manual lettering adjustments.")
     clear_typeset: bool = Field(False, description="Back to fully automatic lettering.")
+    style: str | None = Field(None, max_length=40, description="Lettering style id.")
+    clear_style: bool = Field(False, description="Back to its kind's default style.")
 
 
 # -- SFX dictionary (per language) ---------------------------------------------------

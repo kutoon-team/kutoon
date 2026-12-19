@@ -82,6 +82,12 @@
           "title": "Clearbubblebox",
           "type": "boolean"
         },
+        "clearStyle": {
+          "default": false,
+          "description": "Back to its kind's default style.",
+          "title": "Clearstyle",
+          "type": "boolean"
+        },
         "clearTextBox": {
           "default": false,
           "title": "Cleartextbox",
@@ -176,6 +182,20 @@
           "default": null,
           "description": "Corrected source text; marks the region text_edited.",
           "title": "Sourcetext"
+        },
+        "style": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Lettering style id.",
+          "title": "Style"
         },
         "textBox": {
           "anyOf": [
@@ -491,6 +511,20 @@
           "default": null,
           "description": "Recognized (or typed) source text; lines joined by \\n.",
           "title": "Sourcetext"
+        },
+        "style": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Lettering style id; null: its kind's default.",
+          "title": "Style"
         },
         "textBox": {
           "anyOf": [

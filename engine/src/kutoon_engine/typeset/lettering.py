@@ -28,6 +28,7 @@ from kutoon_engine.typeset.layout import (
     is_sfx,
     text_frame,
 )
+from kutoon_engine.typeset.styles import custom_punctuation, punctuate, sheet, style_of
 
 BLACK = (0.08, 0.08, 0.08, 1.0)
 WHITE = (1.0, 1.0, 1.0, 1.0)
@@ -74,14 +75,25 @@ def category(region: ReviewRegion) -> str:
 
 
 def effective(defaults: TypesetDefaults, region: ReviewRegion) -> TypesetStyle:
-    """The region's manual style with the work's defaults filled in where it has none."""
+    """The region's manual style with its lettering style, then the work's older per-kind values,
+    filled in where it has none."""
     d: CategoryDefaults = getattr(defaults, category(region))
+    st = style_of(defaults, region)
     style = region.typeset or TypesetStyle()
+
+    def first(*values):
+        return next((v for v in values if v is not None), None)
+
+    # An SFX's style font is its fallback (art styles come first): applied in `_sfx_automatic`.
+    font = style.font if is_sfx(region) else first(style.font, st.font)
     return style.model_copy(
         update={
-            "stroke_color": style.stroke_color if style.stroke_color is not None else d.stroke_color,
-            "stroke_width": style.stroke_width if style.stroke_width is not None else d.stroke_width,
-            "line_spacing": style.line_spacing if style.line_spacing is not None else d.line_spacing,
+            "font": font,
+            "color": first(style.color, st.color),
+            "stroke_color": first(style.stroke_color, st.stroke_color, d.stroke_color),
+            "stroke_width": first(style.stroke_width, st.stroke_width, d.stroke_width),
+            "line_spacing": first(style.line_spacing, st.line_spacing, d.line_spacing),
+            "jitter": first(style.jitter, st.jitter),
         }
     )
 
@@ -165,8 +177,11 @@ def style_for(region: ReviewRegion, background: float, sfx_color, fonts: Fonts) 
 
 
 def dialogue_cap(region: ReviewRegion, defaults: TypesetDefaults, strip_width: float) -> float:
-    """Largest dialogue size in a bubble: the work's ratio if set, else 6% of the width but
-    never above the original lettering."""
+    """Largest dialogue size in a bubble: the style's or the work's ratio if set, else 6% of the
+    width but never above the original lettering."""
+    st = style_of(defaults, region)
+    if st.size_max is not None:
+        return strip_width * st.size_max
     if defaults.dialogue.size_ratio is not None:
         return strip_width * defaults.dialogue.size_ratio
     return min(strip_width * BUBBLE_SIZE_RATIO, font_ceiling(region))
@@ -186,6 +201,11 @@ def automatic(
     fonts: Fonts,
 ) -> Layout | None:
     """The automatic layout of a dialogue or caption region (SFX: see `typeset.sfx`)."""
+    st = style_of(defaults, region)
+    if manual.size is None and st.size_mode == "fixed" and st.size_fixed is not None:
+        manual = manual.model_copy(update={"size": round(strip_width * st.size_fixed, 1)})
+    if st.size_min is not None:
+        setter = replace(setter, min_font_size=strip_width * st.size_min)
     area, shape = text_frame(region)
     lum = luminance(s, area)
     sfx_color = ink_color(s, area)
@@ -210,6 +230,8 @@ def automatic(
     ceiling = font_ceiling(region)
     if shape == ELLIPSE:
         ceiling = min(strip_width * DIALOGUE_SIZE_RATIO, ceiling)
+    if st.size_max is not None:
+        ceiling = min(ceiling, strip_width * st.size_max)
     return setter.layout(text, area, style, shape=shape, ceiling=ceiling)
 
 
@@ -307,6 +329,8 @@ def _sfx_automatic(
     manual: TypesetStyle,
     setter: Typesetter,
     fonts: Fonts,
+    defaults: TypesetDefaults | None = None,
+    strip_width: float = 0.0,
 ) -> Layout | None:
     """An SFX lettered like the original (angle, extent, colour), or None without its ink."""
     from kutoon_engine.typeset import sfx
@@ -320,10 +344,24 @@ def _sfx_automatic(
     if direction == "vertical":  # the column is the detected box (tight around the letters)
         box = Rect.from_box(region.text_box)
         ink = replace(ink, cx=box.mid_x, cy=box.mid_y, length=box.h, thickness=box.w)
-    style = sfx.sfx_style(ink, fonts.sfx, fonts.sfx_soft)
-    art = sfx.art_style(region.sfx_style)
+    defaults = defaults or TypesetDefaults()
+    styles = sheet(defaults)
+    action, soft = style_of(defaults, region), style_of(defaults, region, soft=True)
+    if region.style and region.style in styles:  # a style set on the region decides both
+        action = soft = styles[region.style]
+    style = sfx.sfx_style(ink, action.font or fonts.sfx, soft.font or fonts.sfx_soft)
+    st = action if ink.saturated else soft
+    art = None
+    if st.art_mode == "auto" and (st.arts is None or region.sfx_style in st.arts):
+        art = sfx.art_style(region.sfx_style)
     if art is not None:
         style = replace(style, font_name=art.font, jitter=art.jitter)
+    elif st.art_mode == "fixed" and st.font:
+        style = replace(style, font_name=st.font)
+    if st.jitter is not None:
+        style = replace(style, jitter=st.jitter)
+    if manual.size is None and st.size_mode == "fixed" and st.size_fixed is not None and strip_width:
+        manual = manual.model_copy(update={"size": round(strip_width * st.size_fixed, 1)})
     if manual.font:
         style = replace(style, font_name=manual.font)
     vertical = direction == "vertical"
@@ -406,24 +444,28 @@ def letter(
     """The lettering drawn for `region` in slice `s` (every slice of the strip in `slices`, for an
     SFX that crosses a seam), or None when there is nothing to draw."""
     shown = region.translation if region.translation is not None else region.draft_text
-    text = (shown or "").strip()
+    defaults = defaults or TypesetDefaults()
+    text = punctuate((shown or "").strip(), defaults.rules)
     if not text:
         return None
-    defaults = defaults or TypesetDefaults()
     fonts = fonts or Fonts()
     manual = effective(defaults, region)
     base = setter or Typesetter()
-    base = replace(base, verbatim=region.translation_edited)
+    base = replace(base, verbatim=region.translation_edited, punctuated=custom_punctuation(defaults.rules))
     work = base if manual.line_spacing is None else base.with_spacing(manual.line_spacing)
     key = _auto_key(region, text, s, manual, strip_width, fonts, defaults) if cache is not None else None
     result = cache.get(key) if cache is not None else None
     if result is None:
         if is_sfx(region):
-            result = _sfx_automatic(region, text, s, slices or [s], manual, base, fonts)
+            result = _sfx_automatic(region, text, s, slices or [s], manual, base, fonts, defaults, strip_width)
         if result is None:
             result = automatic(region, text, s, manual, base, defaults, strip_width, fonts)
         if result is None:
             return None
         if cache is not None:
             cache.put(key, result)
-    return apply_manual(result, region, text, manual, work)
+    result = apply_manual(result, region, text, manual, work)
+    align = style_of(defaults, region).align
+    if align and align != "center" and not is_sfx(region):
+        result.align = align
+    return result

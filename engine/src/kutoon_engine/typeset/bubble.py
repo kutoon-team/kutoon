@@ -143,8 +143,8 @@ def layout_in_bubble(
 ) -> Layout | None:
     """For every line count, the largest size whose balanced lines fit the bubble at each line's
     height; then the best of those (large, no 1–2 character tails, a block shaped like the bubble)."""
-    source = text if setter.verbatim else tx.normalize(text)
-    if not setter.verbatim:
+    source = text if setter.verbatim or setter.punctuated else tx.normalize(text)
+    if not setter.verbatim and not setter.punctuated:
         source = source.replace("……", "…")  # one ellipsis, as scanlations do
     paras = tx.paragraphs(source, setter.verbatim)
     joined = "".join(paras)

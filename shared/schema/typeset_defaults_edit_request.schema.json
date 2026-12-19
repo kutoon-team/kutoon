@@ -65,9 +65,296 @@
       "title": "CategoryDefaults",
       "type": "object"
     },
+    "LetterStyle": {
+      "additionalProperties": false,
+      "description": "A named lettering style of a work (对白, 喊叫, 动作拟声词…). Regions use one (their kind's\ndefault unless set); unset fields stay automatic; a region's own adjustments win.",
+      "properties": {
+        "align": {
+          "anyOf": [
+            {
+              "enum": [
+                "center",
+                "left",
+                "right"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Align"
+        },
+        "artMode": {
+          "default": "auto",
+          "description": "SFX: auto picks an art style matching the original; fixed always uses `font`.",
+          "enum": [
+            "auto",
+            "fixed"
+          ],
+          "title": "Artmode",
+          "type": "string"
+        },
+        "arts": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 40,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "SFX: art styles auto may pick (null: all).",
+          "title": "Arts"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "pattern": "^#[0-9A-Fa-f]{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Color"
+        },
+        "font": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "PostScript name; null: the built-in face.",
+          "title": "Font"
+        },
+        "id": {
+          "pattern": "^[a-z0-9-]{1,40}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "jitter": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Hand-drawn feel.",
+          "title": "Jitter"
+        },
+        "lineSpacing": {
+          "anyOf": [
+            {
+              "maximum": 3,
+              "minimum": 0.6,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Linespacing"
+        },
+        "name": {
+          "maxLength": 20,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "sizeFixed": {
+          "anyOf": [
+            {
+              "maximum": 0.4,
+              "minimum": 0.005,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "fixed: the size, share of page width.",
+          "title": "Sizefixed"
+        },
+        "sizeMax": {
+          "anyOf": [
+            {
+              "maximum": 0.4,
+              "minimum": 0.01,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "auto: largest size, share of page width.",
+          "title": "Sizemax"
+        },
+        "sizeMin": {
+          "anyOf": [
+            {
+              "maximum": 0.2,
+              "minimum": 0.005,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "auto: smallest size, share of page width.",
+          "title": "Sizemin"
+        },
+        "sizeMode": {
+          "default": "auto",
+          "description": "auto: from the original lettering; fixed.",
+          "enum": [
+            "auto",
+            "fixed"
+          ],
+          "title": "Sizemode",
+          "type": "string"
+        },
+        "strokeColor": {
+          "anyOf": [
+            {
+              "pattern": "^(#[0-9A-Fa-f]{6}|none)$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Strokecolor"
+        },
+        "strokeWidth": {
+          "anyOf": [
+            {
+              "maximum": 0.5,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Fraction of the font size.",
+          "title": "Strokewidth"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "LetterStyle",
+      "type": "object"
+    },
+    "LetteringRules": {
+      "additionalProperties": false,
+      "description": "How a work writes punctuation, and which style each kind of region starts with.",
+      "properties": {
+        "captionStyle": {
+          "default": "caption",
+          "title": "Captionstyle",
+          "type": "string"
+        },
+        "dialogueStyle": {
+          "default": "dialogue",
+          "title": "Dialoguestyle",
+          "type": "string"
+        },
+        "ellipsis": {
+          "default": "auto",
+          "description": "auto: …… in captions, one … in bubbles (as scanlations do).",
+          "enum": [
+            "auto",
+            "……",
+            "…",
+            "···"
+          ],
+          "title": "Ellipsis",
+          "type": "string"
+        },
+        "marks": {
+          "default": "half",
+          "description": "Runs of ?! (half-width), ？！, or as typed.",
+          "enum": [
+            "half",
+            "full",
+            "keep"
+          ],
+          "title": "Marks",
+          "type": "string"
+        },
+        "period": {
+          "default": "keep",
+          "description": "drop: no 。 at the end of a bubble.",
+          "enum": [
+            "keep",
+            "drop"
+          ],
+          "title": "Period",
+          "type": "string"
+        },
+        "quotes": {
+          "default": "keep",
+          "enum": [
+            "keep",
+            "corner",
+            "curly"
+          ],
+          "title": "Quotes",
+          "type": "string"
+        },
+        "sfxSoftStyle": {
+          "default": "sfx-soft",
+          "title": "Sfxsoftstyle",
+          "type": "string"
+        },
+        "sfxStyle": {
+          "default": "sfx",
+          "title": "Sfxstyle",
+          "type": "string"
+        },
+        "tilde": {
+          "default": "keep",
+          "enum": [
+            "keep",
+            "full",
+            "half"
+          ],
+          "title": "Tilde",
+          "type": "string"
+        }
+      },
+      "title": "LetteringRules",
+      "type": "object"
+    },
     "TypesetDefaults": {
       "additionalProperties": false,
-      "description": "Work-wide lettering defaults; a region's own adjustments win over these.",
+      "description": "Work-wide lettering: the style sheet and its rules (and the older per-kind values, which a\nstyle's own values win over). A region's own adjustments win over all of these.",
       "properties": {
         "caption": {
           "$ref": "#/$defs/CategoryDefaults"
@@ -75,8 +362,20 @@
         "dialogue": {
           "$ref": "#/$defs/CategoryDefaults"
         },
+        "rules": {
+          "$ref": "#/$defs/LetteringRules"
+        },
         "sfx": {
           "$ref": "#/$defs/CategoryDefaults"
+        },
+        "styles": {
+          "description": "The style sheet; empty: the built-in styles.",
+          "items": {
+            "$ref": "#/$defs/LetterStyle"
+          },
+          "maxItems": 60,
+          "title": "Styles",
+          "type": "array"
         }
       },
       "title": "TypesetDefaults",

@@ -40,7 +40,9 @@
           "好的"
         ]
       },
-      "clearTypeset": false
+      "clearTypeset": false,
+      "style": null,
+      "clearStyle": false
     },
     {
       "op": "create",
@@ -73,11 +75,12 @@
         "sfxStyle": null,
         "cleanMethod": null,
         "sfxTranslator": null,
+        "polishNote": null,
+        "polishMeaning": null,
         "sfxRead": null,
         "sfxReadRaw": null,
         "typeset": null,
-        "polishNote": null,
-        "polishMeaning": null,
+        "style": null,
         "polishChange": null
       }
     },

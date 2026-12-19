@@ -85,6 +85,8 @@ def _update(region: ReviewRegion, op: RegionUpdate) -> ReviewRegion:
     if op.typeset is not None or op.clear_typeset:
         empty = op.typeset is None or not op.typeset.model_dump(exclude_none=True)
         changes["typeset"] = None if op.clear_typeset or empty else op.typeset
+    if op.style is not None or op.clear_style:
+        changes["style"] = None if op.clear_style else op.style
     if op.sfx_reading is not None:
         changes["sfx_reading"] = op.sfx_reading.strip() or None
         changes["sfx_guessed"] = False  # a person confirmed what is drawn

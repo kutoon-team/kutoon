@@ -69,11 +69,12 @@
         "sfxStyle": null,
         "cleanMethod": null,
         "sfxTranslator": null,
+        "polishNote": null,
+        "polishMeaning": "美度问老板是不是真的不用给她",
         "sfxRead": null,
         "sfxReadRaw": null,
         "typeset": null,
-        "polishNote": null,
-        "polishMeaning": "美度问老板是不是真的不用给她",
+        "style": null,
         "polishChange": "初译把“你”误成“我”，改成问对方"
       },
       {
@@ -105,11 +106,12 @@
         "sfxStyle": null,
         "cleanMethod": null,
         "sfxTranslator": null,
+        "polishNote": null,
+        "polishMeaning": null,
         "sfxRead": null,
         "sfxReadRaw": null,
         "typeset": null,
-        "polishNote": null,
-        "polishMeaning": null,
+        "style": null,
         "polishChange": null
       },
       {
@@ -141,11 +143,12 @@
         "sfxStyle": null,
         "cleanMethod": null,
         "sfxTranslator": null,
+        "polishNote": null,
+        "polishMeaning": null,
         "sfxRead": null,
         "sfxReadRaw": null,
         "typeset": null,
-        "polishNote": null,
-        "polishMeaning": null,
+        "style": null,
         "polishChange": null
       }
     ],
