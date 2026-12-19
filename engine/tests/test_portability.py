@@ -60,5 +60,11 @@ def test_parent_probe_does_not_signal_the_process() -> None:
     finally:
         child.kill()
         child.wait()
-    assert not _pid_alive(child.pid)
+    pid = child.pid
+    # Windows keeps a process "existing" while a handle to it is open: Popen's goes with the object.
+    del child
+    import gc
+
+    gc.collect()
+    assert not _pid_alive(pid)
     assert _pid_alive(os.getpid())
