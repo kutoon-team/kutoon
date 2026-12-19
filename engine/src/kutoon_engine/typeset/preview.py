@@ -1,0 +1,114 @@
+"""Translated previews for the editor (M5 P3): a slice, or a band of it, rendered on request.
+
+Decoded slices and automatic layouts are kept per chapter, so moving or restyling a text re-renders
+in milliseconds; a slice's cached pixels are dropped when its clean image changes on disk (a re-erase
+or a brush touch-up).
+"""
+
+from __future__ import annotations
+
+import io
+import threading
+from collections import OrderedDict
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+from kutoon_engine.schemas import ReviewRegion, StripLayout, TypesetDefaults
+from kutoon_engine.typeset.lettering import Fonts, LetteringCache, SliceImages
+from kutoon_engine.typeset.render import render_slice
+
+#: Chapters kept warm (decoded slices are large: ~50 MB per 1000×16000 slice pair).
+MAX_CHAPTERS = 2
+MAX_SLICES = 24
+
+
+class ChapterPreview:
+    def __init__(self, layout: StripLayout, clean_folder: str) -> None:
+        self.layout = layout
+        self.clean_folder = clean_folder
+        self.cache = LetteringCache()
+        self._slices: OrderedDict[int, tuple[float, SliceImages]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def _clean_path(self, index: int) -> Path:
+        s = self.layout.slices[index]
+        return Path(self.layout.root) / self.clean_folder / f"{Path(s.file).stem}.png"
+
+    def slice(self, index: int) -> SliceImages | None:
+        path = self._clean_path(index)
+        if not path.is_file():
+            return None
+        mtime = path.stat().st_mtime
+        with self._lock:
+            hit = self._slices.get(index)
+            if hit is not None and hit[0] == mtime:
+                self._slices.move_to_end(index)
+                return hit[1]
+        s = self.layout.slices[index]
+        clean = np.asarray(Image.open(path).convert("RGB"))
+        original_path = Path(self.layout.root) / s.file
+        original = np.asarray(Image.open(original_path).convert("RGB")) if original_path.is_file() else None
+        images = SliceImages(s.file, clean, original, s.scale, s.offset_y, s.strip_height)
+        with self._lock:
+            self._slices[index] = (mtime, images)
+            while len(self._slices) > MAX_SLICES:
+                self._slices.popitem(last=False)
+        return images
+
+    def neighbours(self, index: int) -> list[SliceImages]:
+        """The slice and the ones next to it (an SFX across a seam is measured on both)."""
+        out = []
+        for i in (index - 1, index, index + 1):
+            if 0 <= i < len(self.layout.slices):
+                images = self.slice(i)
+                if images is not None:
+                    out.append(images)
+        return out
+
+    def render(
+        self,
+        index: int,
+        regions: list[ReviewRegion],
+        defaults: TypesetDefaults,
+        fonts: Fonts,
+        rows: tuple[int, int] | None = None,
+        quality: int = 90,
+    ) -> bytes | None:
+        images = self.slice(index)
+        if images is None:
+            return None
+        pixels = render_slice(
+            images,
+            regions,
+            self.layout.width,
+            slices=self.neighbours(index),
+            defaults=defaults,
+            fonts=fonts,
+            rows=rows,
+            cache=self.cache,
+        )
+        out = io.BytesIO()
+        Image.fromarray(pixels).save(out, "JPEG", quality=quality)
+        return out.getvalue()
+
+
+class PreviewCache:
+    """One ChapterPreview per chapter (and clean folder), the most recent few kept."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._chapters: OrderedDict[tuple[str, str, int], ChapterPreview] = OrderedDict()
+
+    def get(self, layout: StripLayout, clean_folder: str) -> ChapterPreview:
+        key = (layout.root, clean_folder, hash(tuple((s.file, s.height) for s in layout.slices)))
+        with self._lock:
+            hit = self._chapters.get(key)
+            if hit is None:
+                hit = ChapterPreview(layout, clean_folder)
+                self._chapters[key] = hit
+                while len(self._chapters) > MAX_CHAPTERS:
+                    self._chapters.popitem(last=False)
+            self._chapters.move_to_end(key)
+            return hit

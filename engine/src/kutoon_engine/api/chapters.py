@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 
 from kutoon_engine.language import convert
 from kutoon_engine.review.service import ChapterService
@@ -33,6 +34,7 @@ from kutoon_engine.schemas import (
     JobState,
     JobStatus,
     RegionEditRequest,
+    RenderRequest,
     RulesEditRequest,
     SeriesRequest,
     SeriesRules,
@@ -248,6 +250,28 @@ def chapter_router(service: ChapterService) -> APIRouter:
             raise ApiError(409, ErrorCode.BUSY, f"job {exc} is already running for this chapter") from None
         except JobFailure as exc:
             raise ApiError(409, exc.code, exc.message) from None
+
+    @router.get("/chapters/image")
+    async def image(path: str, index: int, kind: Literal["original", "clean"] = "original") -> FileResponse:
+        """One slice's original or clean image (only files of this chapter's layout)."""
+        try:
+            file = await run_in_threadpool(service.slice_image, path, index, kind)
+        except JobFailure as exc:
+            raise ApiError(404, exc.code, exc.message) from None
+        if not file.is_file():
+            raise ApiError(404, ErrorCode.NOT_FOUND, "图片不存在")
+        return FileResponse(file, headers={"cache-control": "no-cache"})
+
+    @router.post("/chapters/render")
+    async def render(body: RenderRequest) -> Response:
+        """A translated preview of one slice or band (JPEG), lettered by the engine."""
+        try:
+            image = await run_in_threadpool(
+                service.render_preview, body.path, body.index, body.rows, body.regions, body.fonts
+            )
+        except JobFailure as exc:
+            raise ApiError(404, exc.code, exc.message) from None
+        return Response(image, media_type="image/jpeg")
 
     @router.post("/chapters/export", response_model=ExportStarted, response_model_by_alias=True, status_code=202)
     async def export(body: ExportRequest) -> ExportStarted:

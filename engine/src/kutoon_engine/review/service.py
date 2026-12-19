@@ -191,6 +191,9 @@ class ChapterService:
         self._mlx_factory = mlx_factory  # tests inject a fake draft client; else the bundled model
         self.glossaries = glossaries or GlossaryStore()
         self._handwriting_factory = handwriting_factory or self._default_handwriting
+        from kutoon_engine.typeset.preview import PreviewCache
+
+        self.previews = PreviewCache()
         self.sfx = sfx or SfxDictionaryStore()
         self._generative_factory = generative_factory
         self._text_segmenter_factory = segmenter_factory

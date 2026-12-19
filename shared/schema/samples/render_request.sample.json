@@ -1,0 +1,11 @@
+{
+  "path": "/Users/example/Comics/Series/ep001",
+  "index": 0,
+  "rows": [1200, 2400],
+  "regions": null,
+  "fonts": {
+    "dialogue": "PingFangSC-Regular",
+    "sfx": "STKaitiSC-Black",
+    "sfxSoft": "HanziPenSC-W5"
+  }
+}
