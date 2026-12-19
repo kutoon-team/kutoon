@@ -25,6 +25,8 @@ from kutoon_engine.schemas import (
     ConvertResponse,
     DetectRequest,
     ErrorCode,
+    ExportRequest,
+    ExportStarted,
     Glossary,
     GlossaryEditRequest,
     GlossaryState,
@@ -246,6 +248,19 @@ def chapter_router(service: ChapterService) -> APIRouter:
             raise ApiError(409, ErrorCode.BUSY, f"job {exc} is already running for this chapter") from None
         except JobFailure as exc:
             raise ApiError(409, exc.code, exc.message) from None
+
+    @router.post("/chapters/export", response_model=ExportStarted, response_model_by_alias=True, status_code=202)
+    async def export(body: ExportRequest) -> ExportStarted:
+        """Queue the export: every page with its translations and the product mark, into 译图."""
+        try:
+            job, output = await run_in_threadpool(
+                service.start_export, body.path, body.format, body.quality, body.fonts
+            )
+        except JobBusy as exc:
+            raise ApiError(409, ErrorCode.BUSY, f"job {exc} is already running for this chapter") from None
+        except JobFailure as exc:
+            raise ApiError(409, exc.code, exc.message) from None
+        return ExportStarted(job=job, output=output)
 
     @router.post("/chapters/clean", response_model=JobStatus, response_model_by_alias=True, status_code=202)
     async def clean(body: ChapterRequest) -> JobStatus:

@@ -52,6 +52,7 @@ No fonts are bundled. Open fonts (SIL OFL 1.1) are downloaded on request from th
 | httpx | 0.28.1 | BSD License |
 | huggingface_hub | 1.33.0 | Apache Software License |
 | idna | 3.20 | BSD-3-Clause |
+| jieba | 0.42.1 | MIT License |
 | Jinja2 | 3.1.6 | BSD License |
 | kiwisolver | 1.5.1 | BSD License |
 | markdown-it-py | 4.2.0 | MIT License |
@@ -75,6 +76,7 @@ No fonts are bundled. Open fonts (SIL OFL 1.1) are downloaded on request from th
 | platformdirs | 4.14.5 | MIT |
 | protobuf | 7.36.2 | 3-Clause BSD License |
 | psutil | 7.2.2 | BSD-3-Clause |
+| pybind11 | 3.1.0 | BSD-3-Clause |
 | pydantic | 2.14.2 | MIT |
 | pydantic_core | 2.50.2 | MIT |
 | Pygments | 2.21.0 | BSD-2-Clause |
@@ -93,6 +95,7 @@ No fonts are bundled. Open fonts (SIL OFL 1.1) are downloaded on request from th
 | sentencepiece | 0.2.3 | Apache-2.0 |
 | setuptools | 84.2.1 | MIT |
 | shellingham | 1.5.4 | ISC License (ISCL) |
+| skia-python | 144.1 | BSD License |
 | starlette | 1.10.0 | BSD-3-Clause |
 | sympy | 1.14.0 | BSD License |
 | tokenizers | 0.23.3 | Apache Software License |

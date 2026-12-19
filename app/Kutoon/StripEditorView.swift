@@ -180,7 +180,7 @@ struct StripEditorView: View {
         .onChange(of: dialogueFont) { _, _ in refreshTranslatedCache() }
         .onChange(of: sfxFont) { _, _ in refreshTranslatedCache() }
         .onChange(of: sfxSoftFont) { _, _ in refreshTranslatedCache() }
-        .onChange(of: FontDownloader.shared.installed) { _, _ in  // new fonts: same names, new glyphs
+        .onChange(of: FontImporter.shared.installed) { _, _ in  // new fonts: same names, new glyphs
             translatedCache = nil
             refreshTranslatedCache()
         }

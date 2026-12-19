@@ -1,0 +1,65 @@
+{
+  "$defs": {
+    "LetteringFonts": {
+      "additionalProperties": false,
+      "description": "PostScript names of the faces for dialogue, action SFX and soft SFX.",
+      "properties": {
+        "dialogue": {
+          "default": "PingFangSC-Regular",
+          "maxLength": 120,
+          "title": "Dialogue",
+          "type": "string"
+        },
+        "sfx": {
+          "default": "STKaitiSC-Black",
+          "maxLength": 120,
+          "title": "Sfx",
+          "type": "string"
+        },
+        "sfxSoft": {
+          "default": "HanziPenSC-W5",
+          "maxLength": 120,
+          "title": "Sfxsoft",
+          "type": "string"
+        }
+      },
+      "title": "LetteringFonts",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Render every page with its translations into `<series>/译图/<chapter>/`.",
+  "properties": {
+    "fonts": {
+      "$ref": "#/$defs/LetteringFonts"
+    },
+    "format": {
+      "default": "jpg",
+      "enum": [
+        "jpg",
+        "png",
+        "webp"
+      ],
+      "title": "Format",
+      "type": "string"
+    },
+    "path": {
+      "description": "Absolute chapter folder.",
+      "title": "Path",
+      "type": "string"
+    },
+    "quality": {
+      "default": 92,
+      "description": "JPEG/WebP quality.",
+      "maximum": 100,
+      "minimum": 50,
+      "title": "Quality",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "path"
+  ],
+  "title": "ExportRequest",
+  "type": "object"
+}

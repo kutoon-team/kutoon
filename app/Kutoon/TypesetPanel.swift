@@ -141,13 +141,12 @@ struct TypesetPanel: View {
                         if art.isAvailable {
                             Text(art.title).font(.custom(art.font, size: 14)).tag(art.id)
                         } else {
-                            Text("\(art.title)（\(FontDownloader.importOnly[art.font] == nil ? "需下载" : "需导入字体")）").tag(art.id)
+                            Text("\(art.title)（需导入字体）").tag(art.id)
                         }
                     }
                     if current == nil, draft.font != nil || draft.jitter != nil { Text("自定").tag("custom") }
                 }
                 .labelsHidden()
-                if !FontDownloader.shared.downloading.isEmpty { ProgressView().controlSize(.small) }
             }
             if let current { Text(current.detail).font(.caption).foregroundStyle(.secondary).padding(.leading, 52) }
         }
@@ -155,28 +154,14 @@ struct TypesetPanel: View {
         .alert("这套艺术字的字体还没有", isPresented: Binding(
             get: { pendingArt != nil }, set: { if !$0 { pendingArt = nil } }
         )) {
-            if let art = pendingArt, FontDownloader.importOnly[art.font] != nil {
-                Button("导入字体文件…") {
-                    FontDownloader.shared.importFonts()
-                    if art.isAvailable { apply(art) }
-                }
-            } else {
-                Button("自动下载") {
-                    guard let art = pendingArt else { return }
-                    Task {
-                        await FontDownloader.shared.download([art.font])
-                        if art.isAvailable { apply(art) }
-                    }
-                }
+            Button("导入字体文件…") {
+                guard let art = pendingArt else { return }
+                if FontImporter.shared.importFonts(), art.isAvailable { apply(art) }
             }
             Button("取消", role: .cancel) {}
         } message: {
             if let art = pendingArt {
-                if FontDownloader.importOnly[art.font] != nil {
-                    Text("「\(art.title)」要用 \(FontDownloader.title(art.font))。本软件不附带也不下载这款字体，请自行获取字体文件后导入。")
-                } else {
-                    Text("「\(art.title)」要用 \(FontDownloader.title(art.font))（\(FontDownloader.sizeNote([art.font]))）。是否自动下载？")
-                }
+                Text("「\(art.title)」要用 \(FontImporter.title(art.font))。本软件不附带也不下载字体，请获取后导入：\n\(FontImporter.hint(art.font))")
             }
         }
     }

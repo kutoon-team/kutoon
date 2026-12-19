@@ -1,0 +1,15 @@
+{
+  "fonts": [
+    {"name": "PingFangSC-Regular", "family": "PingFang SC", "imported": false},
+    {"name": "Yozai-Medium", "family": "Yozai", "imported": true}
+  ],
+  "needs": [
+    {
+      "font": "Yozai-Medium",
+      "title": "悠哉字体",
+      "usedBy": "艺术字「签字笔手写」",
+      "installed": true,
+      "hint": "悠哉字体（SIL OFL 1.1）：https://github.com/lxgw/yozai-font/releases"
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "$defs": {
+    "FontInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "family": {
+          "title": "Family",
+          "type": "string"
+        },
+        "imported": {
+          "description": "A file the user imported (removable); else a system font.",
+          "title": "Imported",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "PostScript name.",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "family",
+        "imported"
+      ],
+      "title": "FontInfo",
+      "type": "object"
+    },
+    "FontNeed": {
+      "additionalProperties": false,
+      "description": "A font the lettering uses (an art style or a default face) and whether it is here.",
+      "properties": {
+        "font": {
+          "title": "Font",
+          "type": "string"
+        },
+        "hint": {
+          "description": "Where to get it (the app never downloads fonts).",
+          "title": "Hint",
+          "type": "string"
+        },
+        "installed": {
+          "title": "Installed",
+          "type": "boolean"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "usedBy": {
+          "description": "What wants it, in the user's language (e.g. 艺术字「签字笔手写」).",
+          "title": "Usedby",
+          "type": "string"
+        }
+      },
+      "required": [
+        "font",
+        "title",
+        "usedBy",
+        "installed",
+        "hint"
+      ],
+      "title": "FontNeed",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "fonts": {
+      "items": {
+        "$ref": "#/$defs/FontInfo"
+      },
+      "title": "Fonts",
+      "type": "array"
+    },
+    "needs": {
+      "items": {
+        "$ref": "#/$defs/FontNeed"
+      },
+      "title": "Needs",
+      "type": "array"
+    }
+  },
+  "required": [
+    "fonts",
+    "needs"
+  ],
+  "title": "FontsState",
+  "type": "object"
+}
