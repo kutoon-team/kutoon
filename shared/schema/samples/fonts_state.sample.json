@@ -1,7 +1,19 @@
 {
   "fonts": [
-    {"name": "PingFangSC-Regular", "family": "PingFang SC", "imported": false},
-    {"name": "Yozai-Medium", "family": "Yozai", "imported": true}
+    {
+      "name": "PingFangSC-Regular",
+      "family": "PingFang SC",
+      "imported": false,
+      "title": "PingFang SC",
+      "chinese": true
+    },
+    {
+      "name": "Yozai-Medium",
+      "family": "Yozai",
+      "imported": true,
+      "title": "Yozai",
+      "chinese": true
+    }
   ],
   "needs": [
     {
@@ -10,6 +22,14 @@
       "usedBy": "艺术字「签字笔手写」",
       "installed": true,
       "hint": "悠哉字体（SIL OFL 1.1）：https://github.com/lxgw/yozai-font/releases"
+    }
+  ],
+  "arts": [
+    {
+      "id": "sign-pen",
+      "title": "签字笔手写",
+      "font": "Yozai-Medium",
+      "installed": false
     }
   ]
 }

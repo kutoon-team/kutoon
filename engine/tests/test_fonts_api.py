@@ -41,3 +41,14 @@ def test_import_lists_and_removes_a_font(client, auth, tmp_path: Path, monkeypat
     assert removed.status_code == 200 and not (folder / source.name).exists()
     assert client.post("/fonts/remove", json={"name": "Nope-Regular"}, headers=auth).status_code == 404
     fonts.FONTS.refresh()
+
+
+def test_the_font_list_says_which_fonts_can_letter_chinese_and_lists_art_styles() -> None:
+    from kutoon_engine.api.fonts import fonts_state
+    from kutoon_engine.typeset.sfx import ART_STYLES
+
+    state = fonts_state()
+    assert [a.id for a in state.arts] == list(ART_STYLES)
+    assert all(f.title for f in state.fonts)
+    korean = [f for f in state.fonts if f.name.startswith("AppleSDGothicNeo")]
+    assert not any(f.chinese for f in korean)  # Hangul fonts with a few hanja cannot letter Chinese

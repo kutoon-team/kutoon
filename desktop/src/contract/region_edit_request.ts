@@ -95,6 +95,10 @@ export type Sfxtranslator = string | null;
  */
 export type Sourcetext = string | null;
 /**
+ * Lettering style id; null: its kind's default.
+ */
+export type Style = string | null;
+/**
  * Text box; null for a bubble whose text was not detected.
  */
 export type Textbox = [number, number, number, number] | null;
@@ -168,6 +172,10 @@ export type Strokewidth = number | null;
 export type Width = number | null;
 export type Bubblebox1 = [number, number, number, number] | null;
 export type Clearbubblebox = boolean;
+/**
+ * Back to its kind's default style.
+ */
+export type Clearstyle = boolean;
 export type Cleartextbox = boolean;
 /**
  * Back to fully automatic lettering.
@@ -192,6 +200,10 @@ export type Sfxreading1 = string | null;
  * Corrected source text; marks the region text_edited.
  */
 export type Sourcetext1 = string | null;
+/**
+ * Lettering style id.
+ */
+export type Style1 = string | null;
 export type Textbox1 = [number, number, number, number] | null;
 /**
  * Corrected final translation; marks translation_edited.
@@ -235,6 +247,7 @@ export interface ReviewRegion {
   sfxStyle?: Sfxstyle;
   sfxTranslator?: Sfxtranslator;
   sourceText?: Sourcetext;
+  style?: Style;
   textBox: Textbox;
   textEdited?: Textedited;
   translation?: Translation;
@@ -269,6 +282,7 @@ export interface TypesetStyle {
 export interface RegionUpdate {
   bubbleBox?: Bubblebox1;
   clearBubbleBox?: Clearbubblebox;
+  clearStyle?: Clearstyle;
   clearTextBox?: Cleartextbox;
   clearTypeset?: Cleartypeset;
   draftText?: Drafttext1;
@@ -279,6 +293,7 @@ export interface RegionUpdate {
   sfxHint?: Sfxhint1;
   sfxReading?: Sfxreading1;
   sourceText?: Sourcetext1;
+  style?: Style1;
   textBox?: Textbox1;
   translation?: Translation1;
   /**

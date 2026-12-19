@@ -818,6 +818,8 @@ class FontInfo(WireModel):
     name: str = Field(description="PostScript name.")
     family: str
     imported: bool = Field(description="A file the user imported (removable); else a system font.")
+    title: str = Field("", description="Name to show (the Chinese family name when the font has one).")
+    chinese: bool = Field(False, description="Has Chinese characters (can letter a translation).")
 
 
 class FontNeed(WireModel):
@@ -830,9 +832,19 @@ class FontNeed(WireModel):
     hint: str = Field(description="Where to get it (the app never downloads fonts).")
 
 
+class ArtStyleInfo(WireModel):
+    """An SFX art style (lettering look) and the font it needs."""
+
+    id: str
+    title: str
+    font: str
+    installed: bool
+
+
 class FontsState(WireModel):
     fonts: list[FontInfo]
     needs: list[FontNeed]
+    arts: list[ArtStyleInfo] = Field(default_factory=list)
 
 
 class FontImportRequest(WireModel):

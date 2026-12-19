@@ -24,8 +24,74 @@ export type Strokecolor = string | null;
  * Fraction of the font size.
  */
 export type Strokewidth = number | null;
-export type Code = string;
+export type Captionstyle = string;
+export type Dialoguestyle = string;
+/**
+ * auto: …… in captions, one … in bubbles (as scanlations do).
+ */
+export type Ellipsis = "auto" | "……" | "…" | "···";
+/**
+ * Runs of ?! (half-width), ？！, or as typed.
+ */
+export type Marks = "half" | "full" | "keep";
+/**
+ * drop: no 。 at the end of a bubble.
+ */
+export type Period = "keep" | "drop";
+export type Quotes = "keep" | "corner" | "curly";
+export type Sfxsoftstyle = string;
+export type Sfxstyle = string;
+export type Tilde = "keep" | "full" | "half";
+export type Align = ("center" | "left" | "right") | null;
+/**
+ * SFX: auto picks an art style matching the original; fixed always uses `font`.
+ */
+export type Artmode = "auto" | "fixed";
+/**
+ * SFX: art styles auto may pick (null: all).
+ */
+export type Arts = string[] | null;
+export type Color = string | null;
+/**
+ * PostScript name; null: the built-in face.
+ */
+export type Font = string | null;
+export type Id = string;
+/**
+ * Hand-drawn feel.
+ */
+export type Jitter = number | null;
+export type Linespacing1 = number | null;
 export type Name = string;
+/**
+ * fixed: the size, share of page width.
+ */
+export type Sizefixed = number | null;
+/**
+ * auto: largest size, share of page width.
+ */
+export type Sizemax = number | null;
+/**
+ * auto: smallest size, share of page width.
+ */
+export type Sizemin = number | null;
+/**
+ * auto: from the original lettering; fixed.
+ */
+export type Sizemode = "auto" | "fixed";
+export type Strokecolor1 = string | null;
+/**
+ * Fraction of the font size.
+ */
+export type Strokewidth1 = number | null;
+/**
+ * The style sheet; empty: the built-in styles.
+ *
+ * @maxItems 60
+ */
+export type Styles = LetterStyle[];
+export type Code = string;
+export type Name1 = string;
 export type Supported = boolean;
 export type Sources = LanguageOption[];
 export type Targets = LanguageOption[];
@@ -47,12 +113,15 @@ export interface WorkSettings {
   typesetDefaults: TypesetDefaults;
 }
 /**
- * Work-wide lettering defaults; a region's own adjustments win over these.
+ * Work-wide lettering: the style sheet and its rules (and the older per-kind values, which a
+ * style's own values win over). A region's own adjustments win over all of these.
  */
 export interface TypesetDefaults {
   caption: CategoryDefaults;
   dialogue: CategoryDefaults;
+  rules: LetteringRules;
   sfx: CategoryDefaults;
+  styles: Styles;
 }
 /**
  * Lettering defaults of one kind of text in a work; unset fields keep the built-in automatic values.
@@ -63,8 +132,43 @@ export interface CategoryDefaults {
   strokeColor: Strokecolor;
   strokeWidth: Strokewidth;
 }
+/**
+ * How a work writes punctuation, and which style each kind of region starts with.
+ */
+export interface LetteringRules {
+  captionStyle: Captionstyle;
+  dialogueStyle: Dialoguestyle;
+  ellipsis: Ellipsis;
+  marks: Marks;
+  period: Period;
+  quotes: Quotes;
+  sfxSoftStyle: Sfxsoftstyle;
+  sfxStyle: Sfxstyle;
+  tilde: Tilde;
+}
+/**
+ * A named lettering style of a work (对白, 喊叫, 动作拟声词…). Regions use one (their kind's
+ * default unless set); unset fields stay automatic; a region's own adjustments win.
+ */
+export interface LetterStyle {
+  align: Align;
+  artMode: Artmode;
+  arts: Arts;
+  color: Color;
+  font: Font;
+  id: Id;
+  jitter: Jitter;
+  lineSpacing: Linespacing1;
+  name: Name;
+  sizeFixed: Sizefixed;
+  sizeMax: Sizemax;
+  sizeMin: Sizemin;
+  sizeMode: Sizemode;
+  strokeColor: Strokecolor1;
+  strokeWidth: Strokewidth1;
+}
 export interface LanguageOption {
   code: Code;
-  name: Name;
+  name: Name1;
   supported: Supported;
 }

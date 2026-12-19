@@ -13,7 +13,15 @@ import skia
 from fastapi import APIRouter
 from starlette.concurrency import run_in_threadpool
 
-from kutoon_engine.schemas import ErrorCode, FontImportRequest, FontInfo, FontNeed, FontRemoveRequest, FontsState
+from kutoon_engine.schemas import (
+    ArtStyleInfo,
+    ErrorCode,
+    FontImportRequest,
+    FontInfo,
+    FontNeed,
+    FontRemoveRequest,
+    FontsState,
+)
 from kutoon_engine.sfx.dictionary import app_support_dir
 from kutoon_engine.typeset.fonts import FONT_SUFFIXES, FONTS, user_font_dirs
 from kutoon_engine.typeset.lettering import DIALOGUE_FONT, SFX_FONT, SFX_SOFT_FONT
@@ -61,7 +69,13 @@ def _imported_files() -> dict[str, Path]:
 def fonts_state() -> FontsState:
     imported = _imported_files()
     fonts = [
-        FontInfo(name=name, family=face.getFamilyName(), imported=name in imported)
+        FontInfo(
+            name=name,
+            family=face.getFamilyName(),
+            imported=name in imported,
+            title=_title(face),
+            chinese=_chinese(face),
+        )
         for name, face in sorted(FONTS.faces().items())
     ]
     needs = [
@@ -98,7 +112,33 @@ def fonts_state() -> FontsState:
                 hint=hint(style.font),
             )
         )
-    return FontsState(fonts=fonts, needs=needs)
+    arts = [
+        ArtStyleInfo(id=s.id, title=s.title, font=s.font, installed=FONTS.is_installed(s.font))
+        for s in ART_STYLES.values()
+    ]
+    return FontsState(fonts=fonts, needs=needs, arts=arts)
+
+
+def _chinese(face) -> bool:
+    """Whether a face can letter Chinese: 中文 plus simplified-only 这们说 (Korean and Japanese
+    fonts have some Chinese characters, not these)."""
+    try:
+        return all(g != 0 for g in face.unicharsToGlyphs([0x4E2D, 0x6587, 0x8FD9, 0x4EEC, 0x8BF4]))
+    except Exception:
+        return False
+
+
+def _title(face) -> str:
+    """The family name in Chinese when the font has one (苹方-简 rather than PingFang SC)."""
+    try:
+        names = face.getFamilyNames()
+    except Exception:
+        return face.getFamilyName()
+    for want in ("zh-Hans", "zh-CN", "zh-Hant", "zh-TW", "zh-HK", "zh"):
+        for name, language in names:  # (string, BCP-47 language)
+            if str(language).startswith(want) and str(name).strip():
+                return str(name)
+    return face.getFamilyName()
 
 
 def import_fonts(paths: list[str]) -> list[str]:

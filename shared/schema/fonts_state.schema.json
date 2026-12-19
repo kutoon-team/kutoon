@@ -1,8 +1,44 @@
 {
   "$defs": {
+    "ArtStyleInfo": {
+      "additionalProperties": false,
+      "description": "An SFX art style (lettering look) and the font it needs.",
+      "properties": {
+        "font": {
+          "title": "Font",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "installed": {
+          "title": "Installed",
+          "type": "boolean"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "font",
+        "installed"
+      ],
+      "title": "ArtStyleInfo",
+      "type": "object"
+    },
     "FontInfo": {
       "additionalProperties": false,
       "properties": {
+        "chinese": {
+          "default": false,
+          "description": "Has Chinese characters (can letter a translation).",
+          "title": "Chinese",
+          "type": "boolean"
+        },
         "family": {
           "title": "Family",
           "type": "string"
@@ -16,12 +52,20 @@
           "description": "PostScript name.",
           "title": "Name",
           "type": "string"
+        },
+        "title": {
+          "default": "",
+          "description": "Name to show (the Chinese family name when the font has one).",
+          "title": "Title",
+          "type": "string"
         }
       },
       "required": [
         "name",
         "family",
-        "imported"
+        "imported",
+        "title",
+        "chinese"
       ],
       "title": "FontInfo",
       "type": "object"
@@ -66,6 +110,13 @@
   },
   "additionalProperties": false,
   "properties": {
+    "arts": {
+      "items": {
+        "$ref": "#/$defs/ArtStyleInfo"
+      },
+      "title": "Arts",
+      "type": "array"
+    },
     "fonts": {
       "items": {
         "$ref": "#/$defs/FontInfo"
@@ -83,7 +134,8 @@
   },
   "required": [
     "fonts",
-    "needs"
+    "needs",
+    "arts"
   ],
   "title": "FontsState",
   "type": "object"

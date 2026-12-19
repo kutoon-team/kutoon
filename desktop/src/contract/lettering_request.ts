@@ -100,6 +100,10 @@ export type Sfxtranslator = string | null;
  */
 export type Sourcetext = string | null;
 /**
+ * Lettering style id; null: its kind's default.
+ */
+export type Style = string | null;
+/**
  * Text box; null for a bubble whose text was not detected.
  */
 export type Textbox = [number, number, number, number] | null;
@@ -214,6 +218,7 @@ export interface ReviewRegion {
   sfxStyle?: Sfxstyle;
   sfxTranslator?: Sfxtranslator;
   sourceText?: Sourcetext;
+  style?: Style;
   textBox: Textbox;
   textEdited?: Textedited;
   translation?: Translation;
