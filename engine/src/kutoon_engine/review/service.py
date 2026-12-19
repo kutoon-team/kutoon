@@ -524,7 +524,7 @@ class ChapterService:
 
         return self.jobs.submit("glossary", layout.root, run)
 
-    # -- draft translation (local Hy-MT2) ------------------------------------------------
+    # -- draft translation (local Hy-MT3) ------------------------------------------------
 
     def _translation_gate(self, layout: StripLayout) -> tuple[Path, str]:
         """Safety and order checks shared by draft and polish. Fails closed on the minors check."""
