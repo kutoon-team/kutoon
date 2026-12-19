@@ -32,6 +32,8 @@ dependencies = [
     # The text segmentation model (TorchScript); on macOS it comes with mflux.
     "torch>=2.6; sys_platform == 'win32'",
     "uvicorn[standard]>=0.54.0",
+    "skia-python>=144.1",
+    "jieba>=0.42.1",
 ]
 
 [project.scripts]

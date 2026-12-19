@@ -164,6 +164,66 @@ struct TypesetterTests {
         #expect(try #require(ctx.makeImage()).write(to: URL(filePath: env["COMIC_RENDER_OUT"]!)))
     }
 
+    /// Every region's automatic lettering of a real chapter as JSON, the reference the engine's
+    /// typesetter is compared with (M5 P2): COMIC_LAYOUT_DUMP=<chapter dir> COMIC_LAYOUT_OUT=<json>.
+    /// Manual adjustments are kept unless COMIC_LAYOUT_AUTO=1.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["COMIC_LAYOUT_DUMP"] != nil))
+    func dumpChapterLayouts() throws {
+        let env = ProcessInfo.processInfo.environment
+        let chapter = URL(filePath: env["COMIC_LAYOUT_DUMP"]!)
+        var doc = try JSONDecoder().decode(
+            ChapterRegions.self, from: Data(contentsOf: chapter.appending(path: ".comic_translate/regions.json")))
+        if env["COMIC_LAYOUT_AUTO"] != nil { for i in doc.regions.indices { doc.regions[i].typeset = nil } }
+        let files = try FileManager.default.contentsOfDirectory(atPath: chapter.path(percentEncoded: false))
+            .filter { $0.hasSuffix(".jpg") || $0.hasSuffix(".png") || $0.hasSuffix(".webp") }
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        var offset = 0
+        var slices: [StripSlice] = []
+        for (i, f) in files.enumerated() {
+            let img = try #require(CGImage.load(chapter.appending(path: f)))
+            slices.append(StripSlice(index: i, file: f, width: img.width, height: img.height, scale: 1, offsetY: offset, stripHeight: img.height))
+            offset += img.height
+        }
+        let layout = StripLayout(root: chapter.path, width: slices[0].width, height: offset, slices: slices, skipped: [])
+        let renderer = SliceRenderer()
+        func images(_ s: StripSlice) -> (clean: CGImage, original: CGImage?)? {
+            let stem = (s.file as NSString).deletingPathExtension
+            guard let c = CGImage.load(chapter.appending(path: ".comic_translate/clean/\(stem).png")) else { return nil }
+            return (c, CGImage.load(chapter.appending(path: s.file)))
+        }
+        func hex(_ c: CGColor) -> String { TypesetStyle.hex(c) }
+        var out: [[String: Any]] = []
+        var seen = Set<String>()
+        for s in slices {
+            guard let (clean, original) = images(s) else { continue }
+            let top = CGFloat(s.offsetY), bottom = top + CGFloat(s.stripHeight)
+            for region in doc.regions where !seen.contains(region.id) {
+                guard let text = region.displayText?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { continue }
+                let (area, _) = Typesetter.textFrame(for: region)
+                guard area.maxY > top, area.minY < bottom else { continue }
+                guard let l = renderer.lettering(
+                    for: region, text: text, slice: s, layout: layout, clean: clean, original: original, neighbors: images
+                ) else { continue }
+                seen.insert(region.id)
+                var setter = renderer.typesetter
+                setter.verbatim = region.translationEdited
+                out.append([
+                    "id": region.id, "slice": s.file, "text": text, "kind": region.kind.rawValue,
+                    "fontName": l.style.fontName, "fontSize": l.fontSize, "lines": l.lines, "lineHeight": l.lineHeight,
+                    "area": [l.area.minX, l.area.minY, l.area.width, l.area.height],
+                    "rotation": l.rotation, "stagger": l.stagger, "lineCenters": l.lineCenters ?? [],
+                    "fill": hex(l.style.fill), "alpha": l.style.fill.alpha, "stroke": l.style.stroke.map(hex) ?? "",
+                    "strokeRatio": l.style.strokeRatio, "jitter": l.style.jitter,
+                    "segments": Typesetter.segments(Typesetter.normalize(text).replacingOccurrences(of: "\n", with: "")),
+                    "lineWidths": l.lines.map { setter.width(of: $0, size: l.fontSize, style: l.style) },
+                ])
+            }
+        }
+        let data = try JSONSerialization.data(withJSONObject: ["width": layout.width, "regions": out], options: [.prettyPrinted, .sortedKeys])
+        try data.write(to: URL(filePath: env["COMIC_LAYOUT_OUT"] ?? "/tmp/layouts.json"))
+        print("dumped \(out.count) regions")
+    }
+
     /// Lists the regions of a real chapter lettered with mostly one character per line:
     /// COMIC_SCAN_CHAPTER=<dir>.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["COMIC_SCAN_CHAPTER"] != nil))
