@@ -81,8 +81,10 @@ class InkShape:
 
 
 def _rgba(image: np.ndarray, w: int, h: int) -> np.ndarray:
+    # Hamming resampling is the closest to Core Graphics' "medium" downsampling: of the filters
+    # tried on 5 chapters it left the fewest SFX styled differently from the app (1 of 227).
     return np.asarray(
-        Image.fromarray(np.ascontiguousarray(image[..., :3])).resize((w, h), Image.BILINEAR), dtype=np.float64
+        Image.fromarray(np.ascontiguousarray(image[..., :3])).resize((w, h), Image.HAMMING), dtype=np.float64
     )
 
 

@@ -95,7 +95,7 @@ def detect_mask(
     crop = clean[iy0:iy1, ix0:ix1, :3]
     f = min(1.0, 180 / max(ix1 - ix0, iy1 - iy0))
     w, h = max(8, int((ix1 - ix0) * f)), max(8, int((iy1 - iy0) * f))
-    px = np.asarray(Image.fromarray(np.ascontiguousarray(crop)).resize((w, h), Image.BILINEAR), dtype=np.int32)
+    px = np.asarray(Image.fromarray(np.ascontiguousarray(crop)).resize((w, h), Image.HAMMING), dtype=np.int32)
     strip_frame = Rect(ix0 * scale, offset_y + iy0 * scale, (ix1 - ix0) * scale, (iy1 - iy0) * scale)
     sx = int((seed[0] - strip_frame.x) / strip_frame.w * w)
     sy = int((seed[1] - strip_frame.y) / strip_frame.h * h)

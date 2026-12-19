@@ -125,7 +125,7 @@ def _sample(image: np.ndarray, box: tuple[int, int, int, int]) -> np.ndarray:
     x0, y0, x1, y1 = box
     crop = np.ascontiguousarray(image[y0:y1, x0:x1, :3])
     w, h = min(48, crop.shape[1]), min(48, crop.shape[0])
-    return np.asarray(Image.fromarray(crop).resize((w, h), Image.BILINEAR), dtype=np.float64)
+    return np.asarray(Image.fromarray(crop).resize((w, h), Image.HAMMING), dtype=np.float64)
 
 
 def luminance(s: SliceImages, rect: Rect) -> float:
@@ -290,7 +290,7 @@ def _sfx_ink(region: ReviewRegion, text: str, s: SliceImages, slices: list[Slice
             return None
         sw = round(part.clean.shape[1] * part.scale)
         for src, dst in ((part.original, stitched_o), (part.clean, stitched_c)):
-            page = np.asarray(Image.fromarray(src[..., :3]).resize((sw, round(part.strip_height)), Image.BILINEAR))
+            page = np.asarray(Image.fromarray(src[..., :3]).resize((sw, round(part.strip_height)), Image.HAMMING))
             a, b = max(y0, round(p_top)), min(y0 + h, round(p_bottom))
             dst[a - y0 : b - y0] = page[a - round(p_top) : b - round(p_top), x0 : x0 + w][: b - a, :w]
     return sfx.ink_shape(stitched_o, stitched_c, (0, 0, w, h), lambda x, y: (x0 + x, y0 + y, 1.0), level, steep)

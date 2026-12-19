@@ -71,3 +71,66 @@ def test_missing_glyphs_are_measured_in_a_fallback_font() -> None:
     runs = FONTS.runs("PingFangSC-Regular", 40, "好♡")
     assert "".join(r for _f, r in runs) == "好♡"
     assert FONTS.measure("PingFangSC-Regular", 40, "好♡") > FONTS.measure("PingFangSC-Regular", 40, "好")
+
+
+def _canvas(w: int = 400, h: int = 200):
+    import numpy as np
+    import skia
+
+    pixels = np.full((h, w, 4), 255, np.uint8)
+    return pixels, skia.Surface(pixels, colorType=skia.kRGBA_8888_ColorType)
+
+
+def _render(layout):
+    import numpy as np
+
+    from kutoon_engine.typeset.render import draw
+
+    _pixels, surface = _canvas()  # the surface draws into these pixels: keep them alive
+    with surface as canvas:
+        draw(canvas, layout)
+    return np.asarray(surface.makeImageSnapshot().toarray())[..., :3].copy()
+
+
+def test_drawing_is_deterministic_and_inside_its_area() -> None:
+    import numpy as np
+
+    from kutoon_engine.typeset.layout import Layout
+
+    jittered = Style("PingFangSC-Regular", (0.1, 0.1, 0.1, 1), (1, 1, 1, 1), 0.1, jitter=0.6)
+    layout = Layout(Rect(50, 50, 300, 100), 60, ["呜呜呜"], jittered, 73.2)
+    a, b = _render(layout), _render(layout)
+    assert (a == b).all()  # the same hand-drawn wobble on every render and in the export
+    ink = np.argwhere(a.min(axis=2) < 128)
+    assert ink.size and ink[:, 0].min() >= 30 and ink[:, 0].max() <= 170
+
+
+def test_rotation_turns_the_line() -> None:
+    import numpy as np
+
+    from kutoon_engine.typeset.layout import Layout
+
+    plain = Layout(Rect(50, 50, 300, 100), 50, ["一一一一一"], STYLE, 61)
+    turned = Layout(Rect(50, 50, 300, 100), 50, ["一一一一一"], STYLE, 61, rotation=0.5)
+
+    def spread(img):
+        ys = np.argwhere(img.min(axis=2) < 128)[:, 0]
+        return ys.max() - ys.min()
+
+    assert spread(_render(turned)) > spread(_render(plain)) * 3
+
+
+def test_a_see_through_face_does_not_show_its_outline_inside() -> None:
+    from kutoon_engine.typeset.layout import Layout
+
+    style = Style("PingFangSC-Regular", (1.0, 1.0, 1.0, 0.5), (0.0, 0.0, 0.0, 1.0), 0.05)
+    img = _render(Layout(Rect(0, 0, 400, 200), 120, ["一"], style, 146))
+    row = img[100]  # through the middle of the stroke of 一
+    dark = (row.max(axis=1) < 60).sum()
+    assert dark < 40  # only the outline's outer edge is dark, not the whole stroke
+
+
+def test_a_sentence_final_particle_never_starts_a_line() -> None:
+    assert tx.segments("还硬着呢……！")[-1] == "着呢……！"
+    assert tx.segments("现在够了吧…!!")[-1] == "了吧…!!"
+    assert tx.segments("啊，美度小姐…")[0] == "啊，"  # an interjection at the start stays where it is

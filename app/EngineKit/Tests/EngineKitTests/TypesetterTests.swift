@@ -85,7 +85,7 @@ struct TypesetterTests {
         let data = try Data(contentsOf: chapter.appending(path: ".comic_translate/regions.json"))
         let doc = try JSONDecoder().decode(ChapterRegions.self, from: data)
         let files = try FileManager.default.contentsOfDirectory(atPath: chapter.path(percentEncoded: false))
-            .filter { $0.hasSuffix(".jpg") || $0.hasSuffix(".png") }
+            .filter { $0.hasSuffix(".jpg") || $0.hasSuffix(".png") || $0.hasSuffix(".webp") }
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
         var offset = 0
         var slices: [StripSlice] = []

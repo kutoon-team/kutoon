@@ -18,6 +18,8 @@ jieba.setLogLevel(logging.WARNING)
 
 #: Characters a line must not start with (kinsoku): they stick to the word before them.
 NO_LINE_START = frozenset("，。、！？…」』）：；~～—!?♡♥")
+#: Particles that close a sentence (还硬着呢！, 够了吧): never alone at the start of a line.
+FINAL_PARTICLES = frozenset("呢吧啊嘛呀啦哦哟呐嘞")
 #: Marks after which a line reads naturally.
 PAUSE_MARKS = frozenset("，、。！？；： …!?～~")
 
@@ -93,13 +95,25 @@ def paragraphs(text: str, verbatim: bool) -> list[str]:
 def segments(text: str) -> tuple[str, ...]:
     """Words with trailing punctuation glued on (a line never starts with ，。！？…)."""
     out: list[str] = []
-    for part in jieba.cut(text, HMM=True):
+    parts = list(jieba.cut(text, HMM=True))
+    for k, part in enumerate(parts):
         rest = part
         while rest and rest[0] in NO_LINE_START and out:
             out[-1] += rest[0]
             rest = rest[1:]
-        if rest:
-            out.append(rest)
+        if not rest:
+            continue
+        # A sentence-final particle ends its phrase (着|呢…！ → 着呢…！): like punctuation, it never
+        # starts a line. jieba cuts it off where NaturalLanguage kept 着呢, 了吧 whole.
+        following = parts[k + 1] if k + 1 < len(parts) else ""
+        if (
+            rest in FINAL_PARTICLES
+            and out
+            and (not following or following[0] in NO_LINE_START or following[0] in PAUSE_MARKS)
+        ):
+            out[-1] += rest
+            continue
+        out.append(rest)
     return tuple(out)
 
 
