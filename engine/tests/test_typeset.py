@@ -123,11 +123,14 @@ def test_rotation_turns_the_line() -> None:
 def test_a_see_through_face_does_not_show_its_outline_inside() -> None:
     from kutoon_engine.typeset.layout import Layout
 
-    style = Style("PingFangSC-Regular", (1.0, 1.0, 1.0, 0.5), (0.0, 0.0, 0.0, 1.0), 0.05)
-    img = _render(Layout(Rect(0, 0, 400, 200), 120, ["一"], style, 146))
-    row = img[100]  # through the middle of the stroke of 一
-    dark = (row.max(axis=1) < 60).sum()
-    assert dark < 40  # only the outline's outer edge is dark, not the whole stroke
+    def darkish(alpha: float) -> int:
+        style = Style("PingFangSC-Regular", (1.0, 1.0, 1.0, alpha), (0.0, 0.0, 0.0, 1.0), 0.05)
+        img = _render(Layout(Rect(0, 0, 400, 200), 120, ["国"], style, 146))
+        return int((img.max(axis=2) < 200).sum())
+
+    # White on white: only the outline's outer half shows. Had the face let the outline's inner
+    # half through, the translucent version would add a grey ring inside every stroke.
+    assert darkish(0.5) <= darkish(1.0) * 1.1 + 10
 
 
 def test_a_sentence_final_particle_never_starts_a_line() -> None:
