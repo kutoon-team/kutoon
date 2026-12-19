@@ -343,11 +343,11 @@ export function Editor() {
     setSelected(id);
     setTool("select");
   };
-  const tools: [Tool, string, string, boolean][] = [
-    ["select", "pointer", t("选择 V", "Select V"), true],
-    ["box", "box", t("画框 B", "Draw a box B"), !!doc?.detection],
-    ["brush", "brush", t("画笔修补 P", "Brush P"), !!doc?.detection || !!layout],
-    ["hand", "hand", t("抓手 H", "Pan H"), true],
+  const tools: [Tool, string, string, string, boolean][] = [
+    ["select", "pointer", t("选择", "Select"), "V", true],
+    ["box", "box", t("画框", "Draw a box"), "B", !!doc?.detection],
+    ["brush", "brush", t("画笔修补", "Brush"), "P", !!doc?.detection || !!layout],
+    ["hand", "hand", t("抓手（平移）", "Pan"), "H", true],
   ];
 
   if (!path) return null;
@@ -463,9 +463,13 @@ export function Editor() {
                 ) : (
                   <>
                     <div className="canvas-tools">
-                      {tools.map(([k, icon, label, enabled]) => (
-                        <button key={k} className={tool === k ? "on" : ""} title={label} disabled={!enabled} onClick={() => setTool(k)}>
+                      {tools.map(([k, icon, label, key, enabled]) => (
+                        <button key={k} className={tool === k ? "on" : ""} disabled={!enabled} onClick={() => setTool(k)} aria-label={`${label} ${key}`}>
                           <Icon name={icon} />
+                          <span className="tool-key">{key}</span>
+                          <span className="tool-tip">
+                            {label} <span className="kbd">{key}</span>
+                          </span>
                         </button>
                       ))}
                     </div>
@@ -480,7 +484,7 @@ export function Editor() {
           )}
           {doc?.detection &&
             (reviewing ? (
-              <ReviewInspector r={region} number={region ? numbers.get(region.id) : undefined} chapter={chapter} onNext={() => move(1)} />
+              <ReviewInspector r={region} number={region ? numbers.get(region.id) : undefined} chapter={chapter} />
             ) : (
               <Inspector r={region} number={region ? numbers.get(region.id) : undefined} chapter={chapter} onNext={() => move(1)} onPrev={() => move(-1)} onDelete={remove} work={sheetWork} />
             ))}

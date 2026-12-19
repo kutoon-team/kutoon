@@ -224,7 +224,7 @@ export function KindPicker({ kind, onPick }: { kind: Region["kind"]; onPick: (k:
   );
 }
 
-export function ReviewInspector({ r, number, chapter, onNext }: { r: Region | null; number?: number; chapter: ChapterApi; onNext: () => void }) {
+export function ReviewInspector({ r, number, chapter }: { r: Region | null; number?: number; chapter: ChapterApi }) {
   const t = useT();
   const pending = chapter.regions.filter((x) => x.review !== "confirmed").length;
   return (
@@ -254,10 +254,7 @@ export function ReviewInspector({ r, number, chapter, onNext }: { r: Region | nu
             <div className="row">
               <button
                 className="btn small"
-                onClick={() => {
-                  chapter.send([{ op: "update", id: r.id, review: "confirmed" }]);
-                  onNext();
-                }}
+                onClick={() => chapter.send([{ op: "update", id: r.id, review: "confirmed" }])}
               >
                 <Icon name="check" /> {t("确认", "Confirm")} <span className="kbd">⏎</span>
               </button>

@@ -442,3 +442,9 @@ textarea.ta.main { font-size: 15px; background: var(--panel); border-color: var(
 .kindpick button:hover:not(.on) { border-color: var(--k); color: var(--fg); }
 .kindpick button.on { background: var(--k); border-color: var(--k); color: #fff; font-weight: 600; box-shadow: 0 0 0 3px color-mix(in srgb, var(--k) 25%, transparent); }
 .kindpick button.on .kbd { color: #fff; border-color: rgba(255, 255, 255, 0.55); }
+.canvas-tools button { position: relative; }
+.tool-key { position: absolute; right: 2px; bottom: 1px; font-size: 9px; line-height: 10px; color: var(--muted); font-weight: 600; }
+.canvas-tools button.on .tool-key { color: var(--accent); }
+.tool-tip { display: none; position: absolute; left: calc(100% + 8px); top: 50%; transform: translateY(-50%); white-space: nowrap; background: var(--fg); color: var(--panel); font-size: 12px; padding: 3px 8px; border-radius: 5px; box-shadow: var(--shadow); align-items: center; gap: 6px; z-index: 10; }
+.tool-tip .kbd { color: var(--panel); border-color: color-mix(in srgb, var(--panel) 50%, transparent); }
+.canvas-tools button:hover:not(:disabled) .tool-tip { display: inline-flex; }
