@@ -11,7 +11,8 @@ import type { SeriesState } from "./contract/series_state";
 
 export const WINDOWS = navigator.userAgent.includes("Windows");
 export const ENGINE: string =
-  (window as unknown as { __KUTOON_ENGINE__?: string }).__KUTOON_ENGINE__ ?? (WINDOWS ? "http://engine.localhost" : "engine://localhost");
+  (import.meta.env.DEV ? (window as unknown as { __KUTOON_ENGINE__?: string }).__KUTOON_ENGINE__ : undefined) ??
+  (WINDOWS ? "http://engine.localhost" : "engine://localhost");
 
 export class EngineError extends Error {
   constructor(
