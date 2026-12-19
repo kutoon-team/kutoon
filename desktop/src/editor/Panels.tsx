@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { post } from "../api";
 import type { JobStatus } from "../contract/job_status";
 import { useT, type T } from "../i18n";
+import { useSfxDictionary } from "../pages/SfxDictionary";
 import { Icon, useToast } from "../ui";
 import { type ChapterApi, type Op, type Region, type Style } from "./chapter";
 
@@ -392,6 +393,34 @@ function CleanTab({ r, number, chapter }: { r: Region; number?: number; chapter:
   );
 }
 
+function SfxCandidates({ r, onPick }: { r: Region; onPick: (zh: string) => void }) {
+  const t = useT();
+  const { state, edit } = useSfxDictionary();
+  const word = (r.sfxReading || r.sfxRead || r.sourceText || "").replace(/[\s.…~!?！？]+/g, "");
+  if (!word) return null;
+  const found = (state?.entries ?? []).filter((e) => e.ko.replace(/[\s.…~!?！？]+/g, "") === word);
+  const current = (r.translation ?? "").trim();
+  const known = found.some((e) => e.zh === current);
+  return (
+    <Field label={t(`词表里的「${word}」`, `“${word}” in the dictionary`)} right={t("点选改译文", "Click to use")}>
+      <div className="cand">
+        {found.map((e) => (
+          <button key={e.zh} className={e.zh === current ? "on" : ""} title={e.meaning} onClick={() => onPick(e.zh)}>
+            {e.zh}
+            <small>{e.origin === "user" ? t("我加的", "mine") : t("内置", "built-in")}</small>
+          </button>
+        ))}
+        {!found.length && <span className="muted small">{t("词表里还没有", "Not in the dictionary yet")}</span>}
+      </div>
+      {current && !known && (
+        <button className="btn small" style={{ alignSelf: "flex-start" }} onClick={() => edit([{ op: "upsert", ko: word, zh: current, meaning: "" }])}>
+          {t(`记入词表：${word} → ${current}`, `Add: ${word} → ${current}`)}
+        </button>
+      )}
+    </Field>
+  );
+}
+
 function TextTab({ r, number, chapter }: { r: Region; number?: number; chapter: ChapterApi }) {
   const t = useT();
   const toast = useToast();
@@ -442,6 +471,7 @@ function TextTab({ r, number, chapter }: { r: Region; number?: number; chapter: 
           <TextField value={r.draftText ?? ""} placeholder={t("还没初译", "No draft yet")} onSave={(v) => update({ draftText: v })} />
         </Field>
       )}
+      {sfx && <SfxCandidates r={r} onPick={(zh) => update({ translation: zh })} />}
       <Field label={t("译文", "Translation")} right={r.translationEdited ? <span className="pill">{t("手改", "Edited")}</span> : r.polishChange ? <span className="pill accent">{t("润色", "Polished")}</span> : null}>
         <TextField main value={r.translation ?? ""} placeholder={t("还没翻译", "Not translated yet")} onSave={(v) => update({ translation: v })} />
       </Field>

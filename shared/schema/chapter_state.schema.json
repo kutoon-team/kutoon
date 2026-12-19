@@ -111,11 +111,17 @@
         }
       },
       "required": [
+        "schemaVersion",
         "revision",
         "layoutHash",
         "detection",
         "regions",
-        "suppressed"
+        "suppressed",
+        "reviewedAt",
+        "ocr",
+        "draft",
+        "polish",
+        "clean"
       ],
       "title": "ChapterRegions",
       "type": "object"
@@ -178,7 +184,10 @@
         "ranAt",
         "solid",
         "inpainted",
-        "folder"
+        "folder",
+        "patches",
+        "patchedAt",
+        "undoable"
       ],
       "title": "CleanInfo",
       "type": "object"
@@ -273,7 +282,8 @@
       "required": [
         "engine",
         "language",
-        "ranAt"
+        "ranAt",
+        "sfxReader"
       ],
       "title": "OcrInfo",
       "type": "object"
@@ -654,7 +664,30 @@
         "origin",
         "bubbleBox",
         "textBox",
-        "score"
+        "score",
+        "review",
+        "edited",
+        "sourceText",
+        "ocrConfidence",
+        "textEdited",
+        "sfxHint",
+        "draftText",
+        "draftSource",
+        "draftEdited",
+        "translation",
+        "translationEdited",
+        "sfxReading",
+        "sfxGuessed",
+        "sfxDirection",
+        "sfxStyle",
+        "cleanMethod",
+        "sfxTranslator",
+        "polishNote",
+        "polishMeaning",
+        "sfxRead",
+        "sfxReadRaw",
+        "typeset",
+        "polishChange"
       ],
       "title": "ReviewRegion",
       "type": "object"
@@ -987,6 +1020,22 @@
           "title": "Width"
         }
       },
+      "required": [
+        "font",
+        "size",
+        "color",
+        "opacity",
+        "direction",
+        "jitter",
+        "strokeColor",
+        "strokeWidth",
+        "rotation",
+        "offsetX",
+        "offsetY",
+        "lineSpacing",
+        "width",
+        "lines"
+      ],
       "title": "TypesetStyle",
       "type": "object"
     }

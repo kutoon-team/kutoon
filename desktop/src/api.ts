@@ -53,19 +53,8 @@ export async function follow(job: JobStatus, onProgress?: (job: JobStatus) => vo
   return current;
 }
 
-/** Fields the engine always sends (defaults in its schema make them optional in the contract). */
-export type Component = Required<Omit<ComponentInfo, "location">> & { location?: string | null };
-export interface Models {
-  models: Component[];
-  runtime: Component | null;
-  folder: string;
-}
-function component(c: ComponentInfo): Component {
-  return { state: "none", linked: false, source: "", files: [], needsRuntime: false, ...c } as Component;
-}
-function normalizeModels(m: ModelsState): Models {
-  return { models: m.models.map(component), runtime: m.runtime ? component(m.runtime) : null, folder: m.folder ?? "" };
-}
+export type Component = ComponentInfo;
+export type Models = ModelsState;
 
 /** A slice (or a band of it) lettered by the engine, as an image blob. */
 export async function renderSlice(path: string, index: number, extra?: { rows?: [number, number]; regions?: unknown[] }): Promise<Blob> {
@@ -83,10 +72,10 @@ export async function renderSlice(path: string, index: number, extra?: { rows?: 
 
 export const api = {
   hardware: () => get<HardwareState>("/system/hardware"),
-  models: () => get<ModelsState>("/models").then(normalizeModels),
+  models: () => get<ModelsState>("/models"),
   attachModel: (id: string, paths: string[], mode: "import" | "link") => post<JobStatus>("/models/attach", { id, paths, mode }),
   scanModels: (folder: string, mode: "import" | "link") => post<JobStatus>("/models/scan", { folder, mode }),
-  removeModel: (id: string) => post<ModelsState>("/models/remove", { id }).then(normalizeModels),
+  removeModel: (id: string) => post<ModelsState>("/models/remove", { id }),
   fonts: () => get<FontsState>("/fonts"),
   importFonts: (paths: string[]) => post<FontsState>("/fonts/import", { paths }),
   removeFont: (name: string) => post<FontsState>("/fonts/remove", { name }),

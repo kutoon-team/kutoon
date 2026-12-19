@@ -14,7 +14,13 @@ from pydantic.alias_generators import to_camel
 
 
 class WireModel(BaseModel):
-    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+        extra="forbid",
+        # What the engine sends always carries every field: the exported schema says so.
+        json_schema_serialization_defaults_required=True,
+    )
 
 
 class EngineStatus(StrEnum):

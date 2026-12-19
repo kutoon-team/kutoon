@@ -58,12 +58,12 @@ export interface GlossaryState {
  * `<series>/.comic_translate/glossary.json`: names and terms shared by every chapter of a series.
  */
 export interface Glossary {
-  addresses?: Addresses;
-  chapters?: Chapters;
-  characters?: Characters;
-  revision?: Revision;
-  schemaVersion?: Schemaversion;
-  terms?: Terms;
+  addresses: Addresses;
+  chapters: Chapters;
+  characters: Characters;
+  revision: Revision;
+  schemaVersion: Schemaversion;
+  terms: Terms;
 }
 /**
  * How one character addresses another in speech (Korean honorifics and kinship terms).
@@ -72,7 +72,7 @@ export interface GlossaryAddress {
   fromId: Fromid;
   id: Id;
   ko: Ko;
-  locked?: Locked;
+  locked: Locked;
   toId: Toid;
   zh: Zh;
 }
@@ -87,18 +87,18 @@ export interface Chapters {
  */
 export interface ChapterCheck {
   extractedAt: Extractedat;
-  minor?: MinorFlag;
-  minorEvidence?: Minorevidence;
-  minorWho?: Minorwho;
+  minor: MinorFlag;
+  minorEvidence: Minorevidence;
+  minorWho: Minorwho;
 }
 export interface GlossaryCharacter {
-  aliases?: Aliases;
-  firstChapter?: Firstchapter;
-  gender?: Gender;
+  aliases: Aliases;
+  firstChapter: Firstchapter;
+  gender: Gender;
   id: Id1;
   ko: Ko2;
-  locked?: Locked1;
-  role?: Role;
+  locked: Locked1;
+  role: Role;
   zh: Zh2;
 }
 export interface GlossaryAlias {
@@ -106,10 +106,10 @@ export interface GlossaryAlias {
   zh: Zh1;
 }
 export interface GlossaryTerm {
-  firstChapter?: Firstchapter1;
+  firstChapter: Firstchapter1;
   id: Id2;
   ko: Ko3;
-  locked?: Locked2;
-  type?: TermType;
+  locked: Locked2;
+  type: TermType;
   zh: Zh3;
 }

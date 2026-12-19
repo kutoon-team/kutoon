@@ -28,7 +28,10 @@
         }
       },
       "required": [
-        "find"
+        "find",
+        "replace",
+        "regex",
+        "enabled"
       ],
       "title": "ReplaceRule",
       "type": "object"
@@ -56,6 +59,11 @@
       "type": "integer"
     }
   },
+  "required": [
+    "schemaVersion",
+    "revision",
+    "rules"
+  ],
   "title": "SeriesRules",
   "type": "object"
 }

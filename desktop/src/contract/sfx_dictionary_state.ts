@@ -30,7 +30,7 @@ export interface SfxDictionaryState {
 }
 export interface SfxEntry {
   ko: Ko;
-  meaning?: Meaning;
-  origin?: SfxOrigin;
+  meaning: Meaning;
+  origin: SfxOrigin;
   zh: Zh;
 }

@@ -25,7 +25,10 @@
         }
       },
       "required": [
-        "extractedAt"
+        "extractedAt",
+        "minor",
+        "minorWho",
+        "minorEvidence"
       ],
       "title": "ChapterCheck",
       "type": "object"
@@ -85,6 +88,14 @@
           "type": "array"
         }
       },
+      "required": [
+        "schemaVersion",
+        "revision",
+        "characters",
+        "terms",
+        "addresses",
+        "chapters"
+      ],
       "title": "Glossary",
       "type": "object"
     },
@@ -125,7 +136,8 @@
         "fromId",
         "toId",
         "ko",
-        "zh"
+        "zh",
+        "locked"
       ],
       "title": "GlossaryAddress",
       "type": "object"
@@ -197,7 +209,12 @@
       "required": [
         "id",
         "ko",
-        "zh"
+        "zh",
+        "gender",
+        "role",
+        "aliases",
+        "firstChapter",
+        "locked"
       ],
       "title": "GlossaryCharacter",
       "type": "object"
@@ -235,7 +252,10 @@
       "required": [
         "id",
         "ko",
-        "zh"
+        "zh",
+        "type",
+        "firstChapter",
+        "locked"
       ],
       "title": "GlossaryTerm",
       "type": "object"

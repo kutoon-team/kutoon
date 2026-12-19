@@ -19,7 +19,9 @@ DEFAULT_OUT = Path(__file__).resolve().parents[3] / "shared" / "schema"
 def render() -> dict[str, str]:
     out: dict[str, str] = {}
     for stem, model in EXPORTED_MODELS.items():
-        schema = model.model_json_schema(by_alias=True, mode="serialization")
+        # Requests are what a client sends (defaults may be left out); the rest is what it receives.
+        mode = "validation" if stem.endswith("_request") else "serialization"
+        schema = model.model_json_schema(by_alias=True, mode=mode)
         out[f"{stem}.schema.json"] = json.dumps(schema, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
     return out
 

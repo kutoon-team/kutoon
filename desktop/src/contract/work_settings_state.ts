@@ -40,28 +40,28 @@ export interface WorkSettingsState {
  * `<series>/.comic_translate/work.json`: languages and lettering defaults of one work.
  */
 export interface WorkSettings {
-  revision?: Revision;
-  schemaVersion?: Schemaversion;
-  sourceLanguage?: Sourcelanguage;
-  targetLanguage?: Targetlanguage;
-  typesetDefaults?: TypesetDefaults;
+  revision: Revision;
+  schemaVersion: Schemaversion;
+  sourceLanguage: Sourcelanguage;
+  targetLanguage: Targetlanguage;
+  typesetDefaults: TypesetDefaults;
 }
 /**
  * Work-wide lettering defaults; a region's own adjustments win over these.
  */
 export interface TypesetDefaults {
-  caption?: CategoryDefaults;
-  dialogue?: CategoryDefaults;
-  sfx?: CategoryDefaults;
+  caption: CategoryDefaults;
+  dialogue: CategoryDefaults;
+  sfx: CategoryDefaults;
 }
 /**
  * Lettering defaults of one kind of text in a work; unset fields keep the built-in automatic values.
  */
 export interface CategoryDefaults {
-  lineSpacing?: Linespacing;
-  sizeRatio?: Sizeratio;
-  strokeColor?: Strokecolor;
-  strokeWidth?: Strokewidth;
+  lineSpacing: Linespacing;
+  sizeRatio: Sizeratio;
+  strokeColor: Strokecolor;
+  strokeWidth: Strokewidth;
 }
 export interface LanguageOption {
   code: Code;

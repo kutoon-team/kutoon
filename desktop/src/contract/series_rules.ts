@@ -15,16 +15,16 @@ export type Schemaversion = number;
  * `<series>/.comic_translate/rules.json`: replacement rules of one work, shared by its chapters.
  */
 export interface SeriesRules {
-  revision?: Revision;
-  rules?: Rules;
-  schemaVersion?: Schemaversion;
+  revision: Revision;
+  rules: Rules;
+  schemaVersion: Schemaversion;
 }
 /**
  * A find/replace applied to final translations (e.g. a catchphrase the user always renders one way).
  */
 export interface ReplaceRule {
-  enabled?: Enabled;
+  enabled: Enabled;
   find: Find;
-  regex?: Regex;
-  replace?: Replace;
+  regex: Regex;
+  replace: Replace;
 }

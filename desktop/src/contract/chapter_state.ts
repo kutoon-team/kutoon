@@ -298,26 +298,26 @@ export interface StripSlice {
  * `<chapter>/.comic_translate/regions.json`; regions are kept in reading order.
  */
 export interface ChapterRegions {
-  clean?: CleanInfo | null;
+  clean: CleanInfo | null;
   detection: DetectionInfo | null;
-  draft?: DraftInfo | null;
+  draft: DraftInfo | null;
   layoutHash: Layouthash;
-  ocr?: OcrInfo | null;
-  polish?: PolishInfo | null;
+  ocr: OcrInfo | null;
+  polish: PolishInfo | null;
   regions: Regions;
-  reviewedAt?: Reviewedat;
+  reviewedAt: Reviewedat;
   revision: Revision;
-  schemaVersion?: Schemaversion;
+  schemaVersion: Schemaversion;
   suppressed: Suppressed;
 }
 export interface CleanInfo {
   folder: Folder;
   inpainted: Inpainted;
-  patchedAt?: Patchedat;
-  patches?: Patches;
+  patchedAt: Patchedat;
+  patches: Patches;
   ranAt: Ranat;
   solid: Solid;
-  undoable?: Undoable;
+  undoable: Undoable;
 }
 export interface DetectionInfo {
   model: Model;
@@ -334,7 +334,7 @@ export interface OcrInfo {
   engine: Engine;
   language: Language;
   ranAt: Ranat3;
-  sfxReader?: Sfxreader;
+  sfxReader: Sfxreader;
 }
 export interface PolishInfo {
   failed: Failed1;
@@ -344,54 +344,54 @@ export interface PolishInfo {
 }
 export interface ReviewRegion {
   bubbleBox: Bubblebox;
-  cleanMethod?: Cleanmethod;
-  draftEdited?: Draftedited;
-  draftSource?: Draftsource;
-  draftText?: Drafttext;
-  edited?: Edited;
+  cleanMethod: Cleanmethod;
+  draftEdited: Draftedited;
+  draftSource: Draftsource;
+  draftText: Drafttext;
+  edited: Edited;
   id: Id;
   kind: RegionKind;
-  ocrConfidence?: Ocrconfidence;
+  ocrConfidence: Ocrconfidence;
   origin: RegionOrigin;
-  polishChange?: Polishchange;
-  polishMeaning?: Polishmeaning;
-  polishNote?: Polishnote;
-  review?: ReviewState;
+  polishChange: Polishchange;
+  polishMeaning: Polishmeaning;
+  polishNote: Polishnote;
+  review: ReviewState;
   score: Score;
-  sfxDirection?: Sfxdirection;
-  sfxGuessed?: Sfxguessed;
-  sfxHint?: Sfxhint;
-  sfxRead?: Sfxread;
-  sfxReadRaw?: Sfxreadraw;
-  sfxReading?: Sfxreading;
-  sfxStyle?: Sfxstyle;
-  sfxTranslator?: Sfxtranslator;
-  sourceText?: Sourcetext;
+  sfxDirection: Sfxdirection;
+  sfxGuessed: Sfxguessed;
+  sfxHint: Sfxhint;
+  sfxRead: Sfxread;
+  sfxReadRaw: Sfxreadraw;
+  sfxReading: Sfxreading;
+  sfxStyle: Sfxstyle;
+  sfxTranslator: Sfxtranslator;
+  sourceText: Sourcetext;
   textBox: Textbox;
-  textEdited?: Textedited;
-  translation?: Translation;
-  translationEdited?: Translationedited;
+  textEdited: Textedited;
+  translation: Translation;
+  translationEdited: Translationedited;
   /**
    * Manual lettering adjustments (font, size, colour…).
    */
-  typeset?: TypesetStyle | null;
+  typeset: TypesetStyle | null;
 }
 /**
  * Manual lettering adjustments for one region (set in the 译图 view); unset fields stay automatic.
  */
 export interface TypesetStyle {
-  color?: Color;
-  direction?: Direction;
-  font?: Font;
-  jitter?: Jitter;
-  lineSpacing?: Linespacing;
-  lines?: Lines;
-  offsetX?: Offsetx;
-  offsetY?: Offsety1;
-  opacity?: Opacity;
-  rotation?: Rotation;
-  size?: Size;
-  strokeColor?: Strokecolor;
-  strokeWidth?: Strokewidth;
-  width?: Width2;
+  color: Color;
+  direction: Direction;
+  font: Font;
+  jitter: Jitter;
+  lineSpacing: Linespacing;
+  lines: Lines;
+  offsetX: Offsetx;
+  offsetY: Offsety1;
+  opacity: Opacity;
+  rotation: Rotation;
+  size: Size;
+  strokeColor: Strokecolor;
+  strokeWidth: Strokewidth;
+  width: Width2;
 }

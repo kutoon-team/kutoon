@@ -37,7 +37,7 @@ export type Tier = "high" | "standard" | "light";
 export interface HardwareState {
   arch: Arch;
   cpu: Cpu;
-  draftModel?: Draftmodel;
+  draftModel: Draftmodel;
   gpu: GpuInfo | null;
   localDraft: Localdraft;
   localRedraw: Localredraw;

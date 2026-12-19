@@ -8,11 +8,14 @@ import type { ChapterSummary } from "../contract/series_state";
 
 export type Region = ReviewRegion;
 export type Layout = StripLayout;
-export type Style = TypesetStyle;
+/** Manual lettering as the editor handles it: only the fields set by hand. */
+export type Style = Partial<TypesetStyle>;
+/** A region the editor creates (the engine fills in the rest). */
+export type NewRegion = Pick<Region, "id" | "kind" | "origin" | "bubbleBox" | "textBox" | "score"> & Partial<Region>;
 export type Box = [number, number, number, number];
 
 export type Op =
-  | { op: "create"; region: Region }
+  | { op: "create"; region: Region | NewRegion }
   | { op: "delete"; id: string }
   | ({ op: "update"; id: string } & Partial<{
       kind: Region["kind"];
@@ -26,7 +29,7 @@ export type Op =
       draftText: string;
       translation: string;
       sfxReading: string;
-      typeset: Style | null;
+      typeset: Style;
       clearTypeset: boolean;
     }>);
 
@@ -67,7 +70,7 @@ function inverse(before: Region | undefined, op: Op): Op | null {
 function applyLocally(regions: Region[], ops: Op[]): Region[] {
   let out = regions;
   for (const op of ops) {
-    if (op.op === "create") out = [...out, op.region];
+    if (op.op === "create") out = [...out, op.region as Region];
     else if (op.op === "delete") out = out.filter((r) => r.id !== op.id);
     else
       out = out.map((r) => {

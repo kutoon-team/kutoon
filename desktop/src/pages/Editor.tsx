@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { applyStroke, BrushBar, BrushLayer, type BrushSettings } from "../editor/Brush";
 import { Canvas, type Tool, type View } from "../editor/Canvas";
+import { FindReplace } from "../editor/FindReplace";
 import { currentStep, STEPS, useChapter, type ChapterApi, type Step } from "../editor/chapter";
 import { Inspector, RegionList, ReviewInspector } from "../editor/Panels";
 import { useT, type T } from "../i18n";
@@ -76,6 +77,7 @@ export function Editor() {
   const [peek, setPeek] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [tool, setTool] = useState<Tool>("select");
+  const [finding, setFinding] = useState(false);
   const [brush, setBrush] = useState<BrushSettings>({ mode: "smart", radius: 20, color: "#FFFFFF" });
 
   const now = currentStep(summary, doc, settings.draftBackend === "none");
@@ -121,6 +123,11 @@ export function Editor() {
       if (mod && e.key === "Enter") {
         e.preventDefault();
         if (!chapter.running && !blocked) run(now);
+        return;
+      }
+      if (mod && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        setFinding(true);
         return;
       }
       if (typing(e)) return;
@@ -222,6 +229,9 @@ export function Editor() {
           <button className="btn ghost icon" title={t("重做 ⇧⌘Z", "Redo ⇧⌘Z")} disabled={!chapter.canRedo} onClick={chapter.redo}>
             <Icon name="redo" />
           </button>
+          <button className="btn" disabled={!doc?.detection} onClick={() => setFinding(true)}>
+            <Icon name="search" /> {t("查找替换", "Find")}
+          </button>
         </div>
         {chapter.error && (
           <div className="banner">
@@ -306,6 +316,7 @@ export function Editor() {
             ))}
         </div>
         <StatusBar chapter={chapter} />
+        {finding && <FindReplace chapter={chapter} work={work} title={summary?.title ?? basename(path)} onClose={() => setFinding(false)} onSelect={setSelected} />}
       </div>
     </>
   );

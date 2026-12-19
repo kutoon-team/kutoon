@@ -23,5 +23,5 @@ export interface ErrorResponse {
 export interface ErrorBody {
   code: ErrorCode;
   message: Message;
-  retryable?: Retryable;
+  retryable: Retryable;
 }

@@ -31,7 +31,9 @@
       },
       "required": [
         "ko",
-        "zh"
+        "zh",
+        "meaning",
+        "origin"
       ],
       "title": "SfxEntry",
       "type": "object"

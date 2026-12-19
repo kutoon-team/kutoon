@@ -18,7 +18,8 @@
       },
       "required": [
         "code",
-        "message"
+        "message",
+        "retryable"
       ],
       "title": "ErrorBody",
       "type": "object"
@@ -116,7 +117,8 @@
     "state",
     "stage",
     "done",
-    "total"
+    "total",
+    "error"
   ],
   "title": "JobStatus",
   "type": "object"

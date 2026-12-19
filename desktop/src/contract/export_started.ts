@@ -38,7 +38,7 @@ export interface ExportStarted {
 }
 export interface JobStatus {
   done: Done;
-  error?: ErrorBody | null;
+  error: ErrorBody | null;
   id: Id;
   kind: Kind;
   path: Path;
@@ -49,5 +49,5 @@ export interface JobStatus {
 export interface ErrorBody {
   code: ErrorCode;
   message: Message;
-  retryable?: Retryable;
+  retryable: Retryable;
 }

@@ -60,12 +60,12 @@ export type Title = string;
 export type Models = ComponentInfo[];
 
 export interface ModelsState {
-  folder?: Folder;
+  folder: Folder;
   models: Models;
   /**
    * llama.cpp, when a model on this platform needs it.
    */
-  runtime?: ComponentInfo | null;
+  runtime: ComponentInfo | null;
 }
 /**
  * A model (or the llama.cpp runtime) the user downloads, then imports or links.
@@ -75,17 +75,17 @@ export interface ModelsState {
  */
 export interface ComponentInfo {
   description: Description;
-  files?: Files;
+  files: Files;
   id: Id;
   installed: Installed;
   license: License;
-  linked?: Linked;
-  location?: Location;
-  needsRuntime?: Needsruntime;
+  linked: Linked;
+  location: Location;
+  needsRuntime: Needsruntime;
   optional: Optional;
   size: Size1;
-  source?: Source;
-  state?: State;
+  source: Source;
+  state: State;
   supported: Supported;
   title: Title;
 }

@@ -111,7 +111,8 @@
     "tier",
     "reasons",
     "localDraft",
-    "localRedraw"
+    "localRedraw",
+    "draftModel"
   ],
   "title": "HardwareState",
   "type": "object"
