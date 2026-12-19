@@ -179,7 +179,11 @@ class ReviewRegion(WireModel):
     ocr_confidence: float | None = Field(None, description="Lowest line confidence from OCR; null if typed or not run.")
     text_edited: bool = Field(False, description="A person corrected the source text: OCR never overwrites it.")
     sfx_hint: bool = Field(
-        False, description="OCR suggests this free-text region is a sound effect; pending a decision."
+        False,
+        description="OCR suggests this region is a sound effect; pending a decision (it letters as its kind).",
+    )
+    sfx_hint_reason: Literal["short", "unread"] | None = Field(
+        None, description="Why: short = free text with ≤4 syllables read; unread = a bubble with nothing read."
     )
     draft_text: str | None = Field(None, description="Local machine draft (Hy-MT2), input of the polish step.")
     draft_source: str | None = Field(None, description="Source text the draft was made from (stale if it changed).")

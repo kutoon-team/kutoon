@@ -104,7 +104,7 @@ def _chapter(tmp_path: Path, gemini):
     layout, now = service.layout(str(raw)), datetime.now(UTC)
     regions = [
         _r("a", RegionKind.BUBBLE, "미도 씨…"),
-        _r("c", RegionKind.TEXT, "저벽", sfx_hint=True),
+        _r("c", RegionKind.SFX, "저벽"),
         _r("d", RegionKind.SFX, None).model_copy(update={"text_box": [0, 200, 200, 300]}),
         _r("e", RegionKind.SFX, "쾅", translation="人工", translation_edited=True),
     ]

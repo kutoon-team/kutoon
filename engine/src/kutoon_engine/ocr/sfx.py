@@ -16,11 +16,46 @@ from kutoon_engine.schemas import RegionKind
 MAX_SFX_SYLLABLES = 4
 
 
-def looks_like_sfx(kind: RegionKind, text: str | None) -> bool:
+def sfx_hint_reason(kind: RegionKind, text: str | None) -> str | None:
+    """Why a region may be a sound effect ("short" / "unread"), or None."""
     if kind is RegionKind.TEXT:
-        return hangul_count(text) <= MAX_SFX_SYLLABLES
+        return "short" if hangul_count(text) <= MAX_SFX_SYLLABLES else None
     if kind is RegionKind.BUBBLE:
         # Short dialogue ("하아…") stays dialogue; only a bubble with nothing readable is suspect
         # (on the sample: stylized "항", "아야—!" detected as bubbles).
-        return text is None
-    return False  # SFX: already decided
+        return "unread" if text is None else None
+    return None  # SFX: already decided
+
+
+def looks_like_sfx(kind: RegionKind, text: str | None) -> bool:
+    return sfx_hint_reason(kind, text) is not None
+
+
+def settle_hints(regions: list, names: set[str], in_dictionary) -> list:
+    """Suggestions checked against what is known: a character's name or a term is not a sound
+    effect (a caller's name on a phone screen, 이건율); a word of the SFX dictionary is one."""
+    out = []
+    for r in regions:
+        if r.sfx_hint and r.kind is not RegionKind.SFX:
+            word = letters(r.source_text)
+            if word and word in names:
+                r = r.model_copy(update={"sfx_hint": False, "sfx_hint_reason": None})
+            elif word and in_dictionary(r.source_text or ""):
+                r = r.model_copy(update={"kind": RegionKind.SFX, "sfx_hint": False, "sfx_hint_reason": None})
+        out.append(r)
+    return out
+
+
+def letters(text: str | None) -> str:
+    """Only the Hangul and CJK letters of a text (spaces, dots and marks dropped)."""
+    return "".join(c for c in (text or "") if "\uac00" <= c <= "\ud7a3" or "\u4e00" <= c <= "\u9fff")
+
+
+def glossary_names(glossary) -> set[str]:
+    """The source spellings of a work's characters (and their aliases) and terms."""
+    names = set()
+    for c in glossary.characters:
+        names.add(letters(c.ko))
+        names.update(letters(a.ko) for a in c.aliases)
+    names.update(letters(t.ko) for t in glossary.terms)
+    return {n for n in names if n}

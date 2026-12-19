@@ -429,9 +429,26 @@
         },
         "sfxHint": {
           "default": false,
-          "description": "OCR suggests this free-text region is a sound effect; pending a decision.",
+          "description": "OCR suggests this region is a sound effect; pending a decision (it letters as its kind).",
           "title": "Sfxhint",
           "type": "boolean"
+        },
+        "sfxHintReason": {
+          "anyOf": [
+            {
+              "enum": [
+                "short",
+                "unread"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why: short = free text with ≤4 syllables read; unread = a bubble with nothing read.",
+          "title": "Sfxhintreason"
         },
         "sfxRead": {
           "anyOf": [

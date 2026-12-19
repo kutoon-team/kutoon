@@ -64,6 +64,7 @@
         "ocrConfidence": null,
         "textEdited": false,
         "sfxHint": false,
+        "sfxHintReason": null,
         "draftText": null,
         "draftSource": null,
         "draftEdited": false,

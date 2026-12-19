@@ -65,12 +65,12 @@ def _r(n: int, kind: RegionKind, text: str | None, hint: bool = False) -> Review
 def test_chapter_lines_keep_numbers_and_skip_sfx_noise() -> None:
     regions = [
         _r(1, RegionKind.BUBBLE, "미도 씨,\n괜찮아?"),
-        _r(2, RegionKind.TEXT, "문결…", hint=True),  # unreadable SFX guess
+        _r(2, RegionKind.TEXT, "이건율", hint=True),  # a suggested SFX may be a name (a caller's)
         _r(3, RegionKind.SFX, "저벅"),
         _r(4, RegionKind.TEXT, "원작 김살구"),
         _r(5, RegionKind.BUBBLE, "YoloK"),  # no Hangul
     ]
-    assert chapter_lines(regions) == ["[1]（对白）미도 씨, 괜찮아?", "[4]（文字）원작 김살구"]
+    assert chapter_lines(regions) == ["[1]（对白）미도 씨, 괜찮아?", "[2]（文字）이건율", "[4]（文字）원작 김살구"]
 
 
 def test_merge_adds_new_and_never_touches_locked() -> None:

@@ -41,7 +41,9 @@ class FakeLama:
 def test_scope_only_regions_that_get_new_text() -> None:
     assert needs_clean(_region("a", RegionKind.BUBBLE, [0, 0, 100, 100]))
     assert not needs_clean(_region("b", RegionKind.TEXT, [0, 0, 100, 100], translation=None))
-    assert needs_clean(_region("c", RegionKind.TEXT, [0, 0, 100, 100], translation=None, sfx_hint=True))
+    assert needs_clean(_region("c", RegionKind.SFX, [0, 0, 100, 100], translation=None))
+    # A suggested SFX is its kind until confirmed: nothing to letter, nothing erased.
+    assert not needs_clean(_region("h", RegionKind.TEXT, [0, 0, 100, 100], translation=None, sfx_hint=True))
 
 
 def test_white_bubble_is_filled_and_art_text_goes_to_lama_across_slices(tmp_path: Path) -> None:
@@ -62,7 +64,7 @@ def test_white_bubble_is_filled_and_art_text_goes_to_lama_across_slices(tmp_path
 
     regions = [
         _region("bubble", RegionKind.BUBBLE, [50, 50, 350, 250]),
-        _region("sfx", RegionKind.TEXT, [100, 450, 300, 560], sfx_hint=True),
+        _region("sfx", RegionKind.SFX, [100, 450, 300, 560]),
         _region("misdetection", RegionKind.TEXT, [10, 700, 60, 760], translation=None),
     ]
     FakeLama.calls = 0
@@ -232,7 +234,7 @@ def _sfx_page(tmp_path: Path):
     layout = build_layout(tmp_path)
     regions = [
         _region("bubble", RegionKind.BUBBLE, [50, 50, 350, 200]),
-        _region("sfx", RegionKind.TEXT, [100, 310, 300, 440], sfx_hint=True),
+        _region("sfx", RegionKind.SFX, [100, 310, 300, 440]),
     ]
     return layout, regions
 

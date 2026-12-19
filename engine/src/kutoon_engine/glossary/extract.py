@@ -74,11 +74,12 @@ _HANGUL = re.compile(r"[가-힣]")
 
 
 def chapter_lines(regions: list[ReviewRegion]) -> list[str]:
-    """Numbered source lines in reading order; unreadable SFX guesses carry no names and are left out."""
+    """Numbered source lines in reading order (sound effects carry no names and are left out; a
+    suggested one may be a name, as a caller's on a phone screen, so it is kept)."""
     lines = []
     for number, region in enumerate(regions, 1):
         text = (region.source_text or "").strip()
-        if not text or region.kind is RegionKind.SFX or region.sfx_hint or not _HANGUL.search(text):
+        if not text or region.kind is RegionKind.SFX or not _HANGUL.search(text):
             continue
         lines.append(f"[{number}]（{_KIND_LABEL[region.kind]}）" + text.replace("\n", " "))
     return lines

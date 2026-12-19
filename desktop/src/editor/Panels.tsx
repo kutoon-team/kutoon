@@ -13,10 +13,18 @@ export function kindName(kind: Region["kind"], t: T): string {
   return { bubble: t("对白", "Dialogue"), text: t("旁白", "Caption"), sfx: t("拟声词", "SFX") }[kind];
 }
 
-/** Why a region wants a person's look, if it does. */
-export function attention(r: Region, reviewing: boolean, t: T): [string, string] | null {
+/** Why OCR suggested a region may be a sound effect. */
+export function hintReason(r: Region, t: T): string {
+  // Older suggestions carry no reason: a bubble was suggested only when nothing was read.
+  if (r.sfxHintReason === "unread" || (!r.sfxHintReason && r.kind === "bubble")) return t("对白框里没识别出文字", "Nothing could be read in this bubble");
+  const n = [...(r.sourceText ?? "")].filter((c) => c >= "\uac00" && c <= "\ud7a3").length;
+  return t(`框外文字，只识别出 ${n} 个字（≤4 个字的多半是拟声词）`, `Free text with only ${n} syllables read`);
+}
+
+/** Why a region wants a person's look, if it does (tone, label, details). */
+export function attention(r: Region, reviewing: boolean, t: T): [string, string, string?] | null {
   if (reviewing) return r.review !== "confirmed" ? ["amber", t("待确认", "To confirm")] : null;
-  if (r.sfxHint) return ["amber", t("疑似拟声", "Maybe SFX")];
+  if (r.sfxHint) return ["amber", t("疑似拟声", "Maybe SFX"), hintReason(r, t)];
   if (r.kind === "sfx" && (r.sfxGuessed || !r.translation)) return ["amber", t("待确认", "To confirm")];
   if (r.polishNote) return ["warn", t("有提示", "Note")];
   if (r.translationEdited) return ["", t("手改", "Edited")];
@@ -35,6 +43,7 @@ export function RegionList({
   collapsed,
   onCollapse,
   onAdd,
+  onSettleHints,
 }: {
   regions: Region[];
   numbers: Map<string, number>;
@@ -44,6 +53,8 @@ export function RegionList({
   collapsed: boolean;
   onCollapse: (c: boolean) => void;
   onAdd?: () => void;
+  /** Decide every suggested SFX at once (true: they are SFX). */
+  onSettleHints?: (sfx: boolean) => void;
 }) {
   const t = useT();
   const [filter, setFilter] = useState<Filter>("all");
@@ -120,6 +131,17 @@ export function RegionList({
           ))}
         </div>
       </div>
+      {filter === "attention" && !reviewing && onSettleHints && regions.some((r) => r.sfxHint) && (
+        <div className="bulk">
+          <span className="muted small">{t(`${regions.filter((r) => r.sfxHint).length} 个疑似拟声词：`, `${regions.filter((r) => r.sfxHint).length} suggested SFX:`)}</span>
+          <button className="btn small" onClick={() => onSettleHints(true)}>
+            {t("全部是", "All are")}
+          </button>
+          <button className="btn small ghost" onClick={() => onSettleHints(false)}>
+            {t("全部不是", "None are")}
+          </button>
+        </div>
+      )}
       <div className="regions" ref={list}>
         {shown.map((r) => {
           const tag = attention(r, reviewing, t);
@@ -130,7 +152,7 @@ export function RegionList({
                 <i className={`kind k-${r.kind}`} />
                 {reviewing ? kindName(r.kind, t) : r.sourceText?.replace(/\n/g, " ") || <span className="muted">{kindName(r.kind, t)}</span>}
               </div>
-              <span className="tag">{tag && <span className={`pill ${tag[0]}`}>{tag[1]}</span>}</span>
+              <span className="tag">{tag && <span className={`pill ${tag[0]}`} title={tag[2]}>{tag[1]}</span>}</span>
               <div className="tr ellipsis">
                 {reviewing ? <span className="muted">{r.sourceText?.replace(/\n/g, " ") ?? (r.origin === "manual" ? t("手动画的框", "Drawn by hand") : `${t("置信", "score")} ${r.score?.toFixed(2) ?? "—"}`)}</span> : r.translation?.replace(/\n/g, " ") || <span className="muted">—</span>}
               </div>
@@ -539,16 +561,7 @@ function TextTab({ r, number, chapter }: { r: Region; number?: number; chapter: 
       <div className="insp-head">
         <b>#{number}</b>
         <span className="pill info">{kindName(r.kind, t)}</span>
-        {r.sfxHint && (
-          <>
-            <button className="btn small" onClick={() => update({ kind: "sfx", sfxHint: false })}>
-              {t("改为拟声词", "Make it SFX")}
-            </button>
-            <button className="btn small ghost" onClick={() => update({ sfxHint: false })}>
-              {t("不是拟声词", "Not SFX")}
-            </button>
-          </>
-        )}
+
       </div>
       <Field label={t("原文", "Source")} right={r.ocrConfidence != null ? t(`识别置信 ${r.ocrConfidence.toFixed(2)}`, `OCR ${r.ocrConfidence.toFixed(2)}`) : r.textEdited ? t("手改", "edited") : ""}>
         <TextField value={r.sourceText ?? ""} placeholder={t("还没识别", "Not read yet")} onSave={(v) => update({ sourceText: v })} />
@@ -582,6 +595,25 @@ function TextTab({ r, number, chapter }: { r: Region; number?: number; chapter: 
         <Field label={t("初译", "Draft")} right={r.draftEdited ? t("手改", "edited") : ""}>
           <TextField value={r.draftText ?? ""} placeholder={t("还没初译", "No draft yet")} onSave={(v) => update({ draftText: v })} />
         </Field>
+      )}
+      {r.sfxHint && (
+        <div className="note amber col">
+          <span>
+            <b>{t("疑似拟声词：", "Maybe an SFX: ")}</b>
+            {hintReason(r, t)}
+            {t("。确认之前按", ". Until you decide it is lettered as ")}
+            {kindName(r.kind, t)}
+            {t("翻译和排字。", ".")}
+          </span>
+          <div className="row">
+            <button className="btn small" onClick={() => update({ kind: "sfx", sfxHint: false })}>
+              {t("是拟声词", "It is an SFX")}
+            </button>
+            <button className="btn small" onClick={() => update({ sfxHint: false })}>
+              {t(`不是，按${kindName(r.kind, t)}`, `No, keep it as ${kindName(r.kind, t)}`)}
+            </button>
+          </div>
+        </div>
       )}
       {sfx && <SfxCandidates r={r} onPick={(zh) => update({ translation: zh })} />}
       <Field label={t("译文", "Translation")} right={r.translationEdited ? <span className="pill">{t("手改", "Edited")}</span> : r.polishChange ? <span className="pill accent">{t("润色", "Polished")}</span> : null}>

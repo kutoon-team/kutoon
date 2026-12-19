@@ -62,7 +62,8 @@ export function rulesOf(d: TypesetDefaults | null | undefined): LetteringRules {
   return { ...DEFAULT_RULES, ...(d?.rules ?? {}) };
 }
 
-const isSfx = (r: Region) => r.kind === "sfx" || !!r.sfxHint || r.sfxReading != null;
+// As the engine: only SFX regions (a suggested one letters as its kind until confirmed).
+const isSfx = (r: Region) => r.kind === "sfx";
 
 /** The style a region letters with (its own, else its kind's default). */
 export function styleIdOf(d: TypesetDefaults | null | undefined, r: Region): string {

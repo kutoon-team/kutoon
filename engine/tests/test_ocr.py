@@ -235,3 +235,29 @@ def test_handwritten_dialogue_becomes_source_text(chapter: Path) -> None:
     assert by_id["sfx?"]["sourceText"] == "그러니까 잠도 잘 오고…" and not by_id["sfx?"]["sfxHint"]
     assert by_id["sfx?"]["sfxRead"] is None
     assert by_id["sfx"]["sfxRead"] == "그러니까 잠도 잘 오고…", "real SFX regions keep the reading as a hint"
+
+
+def test_suggestions_are_checked_against_names_and_the_sfx_dictionary() -> None:
+    from kutoon_engine.ocr.sfx import settle_hints, sfx_hint_reason
+    from kutoon_engine.schemas import RegionOrigin, ReviewRegion
+
+    def region(rid: str, text: str) -> ReviewRegion:
+        return ReviewRegion(
+            id=rid,
+            kind=RegionKind.TEXT,
+            origin=RegionOrigin.AUTO,
+            bubble_box=None,
+            text_box=[0, 0, 9, 9],
+            score=0.9,
+            source_text=text,
+            sfx_hint=True,
+            sfx_hint_reason=sfx_hint_reason(RegionKind.TEXT, text),
+        )
+
+    assert sfx_hint_reason(RegionKind.TEXT, "이건율") == "short"
+    assert sfx_hint_reason(RegionKind.BUBBLE, None) == "unread"
+    name, word, other = region("n", "이건율"), region("w", "쾅!!"), region("o", "흐읍")
+    settled = settle_hints([name, word, other], {"이건율"}, lambda text: text.startswith("쾅"))
+    assert not settled[0].sfx_hint and settled[0].kind is RegionKind.TEXT  # a caller's name, not a sound
+    assert settled[1].kind is RegionKind.SFX and not settled[1].sfx_hint  # a dictionary word: an SFX
+    assert settled[2].sfx_hint and settled[2].sfx_hint_reason == "short"  # still for a person to decide

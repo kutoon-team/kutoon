@@ -36,7 +36,9 @@ _GENDER_ZH = {"m": "男", "f": "女"}
 
 
 def is_sfx(region: ReviewRegion) -> bool:
-    return region.kind is RegionKind.SFX or region.sfx_hint
+    """A sound effect: only once a person (or the SFX dictionary) made it one; a suggestion
+    (`sfx_hint`) is translated as its kind until then."""
+    return region.kind is RegionKind.SFX
 
 
 def needs_polish(region: ReviewRegion) -> bool:

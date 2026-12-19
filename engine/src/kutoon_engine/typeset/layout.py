@@ -89,7 +89,8 @@ SFX_ACTION_JITTER = 0.3
 
 
 def is_sfx(region) -> bool:
-    return region.kind.value == "sfx" or region.sfx_hint or region.sfx_reading is not None
+    """Lettered as a sound effect: SFX regions only (a suggestion letters as its kind)."""
+    return region.kind.value == "sfx"
 
 
 def _legacy_area(region) -> Rect:
@@ -104,12 +105,7 @@ def _legacy_area(region) -> Rect:
 
 def text_frame(region) -> tuple[Rect, str]:
     """Where text may go and its outline: the ellipse inside a bubble, else the text box."""
-    if (
-        region.kind.value == "bubble"
-        and region.bubble_box is not None
-        and region.sfx_reading is None
-        and not region.sfx_hint
-    ):
+    if region.kind.value == "bubble" and region.bubble_box is not None:
         bubble = Rect.from_box(region.bubble_box)
         return bubble.inset(bubble.w * BUBBLE_MARGIN, bubble.h * BUBBLE_MARGIN), ELLIPSE
     return _legacy_area(region), RECT

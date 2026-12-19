@@ -55,7 +55,7 @@ def discover(root: Path) -> list[Path]:
 
 
 def _is_sfx(r) -> bool:
-    return r.kind is RegionKind.SFX or r.sfx_hint or r.sfx_reading is not None or r.sfx_read is not None
+    return r.kind is RegionKind.SFX
 
 
 def summarize(root: Path, chapter: Path, glossaries: GlossaryStore, target: str = "zh-Hans") -> ChapterSummary:
@@ -77,7 +77,8 @@ def summarize(root: Path, chapter: Path, glossaries: GlossaryStore, target: str 
     pending = sum(
         1
         for r in regions
-        if _is_sfx(r) and not r.translation_edited and (r.sfx_guessed or r.translation is None or r.polish_note)
+        if (_is_sfx(r) and not r.translation_edited and (r.sfx_guessed or r.translation is None or r.polish_note))
+        or r.sfx_hint  # a suggestion waits for a person's decision
     )
     return ChapterSummary(
         path=str(chapter),

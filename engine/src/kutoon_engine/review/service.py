@@ -27,7 +27,8 @@ from kutoon_engine.language import SOURCES, convert, convert_any
 from kutoon_engine.llm import ChatClient, LLMRejected, LLMUnavailable, deepseek_client, polish_client
 from kutoon_engine.llm.gemini import SfxAnswer
 from kutoon_engine.llm.online import online_client
-from kutoon_engine.ocr import looks_like_sfx, recognize_region, system_recognizer
+from kutoon_engine.ocr import recognize_region, system_recognizer
+from kutoon_engine.ocr.sfx import glossary_names, settle_hints, sfx_hint_reason
 from kutoon_engine.ocr.vision import ENGINE_NAME as OCR_ENGINE
 from kutoon_engine.ocr.vision import Recognizer, VisionUnavailable
 from kutoon_engine.ocr.windows import WindowsOcrUnavailable
@@ -406,12 +407,12 @@ class ChapterService:
             reader = StripReader(layout)
             snapshot = self.store.load(layout)
             todo = [r for r in snapshot.regions if r.kind is not RegionKind.SFX and not r.text_edited]
-            results: dict[str, tuple[str | None, float | None, bool]] = {}
+            results: dict[str, tuple[str | None, float | None, str | None]] = {}  # text, confidence, hint
             with self._accurate_ocr(source, self._get_recognizer(source.vision), ctx) as recognizer:
                 for i, region in enumerate(todo, 1):
                     ctx.progress("ocr", i - 1, len(todo))
                     text, confidence = recognize_region(recognizer, reader, region)
-                    results[region.id] = (text, confidence, looks_like_sfx(region.kind, text))
+                    results[region.id] = (text, confidence, sfx_hint_reason(region.kind, text))
 
             # Hand-drawn SFX: Vision misses them, the handwriting model reads them (as a hint).
             sfx = [
@@ -450,16 +451,24 @@ class ChapterService:
                 regions = []
                 for r in doc.regions:
                     if r.id in results and not r.text_edited and r.kind is not RegionKind.SFX:
-                        text, confidence, hint = results[r.id]
+                        text, confidence, reason = results[r.id]
                         if r.id in handwritten:
                             text, confidence = handwritten[r.id], None
-                            hint = looks_like_sfx(r.kind, text)
-                        r = r.model_copy(update={"source_text": text, "ocr_confidence": confidence, "sfx_hint": hint})
+                            reason = sfx_hint_reason(r.kind, text)
+                        r = r.model_copy(
+                            update={
+                                "source_text": text,
+                                "ocr_confidence": confidence,
+                                "sfx_hint": reason is not None,
+                                "sfx_hint_reason": reason,
+                            }
+                        )
                     if r.id in readings:
                         raw = readings[r.id]
                         snapped = self.sfx.snap(source.code, raw)
                         r = r.model_copy(update={"sfx_read": snapped, "sfx_read_raw": raw if snapped != raw else None})
                     regions.append(r)
+                regions = self._settle_hints(layout, regions, source.code)
                 info = OcrInfo(
                     engine=recognizer.name,
                     language="ko",
@@ -493,6 +502,12 @@ class ChapterService:
 
     def save_rules(self, path: str, base_revision: int, rules: list[ReplaceRule]) -> SeriesRules:
         return self.rules.save(series_root(self.layout(path).root), base_revision, rules)
+
+    def _settle_hints(self, layout: StripLayout, regions: list, language: str) -> list:
+        """SFX suggestions checked against the work's names and terms and the SFX dictionary."""
+        names = glossary_names(self.glossaries.load(series_root(layout.root)))
+        lookup = self.sfx.lookup(language)
+        return settle_hints(regions, names, lambda text: bool(lookup(text)))
 
     def start_glossary(self, path: str) -> JobStatus:
         """Extract characters, terms and forms of address of this chapter with DeepSeek."""
@@ -535,6 +550,11 @@ class ChapterService:
                 return fresh
 
             self.glossaries.update(root, change)
+            # New names: a suggested SFX that is one of them is not a sound effect.
+            language = self.settings_for(layout).source_language
+            self.store.update(
+                layout, lambda d: d.model_copy(update={"regions": self._settle_hints(layout, d.regions, language)})
+            )
             log.info("glossary extracted for %s (%s tokens)", key, usage.get("total_tokens"))
 
         return self.jobs.submit("glossary", layout.root, run)
@@ -558,12 +578,10 @@ class ChapterService:
 
     @staticmethod
     def needs_draft(region) -> bool:
-        """Regions with real source text; SFX (and unconfirmed SFX guesses) are handled at polish time."""
+        """Regions with real source text; SFX are read from the picture. An unconfirmed SFX guess is
+        drafted as its kind until a person makes it an SFX."""
         return (
-            bool((region.source_text or "").strip())
-            and region.kind is not RegionKind.SFX
-            and not region.sfx_hint
-            and not region.draft_edited
+            bool((region.source_text or "").strip()) and region.kind is not RegionKind.SFX and not region.draft_edited
         )
 
     @contextlib.contextmanager

@@ -75,6 +75,8 @@ def _update(region: ReviewRegion, op: RegionUpdate) -> ReviewRegion:
         changes["text_edited"] = True
     if op.sfx_hint is not None:
         changes["sfx_hint"] = op.sfx_hint
+        if not op.sfx_hint:
+            changes["sfx_hint_reason"] = None
     if op.draft_text is not None:
         changes["draft_text"] = op.draft_text.strip() or None
         changes["draft_edited"] = True
@@ -92,6 +94,7 @@ def _update(region: ReviewRegion, op: RegionUpdate) -> ReviewRegion:
         changes["sfx_guessed"] = False  # a person confirmed what is drawn
     if changes.get("kind") is RegionKind.SFX:
         changes["sfx_hint"] = False  # the suggestion was accepted
+        changes["sfx_hint_reason"] = None
     if geometry_changed and region.origin is RegionOrigin.AUTO:
         changes["edited"] = True
     return region.model_copy(update=changes)

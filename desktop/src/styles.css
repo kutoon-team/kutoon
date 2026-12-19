@@ -436,3 +436,4 @@ textarea.ta.main { font-size: 15px; background: var(--panel); border-color: var(
 .ctx-menu .sub { position: relative; }
 .ctx-menu .submenu { position: absolute; left: 100%; top: -4px; margin-left: 2px; }
 .ctx-menu button.open { background: var(--accent); color: #fff; }
+.bulk { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-bottom: 1px solid var(--line); background: var(--amber-soft); }

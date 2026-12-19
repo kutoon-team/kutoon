@@ -75,9 +75,13 @@ export type Sfxdirection = ("horizontal" | "vertical" | "rotated") | null;
  */
 export type Sfxguessed = boolean;
 /**
- * OCR suggests this free-text region is a sound effect; pending a decision.
+ * OCR suggests this region is a sound effect; pending a decision (it letters as its kind).
  */
 export type Sfxhint = boolean;
+/**
+ * Why: short = free text with ≤4 syllables read; unread = a bubble with nothing read.
+ */
+export type Sfxhintreason = ("short" | "unread") | null;
 /**
  * SFX: Hangul read from the drawing (handwriting model, snapped to the SFX dictionary when close).
  */
@@ -220,6 +224,7 @@ export interface ReviewRegion {
   sfxDirection?: Sfxdirection;
   sfxGuessed?: Sfxguessed;
   sfxHint?: Sfxhint;
+  sfxHintReason?: Sfxhintreason;
   sfxRead?: Sfxread;
   sfxReadRaw?: Sfxreadraw;
   sfxReading?: Sfxreading;

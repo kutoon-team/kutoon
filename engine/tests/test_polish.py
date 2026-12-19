@@ -35,7 +35,7 @@ GLOSSARY = merge(
 
 def test_scope_includes_unreadable_sfx_but_not_human_text() -> None:
     assert needs_polish(_r("a", RegionKind.BUBBLE, "안녕"))
-    assert needs_polish(_r("b", RegionKind.TEXT, None, sfx_hint=True)), "unreadable SFX are inferred from context"
+    assert needs_polish(_r("b", RegionKind.SFX, None)), "unreadable SFX are inferred from context"
     assert needs_polish(_r("c", RegionKind.SFX, None))
     assert not needs_polish(_r("d", RegionKind.BUBBLE, None))
     assert not needs_polish(_r("e", RegionKind.BUBBLE, "안녕", translation="你好", translation_edited=True))
@@ -44,7 +44,7 @@ def test_scope_includes_unreadable_sfx_but_not_human_text() -> None:
 def test_items_carry_lines_for_dialogue_and_ocr_for_sfx() -> None:
     regions = [
         _r("a", RegionKind.BUBBLE, "미도 씨,\n괜찮아?", draft_text="美度小姐，没事吧？"),
-        _r("b", RegionKind.TEXT, "저벽", sfx_hint=True),
+        _r("b", RegionKind.SFX, "저벽"),
     ]
     items = build_items(regions, {"a": 7, "b": 8}, reader=None)
     assert items == [
@@ -118,8 +118,8 @@ def test_polish_job(tmp_path: Path) -> None:
     regions = [
         _r("a", RegionKind.BUBBLE, "미도 씨…", draft_text="美度小姐……"),
         _r("b", RegionKind.BUBBLE, "또", draft_text="又"),
-        _r("c", RegionKind.TEXT, "저벽", sfx_hint=True),
-        _r("d", RegionKind.TEXT, None, sfx_hint=True),
+        _r("c", RegionKind.SFX, "저벽"),
+        _r("d", RegionKind.SFX, None),
         _r("e", RegionKind.BUBBLE, "실패", draft_text="失败"),
         _r("f", RegionKind.BUBBLE, "고침", translation="人工译文", translation_edited=True),
     ]
@@ -222,8 +222,8 @@ def test_sfx_the_handwriting_model_could_not_read_are_not_guessed(tmp_path: Path
     auth = {"Authorization": f"Bearer {TOKEN}"}
     path, layout, now = str(raw), service.layout(str(raw)), datetime.now(UTC)
     regions = [
-        _r("c", RegionKind.TEXT, "저벽", sfx_hint=True, sfx_read="저벅"),
-        _r("d", RegionKind.TEXT, None, sfx_hint=True),
+        _r("c", RegionKind.SFX, "저벽", sfx_read="저벅"),
+        _r("d", RegionKind.SFX, None),
     ]
     ocr = OcrInfo(engine="x", language="ko", ran_at=now, sfx_reader="ko-hand-ocr-vl")
     service.store.update(layout, lambda d: d.model_copy(update={"regions": regions, "reviewed_at": now, "ocr": ocr}))

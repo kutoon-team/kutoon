@@ -408,7 +408,16 @@ export function Editor() {
         )}
         <div className="work">
           {doc?.detection ? (
-            <RegionList regions={regions} numbers={numbers} selected={selected} onSelect={setSelected} reviewing={reviewing} collapsed={collapsed} onCollapse={setCollapsed} />
+            <RegionList
+              regions={regions}
+              numbers={numbers}
+              selected={selected}
+              onSelect={setSelected}
+              reviewing={reviewing}
+              collapsed={collapsed}
+              onCollapse={setCollapsed}
+              onSettleHints={(sfx) => chapter.send(regions.filter((r) => r.sfxHint).map((r) => (sfx ? { op: "update", id: r.id, kind: "sfx", sfxHint: false } : { op: "update", id: r.id, sfxHint: false })))}
+            />
           ) : null}
           {layout ? (
             <Canvas
