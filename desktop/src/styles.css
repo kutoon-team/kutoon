@@ -448,3 +448,6 @@ textarea.ta.main { font-size: 15px; background: var(--panel); border-color: var(
 .tool-tip { display: none; position: absolute; left: calc(100% + 8px); top: 50%; transform: translateY(-50%); white-space: nowrap; background: var(--fg); color: var(--panel); font-size: 12px; padding: 3px 8px; border-radius: 5px; box-shadow: var(--shadow); align-items: center; gap: 6px; z-index: 10; }
 .tool-tip .kbd { color: var(--panel); border-color: color-mix(in srgb, var(--panel) 50%, transparent); }
 .canvas-tools button:hover:not(:disabled) .tool-tip { display: inline-flex; }
+.btn.confirmed { background: var(--ok); border-color: var(--ok); color: #fff; font-weight: 600; }
+.btn.confirmed:hover:not(:disabled) { background: var(--ok); filter: brightness(1.08); }
+.btn.confirmed .kbd { color: #fff; border-color: rgba(255, 255, 255, 0.55); }

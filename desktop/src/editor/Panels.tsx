@@ -23,7 +23,7 @@ export function hintReason(r: Region, t: T): string {
 
 /** Why a region wants a person's look, if it does (tone, label, details). */
 export function attention(r: Region, reviewing: boolean, t: T): [string, string, string?] | null {
-  if (reviewing) return r.review !== "confirmed" ? ["amber", t("待确认", "To confirm")] : null;
+  if (reviewing) return r.review !== "confirmed" ? ["amber", t("待确认", "To confirm")] : ["ok", t("已确认", "Confirmed")];
   if (r.sfxHint) return ["amber", t("疑似拟声", "Maybe SFX"), hintReason(r, t)];
   if (r.kind === "sfx" && (r.sfxGuessed || !r.translation)) return ["amber", t("待确认", "To confirm")];
   if (r.polishNote) return ["warn", t("有提示", "Note")];
@@ -253,10 +253,11 @@ export function ReviewInspector({ r, number, chapter }: { r: Region | null; numb
             <div className="note">{t("审查只看框：位置、类型对不对，漏掉的字补画框，误检的删掉。文字内容在「识别」之后再改。", "Review checks the boxes only: their kind and place. Draw what was missed, delete false ones. Text comes after OCR.")}</div>
             <div className="row">
               <button
-                className="btn small"
-                onClick={() => chapter.send([{ op: "update", id: r.id, review: "confirmed" }])}
+                className={r.review === "confirmed" ? "btn small confirmed" : "btn small"}
+                title={r.review === "confirmed" ? t("再点一下取消确认", "Click again to undo") : undefined}
+                onClick={() => chapter.send([{ op: "update", id: r.id, review: r.review === "confirmed" ? "pending" : "confirmed" }])}
               >
-                <Icon name="check" /> {t("确认", "Confirm")} <span className="kbd">⏎</span>
+                <Icon name="check" /> {r.review === "confirmed" ? t("已确认", "Confirmed") : t("确认", "Confirm")} <span className="kbd">⏎</span>
               </button>
               <button className="btn small danger" onClick={() => chapter.send([{ op: "delete", id: r.id }])}>
                 {t("删除", "Delete")} <span className="kbd">⌫</span>
