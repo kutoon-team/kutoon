@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>作品样式表设计</title>
+<style>
+:root{
+  --bg:#f4f3f0;--chrome:#ecebe7;--panel:#ffffff;--panel-2:#f8f7f4;--fg:#1c1c1e;--fg-2:#45454a;--muted:#8a8a90;
+  --line:#e3e1db;--line-2:#d6d4cd;--accent:#e8590c;--accent-soft:#fff1e8;--ok:#2b8a3e;--ok-soft:#ebfbee;
+  --warn:#c92a2a;--warn-soft:#fff5f5;--info:#1c7ed6;--info-soft:#e7f5ff;--amber:#e67700;--amber-soft:#fff9db;
+  --canvas:#d9d7d1;--shadow:0 1px 2px rgba(0,0,0,.06),0 2px 8px rgba(0,0,0,.05);--r:8px;
+  font:13px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;color:var(--fg);
+}
+:root[data-theme=dark]{
+  --bg:#18181a;--chrome:#1f1f22;--panel:#242428;--panel-2:#2a2a2e;--fg:#ececee;--fg-2:#c7c7cc;--muted:#8e8e94;
+  --line:#323237;--line-2:#3c3c42;--accent:#ff8a4c;--accent-soft:#3a2418;--ok:#51cf66;--ok-soft:#1d3323;
+  --warn:#ff6b6b;--warn-soft:#3b1f1f;--info:#4dabf7;--info-soft:#18293a;--amber:#ffc078;--amber-soft:#3a2f17;
+  --canvas:#121214;--shadow:0 1px 2px rgba(0,0,0,.4),0 2px 10px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box}
+body{margin:0;background:#8f8d87;padding:20px;min-height:100vh}
+:root[data-theme=dark] body{background:#0b0b0c}
+.mock-bar{max-width:1440px;margin:0 auto 12px;display:flex;gap:8px;align-items:center;color:#fff;font-size:13px}
+.mock-bar b{margin-right:auto;font-size:15px}
+.mock-bar button{font:inherit;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;border-radius:6px;padding:4px 12px;cursor:pointer}
+.mock-bar button.on{background:#fff;color:#222}
+.window{max-width:1440px;height:880px;margin:0 auto;border-radius:12px;overflow:hidden;background:var(--bg);box-shadow:0 20px 60px rgba(0,0,0,.35);display:flex;flex-direction:column}
+.titlebar{height:38px;background:var(--chrome);border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 12px;gap:8px;flex:none}
+.lights{display:flex;gap:7px;margin-right:10px}.lights i{width:12px;height:12px;border-radius:50%;background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.crumbs{display:flex;align-items:center;gap:6px;color:var(--muted)}.crumbs b{color:var(--fg)}.crumbs span{opacity:.6}
+.tb-right{margin-left:auto;display:flex;gap:8px;align-items:center}
+.body{flex:1;display:flex;min-height:0}
+/* nav rail */
+.rail{width:64px;background:var(--chrome);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:10px 0;gap:4px;flex:none}
+.rail button{width:48px;height:48px;border:0;background:none;border-radius:10px;color:var(--muted);font:inherit;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+.rail button svg{width:20px;height:20px}
+.rail button.on{background:var(--panel);color:var(--fg);box-shadow:var(--shadow)}
+.rail .grow{flex:1}
+.engine-dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px var(--ok-soft);margin-bottom:8px}
+/* generic */
+button.btn{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--line-2);border-radius:6px;padding:4px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+button.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.btn.ghost{background:none;border-color:transparent;color:var(--fg-2)}
+button.btn.small{padding:2px 8px;font-size:12px}
+.seg{display:inline-flex;background:var(--panel-2);border:1px solid var(--line);border-radius:7px;padding:2px}
+.seg button{font:inherit;font-size:12px;border:0;background:none;color:var(--fg-2);padding:3px 10px;border-radius:5px;cursor:pointer}
+.seg button.on{background:var(--panel);color:var(--fg);box-shadow:var(--shadow)}
+.kbd{font-size:11px;color:var(--muted);border:1px solid var(--line-2);border-radius:4px;padding:0 4px}
+.pill{font-size:11px;border-radius:10px;padding:1px 7px;border:1px solid var(--line-2);color:var(--muted);white-space:nowrap}
+.pill.ok{color:var(--ok);background:var(--ok-soft);border-color:transparent}
+.pill.warn{color:var(--warn);background:var(--warn-soft);border-color:transparent}
+.pill.amber{color:var(--amber);background:var(--amber-soft);border-color:transparent}
+.pill.info{color:var(--info);background:var(--info-soft);border-color:transparent}
+.pill.accent{color:var(--accent);background:var(--accent-soft);border-color:transparent}
+.muted{color:var(--muted)}.small{font-size:12px}
+.screen{display:none;flex:1;min-width:0}.screen.on{display:flex}
+/* ===== editor ===== */
+.editor{flex-direction:column}
+.toolbar{height:48px;border-bottom:1px solid var(--line);background:var(--panel);display:flex;align-items:center;gap:12px;padding:0 12px;flex:none}
+.stepper{display:flex;align-items:center;gap:2px}
+.step{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);padding:4px 8px;border-radius:6px}
+.step .n{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--line-2);display:grid;place-items:center;font-size:10px}
+.step.done{color:var(--fg-2)}.step.done .n{background:var(--ok);border-color:var(--ok);color:#fff}
+.step.now{color:var(--fg);background:var(--accent-soft)}.step.now .n{border-color:var(--accent);color:var(--accent);font-weight:700}
+.step + .step::before{content:"";width:10px;height:1px;background:var(--line-2);margin-right:4px}
+.toolbar .sep{width:1px;height:24px;background:var(--line)}
+.work{flex:1;display:flex;min-height:0}
+/* left panel */
+.left{width:272px;border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;flex:none}
+.panel-head{padding:10px 12px 8px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.panel-head .row{display:flex;align-items:center;gap:8px}
+.panel-head h3{margin:0;font-size:13px}
+.search{display:flex;align-items:center;gap:6px;background:var(--panel-2);border:1px solid var(--line);border-radius:6px;padding:4px 8px;color:var(--muted);font-size:12px}
+.filters{display:flex;gap:4px;flex-wrap:wrap}
+.filters span{font-size:11px;padding:2px 8px;border-radius:10px;background:var(--panel-2);color:var(--fg-2);cursor:pointer}
+.filters span.on{background:var(--fg);color:var(--panel)}
+.regions{flex:1;overflow:auto;padding:4px 0}
+.reg{display:grid;grid-template-columns:26px 1fr auto;gap:2px 8px;padding:7px 12px;border-left:3px solid transparent;cursor:pointer}
+.reg:hover{background:var(--panel-2)}
+.reg.sel{background:var(--accent-soft);border-left-color:var(--accent)}
+.reg .no{grid-row:span 2;font-size:11px;color:var(--muted);padding-top:2px}
+.reg .src{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reg .tr{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reg .tag{grid-row:span 2;align-self:center}
+.kind{width:8px;height:8px;border-radius:2px;display:inline-block;margin-right:5px;vertical-align:middle}
+.k-bubble{background:#1c7ed6}.k-text{background:#7048e8}.k-sfx{background:#e8590c}
+.left-foot{border-top:1px solid var(--line);padding:8px 12px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between}
+/* canvas */
+.canvas{flex:1;background:var(--canvas);position:relative;overflow:hidden;display:flex;justify-content:center}
+.canvas-tools{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px;box-shadow:var(--shadow);z-index:3}
+.canvas-tools button{width:32px;height:32px;border:0;background:none;border-radius:6px;color:var(--fg-2);cursor:pointer;display:grid;place-items:center}
+.canvas-tools button.on{background:var(--accent-soft);color:var(--accent)}
+.canvas-tools svg{width:17px;height:17px}
+.zoom{position:absolute;right:12px;bottom:12px;display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px 8px;box-shadow:var(--shadow);font-size:12px;z-index:3}
+.minimap{position:absolute;right:12px;top:12px;width:46px;height:230px;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow);overflow:hidden;z-index:3}
+.minimap i{position:absolute;left:4px;right:4px;border-radius:2px;background:var(--line-2)}
+.minimap .view{position:absolute;left:1px;right:1px;top:58px;height:38px;border:2px solid var(--accent);border-radius:3px}
+.strip{width:520px;margin-top:-40px;position:relative;box-shadow:0 0 0 1px rgba(0,0,0,.1),0 6px 24px rgba(0,0,0,.2)}
+.panel-art{height:360px;position:relative;overflow:hidden}
+.p1{background:radial-gradient(120px 140px at 70% 62%,#f3d2c0 0 60%,transparent 61%),radial-gradient(160px 90px at 64% 92%,#3a2d2a 0 70%,transparent 71%),linear-gradient(160deg,#f7efe9,#e6cfc4)}
+.p2{background:radial-gradient(90px 110px at 30% 55%,#2d2420 0 55%,transparent 56%),radial-gradient(110px 120px at 35% 70%,#f1cdb9 0 55%,transparent 56%),linear-gradient(180deg,#d9c7bf,#b79d91)}
+.p3{background:linear-gradient(180deg,#1d1d22,#2c2a30)}
+.gutter{height:28px;background:#111}
+:root:not([data-theme=dark]) .gutter{background:#fff}
+.bubble{position:absolute;background:#fff;border:2px solid #222;border-radius:50%;display:grid;place-items:center;text-align:center;font-size:17px;line-height:1.25;color:#111;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+.sfx{position:absolute;font-family:"Kaiti SC","STKaiti","KaiTi",serif;font-weight:900;color:#c2255c;-webkit-text-stroke:5px #fff;paint-order:stroke fill;font-size:46px;transform:rotate(-12deg)}
+.box{position:absolute;border:1.5px solid rgba(28,126,214,.9);border-radius:3px}
+.box .lbl{position:absolute;left:-1px;top:-18px;background:rgba(28,126,214,.95);color:#fff;font-size:10px;padding:0 4px;border-radius:3px 3px 0 0}
+.box.sfxb{border-color:rgba(232,89,12,.95)}.box.sfxb .lbl{background:rgba(232,89,12,.95)}
+.box.pending{border-style:dashed}
+.box.sel{border:2px solid var(--accent);box-shadow:0 0 0 3px rgba(232,89,12,.18)}
+.box.sel .lbl{background:var(--accent)}
+.handles i{position:absolute;width:9px;height:9px;background:#fff;border:1.5px solid var(--accent);border-radius:2px}
+.handles .side{width:6px;height:18px;border-radius:3px}
+.handles .rot{border-radius:50%;width:11px;height:11px}
+.handles .stem{position:absolute;width:1.5px;background:var(--accent);border:0}
+/* right inspector */
+.right{width:340px;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;flex:none}
+.tabs{display:flex;border-bottom:1px solid var(--line);padding:0 8px}
+.tabs button{font:inherit;border:0;background:none;color:var(--muted);padding:10px 10px 8px;border-bottom:2px solid transparent;cursor:pointer}
+.tabs button.on{color:var(--fg);border-bottom-color:var(--accent);font-weight:600}
+.insp{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:14px}
+.insp-head{display:flex;align-items:center;gap:8px}
+.insp-head b{font-size:14px}
+.field{display:flex;flex-direction:column;gap:5px}
+.field .lab{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--fg-2);font-weight:600}
+.field .lab .r{margin-left:auto;font-weight:400}
+.ta{background:var(--panel-2);border:1px solid var(--line);border-radius:6px;padding:7px 9px;font-size:13px;min-height:34px;white-space:pre-wrap}
+.ta.main{background:var(--panel);border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);font-size:15px;min-height:60px}
+.note{font-size:12px;background:var(--info-soft);color:var(--info);border-radius:6px;padding:7px 9px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ctrl{display:flex;flex-direction:column;gap:4px}
+.ctrl label{font-size:11px;color:var(--muted)}
+.ctrl .in{display:flex;align-items:center;justify-content:space-between;background:var(--panel-2);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:12px}
+.ctrl .in.auto{color:var(--muted)}
+.ctrl .in.set{border-color:var(--accent);color:var(--fg)}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid var(--line-2);vertical-align:middle}
+.insp-foot{border-top:1px solid var(--line);padding:10px 14px;display:flex;gap:8px;justify-content:space-between;align-items:center}
+/* status bar */
+.status{height:28px;border-top:1px solid var(--line);background:var(--chrome);display:flex;align-items:center;gap:14px;padding:0 12px;font-size:12px;color:var(--muted);flex:none}
+.prog{width:140px;height:5px;border-radius:3px;background:var(--line-2);overflow:hidden}.prog i{display:block;height:100%;width:62%;background:var(--accent)}
+/* ===== library ===== */
+.lib{flex-direction:column;overflow:auto}
+.lib-head{padding:22px 32px 14px;display:flex;gap:20px;align-items:flex-end;border-bottom:1px solid var(--line);background:var(--panel)}
+.cover{width:84px;height:116px;border-radius:6px;background:linear-gradient(160deg,#f3d2c0,#7b4f4f);box-shadow:var(--shadow);flex:none}
+.lib-head h1{margin:0 0 4px;font-size:22px}
+.stats{display:flex;gap:18px;margin-top:10px}
+.stats div{display:flex;flex-direction:column}.stats b{font-size:18px}.stats span{font-size:11px;color:var(--muted)}
+.lib-actions{margin-left:auto;display:flex;gap:8px}
+.table{margin:16px 32px 32px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.trow{display:grid;grid-template-columns:28px 180px 1fr 150px 160px;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid var(--line)}
+.trow.head{border-top:0;background:var(--panel-2);font-size:11px;color:var(--muted);padding:7px 16px}
+.trow:not(.head):hover{background:var(--panel-2)}
+.pipe{display:flex;gap:3px}
+.pipe i{flex:1;height:6px;border-radius:3px;background:var(--line)}
+.pipe i.d{background:var(--ok)}.pipe i.r{background:var(--accent)}.pipe i.x{background:var(--warn)}
+.tact{display:flex;gap:6px;justify-content:flex-end}
+/* ===== settings ===== */
+.set{overflow:auto}
+.set-nav{width:200px;border-right:1px solid var(--line);background:var(--panel);padding:16px 8px;display:flex;flex-direction:column;gap:2px;flex:none}
+.set-nav a{padding:6px 10px;border-radius:6px;color:var(--fg-2);text-decoration:none}
+.set-nav a.on{background:var(--panel-2);color:var(--fg);font-weight:600}
+.set-main{flex:1;overflow:auto;padding:24px 36px}
+.set-main h2{font-size:18px;margin:0 0 4px}
+.group{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);margin:14px 0}
+.gr{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line)}
+.gr:first-child{border-top:0}
+.gr .t{flex:1}.gr .t div:first-child{font-weight:500}
+.input{min-width:260px;background:var(--panel-2);border:1px solid var(--line);border-radius:6px;padding:5px 9px;color:var(--muted)}
+.bar{width:120px;height:5px;border-radius:3px;background:var(--line-2);overflow:hidden}.bar i{display:block;height:100%;width:40%;background:var(--accent)}
+.dual{display:flex;gap:0;margin-top:-40px;position:relative}
+.dual .col{display:flex;flex-direction:column;align-items:center}
+.dual .colhead{position:sticky;top:0;z-index:2;margin:52px 0 8px;display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:3px 6px;box-shadow:var(--shadow);font-size:12px}
+.dual .colhead select{font:inherit;font-size:12px;border:0;background:none;color:var(--fg)}
+.dual .divider{width:22px;display:flex;flex-direction:column;align-items:center;padding-top:56px;color:var(--muted)}
+.dual .divider .lock{width:22px;height:22px;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;font-size:11px;box-shadow:var(--shadow)}
+.dual .divider .line{flex:1;width:1px;background:rgba(0,0,0,.15);margin-top:6px}
+.dual .strip{width:360px;margin-top:0}
+.dual .strip .panel-art{height:250px}
+.ko{position:absolute;background:#fff;border:2px solid #222;border-radius:50%;display:grid;place-items:center;text-align:center;font-size:12px;line-height:1.3;color:#111}
+.sfxko{position:absolute;font-weight:900;color:#c2255c;-webkit-text-stroke:4px #fff;paint-order:stroke fill;font-size:30px;transform:rotate(-12deg)}
+.left.collapsed{width:44px}
+.left.collapsed > *:not(.collapse-tab){display:none}
+.collapse-tab{display:none}
+.left.collapsed .collapse-tab{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0;color:var(--muted);font-size:11px;writing-mode:vertical-rl}
+.notes{max-width:1440px;margin:14px auto 0;color:#fff;font-size:13px;line-height:1.7}
+.notes h3{margin:10px 0 4px;font-size:14px}
+:root[data-theme=dark] .notes{color:#ddd}
+
+/* ---- frame of the mockup ---- */
+body{padding:16px}
+.mock{max-width:1640px;margin:0 auto;display:grid;grid-template-columns:200px 1fr;gap:16px;align-items:start}
+.index{position:sticky;top:16px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:10px;color:#fff;font-size:12px}
+:root[data-theme=dark] .index{background:rgba(255,255,255,.04)}
+.index b{display:block;margin:10px 6px 4px;font-size:11px;opacity:.7}
+.index a{display:block;color:#fff;text-decoration:none;padding:4px 8px;border-radius:5px;cursor:pointer}
+.index a.on{background:#fff;color:#222}
+.index .tools{display:flex;gap:6px;margin-top:10px;padding:0 4px}
+.index button{font:inherit;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;border-radius:6px;padding:3px 8px;cursor:pointer}
+.mock .window{max-width:none;margin:0}
+.caption{margin-top:12px;color:#fff;font-size:13px;line-height:1.7;background:rgba(0,0,0,.18);border-radius:10px;padding:12px 16px}
+:root[data-theme=dark] .caption{background:rgba(255,255,255,.04);color:#ddd}
+.caption h3{margin:0 0 4px;font-size:14px}
+.caption ul{margin:4px 0;padding-left:18px}
+/* ---- modal ---- */
+.overlay{position:absolute;inset:0;background:rgba(20,20,22,.35);display:grid;place-items:center;z-index:20}
+.window{position:relative}
+.modal{width:620px;max-height:90%;background:var(--panel);border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden}
+.modal.wide{width:880px}
+.modal-head{padding:16px 20px 10px;display:flex;align-items:flex-start;gap:12px}
+.modal-head h2{margin:0;font-size:17px}
+.modal-body{padding:4px 20px 16px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.modal-foot{padding:12px 20px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.modal-foot .left-note{margin-right:auto}
+/* ---- onboarding ---- */
+.onb{flex:1;display:grid;place-items:center;background:radial-gradient(800px 500px at 30% 20%,var(--accent-soft),transparent),var(--bg)}
+.onb-card{width:760px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);display:grid;grid-template-columns:220px 1fr;overflow:hidden;min-height:500px}
+.onb-steps{background:var(--panel-2);border-right:1px solid var(--line);padding:24px 18px;display:flex;flex-direction:column;gap:10px}
+.onb-steps .logo{font-weight:800;font-size:18px;margin-bottom:12px}
+.onb-steps div{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.onb-steps div .n{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--line-2);display:grid;place-items:center;font-size:11px}
+.onb-steps div.done{color:var(--fg-2)}.onb-steps div.done .n{background:var(--ok);border-color:var(--ok);color:#fff}
+.onb-steps div.now{color:var(--fg);font-weight:600}.onb-steps div.now .n{border-color:var(--accent);color:var(--accent)}
+.onb-main{padding:28px 32px;display:flex;flex-direction:column;gap:14px}
+.onb-main h1{margin:0;font-size:22px}
+.tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tier{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;font-size:12px}
+.tier.on{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.tier b{font-size:14px}
+.tier ul{margin:0;padding-left:16px;color:var(--fg-2)}
+/* ---- home ---- */
+.home{flex-direction:column;overflow:auto;padding:28px 36px;gap:18px}
+.home h1{margin:0;font-size:24px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.work-card{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;cursor:pointer}
+.work-card .cv{height:150px}
+.work-card .meta{padding:10px 12px;display:flex;flex-direction:column;gap:4px}
+.work-card .bar{width:100%}
+.open-tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{background:var(--panel);border:1.5px dashed var(--line-2);border-radius:10px;padding:18px;display:flex;gap:14px;align-items:center;cursor:pointer}
+.tile .ic{width:40px;height:40px;border-radius:10px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-size:20px}
+/* ---- tables & lists ---- */
+.tbl{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:13px}
+.tbl th{font-weight:500;text-align:left;font-size:11px;color:var(--muted);background:var(--panel-2);padding:7px 10px}
+.tbl td{padding:7px 10px;border-top:1px solid var(--line)}
+.tbl input,.inp{font:inherit;color:var(--fg);background:var(--panel-2);border:1px solid var(--line);border-radius:5px;padding:3px 7px;width:100%}
+.check{display:inline-flex;align-items:center;gap:6px}
+.box-check{width:14px;height:14px;border-radius:3px;border:1.5px solid var(--line-2);display:inline-grid;place-items:center;font-size:10px}
+.box-check.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.queue li{display:grid;grid-template-columns:90px 1fr 70px;gap:10px;align-items:center}
+.hl{background:var(--amber-soft);border-radius:3px;padding:0 2px}
+.sub-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 -20px;padding:0 20px}
+.sub-tabs span{padding:8px 10px;color:var(--muted);border-bottom:2px solid transparent;cursor:pointer}
+.sub-tabs span.on{color:var(--fg);border-bottom-color:var(--accent);font-weight:600}
+.cand{display:flex;flex-wrap:wrap;gap:6px}
+.cand span{border:1px solid var(--line-2);border-radius:14px;padding:3px 10px;font-size:13px;cursor:pointer;background:var(--panel)}
+.cand span.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.cand span small{color:var(--muted);margin-left:4px}
+.crop{height:110px;border-radius:8px;background:radial-gradient(70px 40px at 40% 50%,#f3d2c0,transparent),linear-gradient(160deg,#e9d6cc,#c9a596);display:grid;place-items:center;font-size:34px;font-weight:900;color:#c2255c;-webkit-text-stroke:4px #fff;paint-order:stroke fill;font-family:serif}
+.brushbar{position:absolute;left:60px;top:12px;display:flex;gap:6px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 8px;box-shadow:var(--shadow);z-index:3;font-size:12px}
+.stroke-paint{position:absolute;border-radius:30px;background:rgba(232,89,12,.35);border:1.5px solid rgba(232,89,12,.8)}
+.banner-big{margin:16px;border-radius:10px;padding:14px 16px;display:flex;gap:12px;align-items:flex-start}
+.banner-big.warn{background:var(--warn-soft);color:var(--warn)}
+.banner-big.info{background:var(--info-soft);color:var(--info)}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;font-size:13px}
+.kv span:nth-child(odd){color:var(--muted)}
+.toast{position:absolute;right:20px;bottom:44px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:12px 14px;display:flex;gap:12px;align-items:center;z-index:15}
+.empty-art{width:120px;height:90px;border-radius:12px;background:linear-gradient(160deg,var(--panel-2),var(--line));margin:0 auto 12px}
+button.btn.danger{color:var(--warn)}
+.banner{background:var(--amber-soft);color:var(--fg-2);border-radius:8px;padding:10px 12px;font-size:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.selectable{user-select:text}
+.dual .colhead{margin-top:12px}
+.sl { width: 270px; border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; flex: none; }
+.sl-items { flex: 1; overflow: auto; padding: 4px 0; }
+.sl-item { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; padding: 8px 12px; border-left: 3px solid transparent; cursor: pointer; }
+.sl-item:hover { background: var(--panel-2); }
+.sl-item.sel { background: var(--accent-soft); border-left-color: var(--accent); }
+.sl-sample { width: 40px; height: 40px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); display: grid; place-items: center; font-size: 22px; }
+.sl-text { display: flex; flex-direction: column; min-width: 0; }
+.sl-def { font-size: 11px; color: var(--accent); }
+.sl-foot { border-top: 1px solid var(--line); padding: 8px 12px; display: flex; gap: 6px; }
+.se { flex: 1; overflow: auto; padding: 20px 28px; display: flex; flex-direction: column; gap: 14px; }
+.se-head { display: flex; align-items: flex-start; gap: 12px; }
+.se-group { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.se-group h4 { margin: 0; font-size: 12px; color: var(--fg-2); }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.ctrl .reset { color: var(--accent); margin-left: 4px; }
+.pv { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+.pv-art { border-bottom: 1px solid var(--line); }
+.pv-cap { padding: 6px 10px; }
+.font-pick { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); }
+.font-pick.missing { border-color: var(--warn); }
+.arts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+.art { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; }
+.art.on { border-color: var(--accent); background: var(--accent-soft); }
+.presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.preset { border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
+.preset.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.pz { height: 70px; border-radius: 6px; background: var(--panel-2); display: flex; align-items: center; justify-content: space-around; font-size: 16px; }
+.style-pick { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line-2); border-radius: 6px; padding: 6px 10px; background: var(--panel); }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.ctx-menu { min-width: 200px; background: var(--panel); border: 1px solid var(--line-2); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.22); padding: 4px; display: flex; flex-direction: column; z-index: 20; }
+.ctx-menu button { font: inherit; display: flex; justify-content: space-between; align-items: center; gap: 16px; border: 0; background: none; color: var(--fg); padding: 6px 10px; border-radius: 5px; text-align: left; }
+.ctx-menu button.on, .ctx-menu button:hover { background: var(--accent); color: #fff; }
+.ctx-menu button.cur { font-weight: 600; }
+.ctx-menu button.danger { color: var(--warn); }
+.ctx-menu .sep { height: 1px; background: var(--line); margin: 4px 2px; }
+.fontlist { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.fl { display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; border-top: 1px solid var(--line); }
+.fl:first-child { border-top: 0; }
+.fl:hover { background: var(--accent-soft); }
+</style>
+</head>
+<body>
+<div class="mock">
+<aside class="index" id="index">
+  <div style="font-weight:700;font-size:14px;padding:2px 6px 4px">作品样式表 · 设计稿</div>
+  <div class="tools"><button id="theme">深色 / 浅色</button></div>
+</aside>
+<div>
+  <div class="window" style="height:880px">
+    <div class="titlebar">
+      <div class="lights"><i></i><i></i><i></i></div>
+      <div class="crumbs" id="crumbs"></div>
+    </div>
+    <div class="body">
+      <nav class="rail">
+        <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 11l8-6 8 6v8a1 1 0 01-1 1h-4v-6h-6v6H5a1 1 0 01-1-1z"/></svg>开始</button>
+        <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/></svg>作品</button>
+        <button id="rail-edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>编辑</button>
+        <button id="rail-book"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M5 17a3 3 0 013-3h11"/></svg>术语</button>
+        <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 15c3-6 6-6 8 0s5 6 8 0"/></svg>拟声</button>
+        <div class="grow"></div>
+        <div class="engine-dot"></div>
+        <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>设置</button>
+      </nav>
+      <div id="stage" style="flex:1;display:flex;min-width:0;position:relative"></div>
+    </div>
+  </div>
+  <div class="caption" id="caption"></div>
+</div>
+</div>
+
+<script>
+const STYLES = [
+  ["dialogue", "对白", "苹方 常规", "自动 ≤ 6.0%", 236, "#1c7ed6", "PingFang SC", 400, "默认：对白框"],
+  ["thought", "心理", "圆体 常规", "自动 ≤ 5.4%", 18, "#5c7cfa", "Yuanti SC, STYuanti", 400, ""],
+  ["shout", "喊叫", "兰亭黑 特黑", "自动 ≤ 8.0%", 9, "#c92a2a", "PingFang SC", 900, ""],
+  ["caption", "旁白", "苹方 中粗", "自动 ≤ 4.8%", 21, "#7048e8", "PingFang SC", 500, "默认：旁白框"],
+  ["small", "框外小字", "手札体", "固定 34 px", 12, "#2b8a3e", "Hannotate SC", 500, ""],
+  ["note", "译注", "苹方 常规", "固定 24 px", 3, "#868e96", "PingFang SC", 400, ""],
+  ["sfx", "动作拟声词", "按原字风格（艺术字）", "跟随原字", 58, "#e8590c", "Kaiti SC, STKaiti", 900, "默认：拟声词"],
+  ["sfx-soft", "轻声拟声词", "悠哉 中", "跟随原字", 17, "#d6336c", "Kaiti SC", 500, "默认：喘息、低语"],
+];
+
+function styleList(sel) {
+  return `<aside class="sl">
+    <div class="panel-head"><div class="row"><h3>样式</h3><span class="muted small">8 个</span><button class="btn small" style="margin-left:auto">＋ 新样式</button></div></div>
+    <div class="sl-items">${STYLES.map(([id, name, font, size, n, color, fam, w, def]) => `
+      <div class="sl-item ${id === sel ? "sel" : ""}">
+        <span class="sl-sample" style="font-family:${fam};font-weight:${w};color:${id.startsWith("sfx") ? color : "inherit"}">${id.startsWith("sfx") ? "砰" : "字"}</span>
+        <div class="sl-text"><b>${name}</b><span class="muted small">${font} · ${size}</span>${def ? `<span class="sl-def">${def}</span>` : ""}</div>
+        <span class="muted small">${n}</span>
+      </div>`).join("")}</div>
+    <div class="sl-foot"><button class="btn small">套用预设…</button><button class="btn small ghost">另存为预设</button></div>
+  </aside>`;
+}
+
+function ctl(label, value, opts = {}) {
+  return `<div class="ctrl"><label>${label}</label><div class="in ${opts.set ? "set" : opts.auto ? "auto" : ""}">${value}${opts.reset ? ' <span class="reset">⟲</span>' : ""}</div>${opts.hint ? `<span class="muted small">${opts.hint}</span>` : ""}</div>`;
+}
+
+function preview(kind) {
+  if (kind === "sfx")
+    return `<div class="pv"><div class="pv-art p2" style="height:220px;position:relative">
+      <div class="sfx" style="left:30px;top:40px;font-size:70px;transform:rotate(-10deg)">砰！</div>
+      <div class="sfx" style="left:220px;top:110px;font-size:46px;color:#7048e8;font-family:'Hannotate SC',serif;font-weight:500;transform:rotate(6deg)">哈啊…</div>
+    </div><div class="pv-cap muted small">预览：动作拟声词按原字风格挑艺术字；轻声拟声词统一用「悠哉」</div></div>`;
+  return `<div class="pv"><div class="pv-art p1" style="height:220px;position:relative">
+    <div class="bubble" style="left:40px;top:28px;width:250px;height:160px;font-size:20px;font-family:'PingFang SC';line-height:1.35">美度小姐，<br>越舒服的话，<br>水也喷得越多嘛。</div>
+    <div class="bubble" style="left:320px;top:70px;width:150px;height:110px;font-size:26px;font-weight:900;border-width:3px">闭嘴！！</div>
+  </div><div class="pv-cap muted small">预览：用本作品第 1 话的真实气泡渲染（左：对白；右：喊叫，用于对比）</div></div>`;
+}
+
+const DIALOGUE_EDITOR = `
+  <div class="se-head"><div><h2>对白</h2><div class="muted small">236 个框在用 · 新的对白框默认用它</div></div>
+    <div class="row" style="margin-left:auto"><button class="btn small ghost">复制</button><button class="btn small ghost">重命名</button><button class="btn small ghost danger" disabled>删除</button></div></div>
+  ${preview("dialogue")}
+  <div class="se-group"><h4>字体</h4>
+    <div class="font-pick"><span style="font-family:'PingFang SC';font-size:18px">苹方 常规</span><span class="muted small">PingFangSC-Regular · 系统自带</span><span class="pill ok">已有</span><button class="btn small" style="margin-left:auto">选择字体…</button></div>
+    <div class="grid3">${ctl("字重", "常规 ▾")}${ctl("字距", "0", { auto: true })}${ctl("繁体时", "自动换繁体版 ✓", { auto: true })}</div>
+  </div>
+  <div class="se-group"><h4>字号</h4>
+    <div class="seg"><button class="on">自动（跟随原文）</button><button>固定字号</button></div>
+    <div class="grid3">${ctl("上限", "6.0 % 页宽 ≈ 60 px", { set: true, reset: true, hint: "不会比原文的字更大" })}${ctl("下限（可读性）", "3.2 % ≈ 32 px", { set: true, reset: true, hint: "字太多时宁可多换行" })}${ctl("同一页尽量一致", "开 ✓", { auto: true, hint: "相邻气泡字号差 ≤ 10%" })}</div>
+  </div>
+  <div class="se-group"><h4>外观</h4>
+    <div class="grid3">${ctl("颜色", '<span class="sw" style="background:#141414"></span> 自动（白底黑字 / 黑底白字）', { auto: true })}${ctl("描边", "无 ▾", { auto: true })}${ctl("描边粗细", "—", { auto: true })}</div>
+    <div class="grid3">${ctl("行距", "1.22", { auto: true })}${ctl("对齐", "居中 ▾", { auto: true })}${ctl("排列", "横排 ▾", { auto: true })}</div>
+  </div>
+  <div class="note">灰色 = 程序自动决定，橙框 = 你为这部作品定的。改了以后，全书用这个样式、且没有单独调过这一项的框都会跟着变（可撤销）。</div>`;
+
+const SFX_EDITOR = `
+  <div class="se-head"><div><h2>动作拟声词</h2><div class="muted small">58 个框在用 · 新的拟声词默认用它</div></div></div>
+  ${preview("sfx")}
+  <div class="se-group"><h4>字体</h4>
+    <div class="seg"><button class="on">按原字风格自动选艺术字</button><button>全书统一一款</button></div>
+    <div class="muted small" style="margin-top:6px">自动：看图时（Gemini / 千问）判断原字笔触，从下面勾选的艺术字里挑；没看图的拟声词用「保底字体」。</div>
+    <div class="arts">${[["签字笔手写", "悠哉", true, true], ["毛笔重击", "楷体 特粗", true, true], ["魏碑", "魏碑 粗", true, true], ["圆润小赖", "小赖", true, false], ["钢笔潦草", "龙藏体", false, false], ["稚拙手写", "寒蝉手拙体", true, true], ["规整印刷", "兰亭黑", true, true]].map(([n, f, on, has]) => `<label class="art ${on ? "on" : ""}"><span class="box-check ${on ? "on" : ""}">${on ? "✓" : ""}</span><b>${n}</b><span class="muted small">${f}</span>${has ? "" : '<span class="pill warn">缺字体</span>'}</label>`).join("")}</div>
+    <div class="grid3">${ctl("保底字体", "楷体 特粗 ▾")}${ctl("手绘感", "0.3", { auto: true, hint: "字微微歪斜、大小不一" })}${ctl("繁体时", "自动换繁体版 ✓", { auto: true })}</div>
+  </div>
+  <div class="se-group"><h4>字号与外观</h4>
+    <div class="grid3">${ctl("字号", "跟随原字大小", { auto: true })}${ctl("最大", "40 % 页宽", { auto: true })}${ctl("排列", "沿原字方向 ▾", { auto: true })}</div>
+    <div class="grid3">${ctl("颜色", '<span class="sw" style="background:#c2255c"></span> 取原字颜色', { auto: true })}${ctl("描边", '<span class="sw" style="background:#fff"></span> 白边', { set: true, reset: true })}${ctl("描边粗细", "9 %", { auto: true })}</div>
+  </div>`;
+
+function styles(sel) {
+  return `<section class="screen set on" style="display:flex"><nav class="set-nav"><a>人物 6</a><a>术语 14</a><a>称呼 5</a><a>替换规则 3</a><a>语言</a><a class="on">排版样式</a><a>排版规则</a></nav>
+    ${styleList(sel)}<div class="se">${sel === "sfx" ? SFX_EDITOR : DIALOGUE_EDITOR}</div></section>`;
+}
+
+const RULES = `<section class="screen set on" style="display:flex"><nav class="set-nav"><a>人物 6</a><a>术语 14</a><a>称呼 5</a><a>替换规则 3</a><a>语言</a><a>排版样式</a><a class="on">排版规则</a></nav><div class="set-main">
+  <h2>排版规则（本作品）</h2><div class="muted small">对所有样式都生效的写法规范；导出时也按这里统一。</div>
+  <h3 style="margin-top:18px">标点</h3><div class="group">
+    <div class="gr"><div class="t"><div>省略号</div><div class="muted small">… / ... / 。。。 都统一成</div></div><div class="seg"><button class="on">……</button><button>…</button><button>···</button></div></div>
+    <div class="gr"><div class="t"><div>问号、叹号连用</div><div class="muted small">例：真的吗？！</div></div><div class="seg"><button class="on">半角 ?!</button><button>全角 ？！</button><button>保持原样</button></div></div>
+    <div class="gr"><div class="t"><div>引号</div></div><div class="seg"><button class="on">「」『』</button><button>“”‘’</button></div></div>
+    <div class="gr"><div class="t"><div>波浪号 / 长音</div><div class="muted small">辛苦了～ / 啊——</div></div><div class="seg"><button class="on">～ 与 ——</button><button>~ 与 —</button></div></div>
+    <div class="gr"><div class="t"><div>句末句号</div><div class="muted small">漫画气泡里通常不写句号</div></div><div class="seg"><button class="on">去掉</button><button>保留</button></div></div>
+  </div>
+  <h3>断行</h3><div class="group">
+    <div class="gr"><div class="t"><div>按词断行（jieba）、避头尾、语气词不单独成行</div><div class="muted small">已有规则；手动固定的断行不受影响</div></div><span class="pill ok">开</span></div>
+    <div class="gr"><div class="t"><div>人名、术语不拆开</div><div class="muted small">取自「人物」「术语」表</div></div><span class="pill ok">开</span></div>
+  </div>
+  <h3>新框默认用哪个样式</h3><div class="group">
+    <div class="gr"><div class="t">对白框</div><div class="input" style="min-width:160px">对白 ▾</div></div>
+    <div class="gr"><div class="t">旁白框（框外文字）</div><div class="input" style="min-width:160px">旁白 ▾</div></div>
+    <div class="gr"><div class="t"><div>拟声词</div><div class="muted small">看图判断为喘息、低语的自动用轻声样式</div></div><div class="input" style="min-width:160px">动作拟声词 ▾</div><span class="muted small">轻声 →</span><div class="input" style="min-width:140px">轻声拟声词 ▾</div></div>
+    <div class="gr"><div class="t"><div>AI 判断语气</div><div class="muted small">润色时让 DeepSeek 顺便标出「心理」「喊叫」，自动套对应样式；关掉则全用对白</div></div><div class="seg"><button class="on">开</button><button>关</button></div></div>
+  </div></div></section>`;
+
+const PRESETS = () => styles("dialogue") + `<div class="overlay"><div class="modal wide"><div class="modal-head"><div><h2>套用预设</h2><div class="muted small">替换本作品的全部样式；框里单独调过的不受影响。可撤销。</div></div><button class="btn ghost" style="margin-left:auto">✕</button></div>
+  <div class="modal-body"><div class="sub-tabs"><span class="on">内置</span><span>我的预设 2</span><span>从其他作品复制</span></div>
+  <div class="presets">${[["汉化常用", "对白 苹方 · 动作拟声 楷体特粗 · 轻声 悠哉", true, "PingFang SC", "Kaiti SC"], ["魏碑拟声词", "对白 苹方 · 动作拟声 魏碑 · 轻声 手札体", false, "PingFang SC", "Weibei SC"], ["圆润柔和", "对白 圆体 · 拟声 圆体粗（恋爱向）", false, "Yuanti SC", "Yuanti SC"], ["醒目粗黑", "对白 兰亭黑中黑 · 拟声 兰亭黑特黑", false, "PingFang SC", "PingFang SC"], ["手写感", "对白 手札体 · 拟声 翩翩体", false, "Hannotate SC", "HanziPen SC"]].map(([n, d, on, f1, f2]) => `<div class="preset ${on ? "on" : ""}"><div class="pz"><span style="font-family:${f1}">对白文字</span><span style="font-family:${f2};font-weight:900;color:#e8590c;font-size:26px">砰！</span></div><b>${n}</b><span class="muted small">${d}</span>${on ? '<span class="pill accent">当前</span>' : ""}</div>`).join("")}</div>
+  </div><div class="modal-foot"><span class="muted small" style="margin-right:auto">缺字体的预设会标出来，不会自动下载</span><button class="btn">取消</button><button class="btn primary">套用</button></div></div></div>`;
+
+const EDITOR_TYPE = `<section class="screen editor on" style="display:flex;flex-direction:column;flex:1">
+  <div class="toolbar"><div class="stepper"><div class="step done"><span class="n">✓</span>检测</div><div class="step done"><span class="n">✓</span>审查</div><div class="step done"><span class="n">✓</span>识别</div><div class="step done"><span class="n">✓</span>术语</div><div class="step done"><span class="n">✓</span>初译</div><div class="step done"><span class="n">✓</span>润色</div><div class="step now"><span class="n">7</span>去字</div><div class="step"><span class="n">8</span>导出</div></div>
+  <div class="sep"></div><div class="seg"><button>原图</button><button>去字</button><button class="on">译图</button><button>⇆ 并排对照</button></div></div>
+  <div class="work"><div class="canvas" style="justify-content:center"><div class="strip" style="margin-top:-30px"><div class="panel-art p2" style="height:520px">
+    <div class="bubble" style="left:250px;top:26px;width:230px;height:150px;font-weight:900;font-size:24px">闭上你的<br>嘴！！！</div>
+    <div class="box sel" style="left:244px;top:20px;width:242px;height:162px"><span class="lbl">35 · 喊叫</span></div>
+    <div class="bubble" style="left:40px;top:250px;width:220px;height:130px">美度小姐，<br>越舒服的话…</div>
+    <div class="box" style="left:34px;top:244px;width:232px;height:142px"><span class="lbl">36</span></div>
+  </div></div></div>
+  <aside class="right"><div class="tabs"><button>文本</button><button class="on">排字</button><button>去字</button></div>
+  <div class="insp">
+    <div class="field"><div class="lab">样式<span class="r muted">改样式会影响全书</span></div>
+      <div class="style-pick"><span class="dot" style="background:#c92a2a"></span><b>喊叫</b><span class="muted small">兰亭黑 特黑 · 自动 ≤ 8%</span><span style="margin-left:auto">▾</span></div>
+      <div class="row small"><a>编辑「喊叫」样式</a><span class="muted">·</span><a>把这个框的调整存为新样式</a></div></div>
+    <div class="muted small">下面：灰色 = 来自样式；橙框 = 只改了这个框。</div>
+    <div class="grid2">${ctl("字体", "兰亭黑 特黑（样式）", { auto: true })}${ctl("字号", "72 px", { set: true, reset: true })}${ctl("颜色", "样式", { auto: true })}${ctl("描边", "样式", { auto: true })}${ctl("行距", "1.15（样式）", { auto: true })}${ctl("旋转", "−4°", { set: true, reset: true })}${ctl("宽度", "自动", { auto: true })}${ctl("位置", "x 0 · y −6", { set: true, reset: true })}</div>
+    <div class="row"><button class="btn small">恢复为样式</button><button class="btn small">把这些改动写回样式…</button></div>
+    <div class="note">「写回样式」会让全书 9 个「喊叫」框一起变，确认前会列出受影响的框。</div>
+  </div></aside></div></section>`;
+
+const EDITOR_MENU = () => EDITOR_TYPE + `<div class="ctx-menu" style="left:520px;top:150px;position:absolute">
+  <button><span>重新翻译（初译 + 润色）</span></button><button><span>只重新润色</span></button><div class="sep"></div>
+  <button class="has-sub on"><span>样式</span><span>▸</span></button>
+  <button><span>只去字（默认方式）</span></button><button><span>只去字（AI 重画）</span></button><div class="sep"></div>
+  <button><span>改成对白</span><span class="kbd">1</span></button><button><span>改成旁白</span><span class="kbd">2</span></button><button><span>改成拟声词</span><span class="kbd">3</span></button><div class="sep"></div><button class="danger"><span>删除这个框</span><span class="kbd">⌫</span></button></div>
+  <div class="ctx-menu" style="left:742px;top:212px;position:absolute">${STYLES.slice(0, 6).map(([id, n, f, , , c]) => `<button class="${id === "shout" ? "cur" : ""}"><span><span class="dot" style="background:${c}"></span> ${n}</span><span class="muted small">${id === "shout" ? "✓" : ""}</span></button>`).join("")}<div class="sep"></div><button><span>恢复默认样式（对白）</span></button></div>`;
+
+const MISSING = `<section class="screen set on" style="display:flex"><nav class="set-nav"><a>人物 6</a><a>术语 14</a><a>称呼 5</a><a>替换规则 3</a><a>语言</a><a class="on">排版样式</a><a>排版规则</a></nav>${styleList("small")}<div class="se">
+  <div class="se-head"><div><h2>框外小字</h2><div class="muted small">12 个框在用</div></div></div>
+  <div class="banner-big warn" style="margin:0">⚠️ <div><b>这台电脑没有「寒蝉手拙体」</b><div class="small" style="margin-top:4px">这个样式的 12 个框暂时用「苹方」代替显示和导出。程序不下载字体：请到 github.com/lxgw/… 获取后导入。</div><div class="row" style="margin-top:8px"><button class="btn small">导入字体文件…</button><button class="btn small ghost">改用别的字体</button></div></div></div>
+  <div class="se-group"><h4>字体</h4><div class="font-pick missing"><span style="font-size:18px">寒蝉手拙体</span><span class="muted small">ChillHuoSans · 缺少</span><span class="pill warn">缺少</span><button class="btn small" style="margin-left:auto">选择字体…</button></div></div>
+  <div class="se-group"><h4>选择字体</h4><div class="fontlist">${[["苹方", "PingFang SC", "系统"], ["兰亭黑", "PingFang SC", "已导入"], ["圆体", "Yuanti SC", "系统"], ["手札体", "Hannotate SC", "系统"], ["悠哉", "Kaiti SC", "已导入"], ["楷体", "Kaiti SC", "系统"], ["魏碑", "Weibei SC", "系统"]].map(([n, f, src]) => `<div class="fl"><span style="font-family:${f};font-size:17px">${n} 美度小姐，越舒服的话</span><span class="muted small">${src}</span></div>`).join("")}</div>
+  <div class="muted small">只列出这台电脑能用的中文字体（系统自带 + 你导入的）；每一行用字体本身预览。</div></div></div></section>`;
+
+const SCREENS = [
+  { id: "styles", title: "① 样式表 · 对白", crumbs: "<span>野狗…</span>›<span>人物与术语</span>›<b>排版样式</b>", html: () => styles("dialogue"), caption: "作品级的「排版样式」：左边是这部作品的样式（字形预览、字体、字号规则、在用数量、哪类新框默认用它），右边编辑选中的样式，上方用第 1 话的真实气泡实时预览。字号分「自动（跟随原文，设上限）」和「固定」，另加可读性下限。" },
+  { id: "styles-sfx", title: "② 样式表 · 拟声词", crumbs: "<span>野狗…</span>›<span>人物与术语</span>›<b>排版样式</b>", html: () => styles("sfx"), caption: "拟声词的字体有两种策略：按原字风格自动选艺术字（可勾选允许哪些，缺字体的标出来），或全书统一一款。保底字体用于没有看图判断的拟声词。" },
+  { id: "rules", title: "③ 排版规则", crumbs: "<span>野狗…</span>›<span>人物与术语</span>›<b>排版规则</b>", html: () => RULES, caption: "对所有样式生效的规范：标点写法（省略号、?!、引号、波浪号、句号）、断行规则、新框默认样式。「AI 判断语气」可关：关掉就全部按框的类型套样式，完全不依赖 AI。" },
+  { id: "presets", title: "④ 套用预设", crumbs: "<span>野狗…</span>›<span>人物与术语</span>›<b>排版样式</b>", html: PRESETS, caption: "内置 5 套（沿用 Mac 版的组合）、我的预设、从其他作品复制样式表。套用替换整张样式表，单独调过的框不变，可撤销。" },
+  { id: "editor-type", title: "⑤ 编辑器 · 排字页签", crumbs: "<span>野狗…</span>›<b>第01话</b>", html: () => EDITOR_TYPE, caption: "选中框的「排字」页签顶部是它的样式；下面每项灰色 = 来自样式，橙框 = 只改了这个框（可单项恢复）。可以把这个框的调整存成新样式，或写回样式（会先列出受影响的框）。" },
+  { id: "editor-menu", title: "⑥ 编辑器 · 右键换样式", crumbs: "<span>野狗…</span>›<b>第01话</b>", html: EDITOR_MENU, caption: "右键菜单新增「样式」子菜单：一键把这个框改成心理、喊叫、旁白等；多选时一起改（后续加多选）。" },
+  { id: "missing", title: "⑦ 缺字体与选字体", crumbs: "<span>野狗…</span>›<span>人物与术语</span>›<b>排版样式</b>", html: () => MISSING, caption: "样式用到的字体这台电脑没有时：说明用什么代替、去哪获取、可直接导入（程序不下载字体）。字体选择器只列本机可用的中文字体，每行用该字体预览。" },
+];
+
+const index = document.getElementById("index");
+SCREENS.forEach((s) => index.insertAdjacentHTML("beforeend", `<a data-id="${s.id}">${s.title}</a>`));
+function show(id) {
+  const s = SCREENS.find((x) => x.id === id);
+  document.getElementById("stage").innerHTML = s.html();
+  document.getElementById("crumbs").innerHTML = s.crumbs;
+  document.getElementById("caption").innerHTML = `<h3>${s.title}</h3>${s.caption}`;
+  document.getElementById("rail-edit").classList.toggle("on", id.startsWith("editor"));
+  document.getElementById("rail-book").classList.toggle("on", !id.startsWith("editor"));
+  index.querySelectorAll("a").forEach((a) => a.classList.toggle("on", a.dataset.id === id));
+  location.hash = id;
+}
+index.addEventListener("click", (e) => { const a = e.target.closest("a[data-id]"); if (a) show(a.dataset.id); });
+document.getElementById("theme").onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === "dark" ? "light" : "dark"; };
+show(SCREENS.some((s) => s.id === location.hash.slice(1)) ? location.hash.slice(1) : "styles");
+
+</script>
+</body>
+</html>
