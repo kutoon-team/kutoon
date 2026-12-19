@@ -154,7 +154,7 @@ def test_store_bumps_revision_and_detects_conflicts(chapter: Path) -> None:
     assert store.load(layout).revision == 0
     first = store.update(layout, lambda d: d, base_revision=0)
     assert first.revision == 1
-    assert json.loads(RegionStore.path(chapter).read_text())["revision"] == 1
+    assert json.loads(RegionStore.path(chapter).read_text(encoding="utf-8"))["revision"] == 1
     with pytest.raises(RevisionConflict) as info:
         store.update(layout, lambda d: d, base_revision=0)
     assert info.value.current.revision == 1
@@ -335,7 +335,7 @@ def test_series_lists_chapters_in_natural_order_with_progress(tmp_path) -> None:
     state = series_state(str(work / "第2话" / "raw"))  # any chapter folder finds its work
     assert state.title == "作品"
     assert [c.title for c in state.chapters] == ["第1话", "第2话", "第10话"]
-    assert state.chapters[1].path.endswith("第2话/raw"), "raw/ is used, ref/ is not"
+    assert Path(state.chapters[1].path).parts[-2:] == ("第2话", "raw"), "raw/ is used, ref/ is not"
     assert state.chapters[0].exported_at is not None and not state.chapters[0].detected
 
 

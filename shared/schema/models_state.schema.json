@@ -1,0 +1,74 @@
+{
+  "$defs": {
+    "ComponentInfo": {
+      "additionalProperties": false,
+      "description": "A downloadable model: the core ones the workflow needs, optional ones installed on request.",
+      "properties": {
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "installed": {
+          "title": "Installed",
+          "type": "boolean"
+        },
+        "license": {
+          "title": "License",
+          "type": "string"
+        },
+        "optional": {
+          "description": "Not needed for the core workflow; installed from Settings.",
+          "title": "Optional",
+          "type": "boolean"
+        },
+        "size": {
+          "description": "Bytes to download.",
+          "minimum": 0,
+          "title": "Size",
+          "type": "integer"
+        },
+        "supported": {
+          "description": "Runs on this computer's platform.",
+          "title": "Supported",
+          "type": "boolean"
+        },
+        "title": {
+          "description": "Name shown to the user (Chinese).",
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "description",
+        "license",
+        "size",
+        "installed",
+        "optional",
+        "supported"
+      ],
+      "title": "ComponentInfo",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "models": {
+      "items": {
+        "$ref": "#/$defs/ComponentInfo"
+      },
+      "title": "Models",
+      "type": "array"
+    }
+  },
+  "required": [
+    "models"
+  ],
+  "title": "ModelsState",
+  "type": "object"
+}

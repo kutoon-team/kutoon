@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import gc
 import logging
 import os
@@ -25,9 +26,10 @@ from kutoon_engine.inpaint.patch import HISTORY_DIR
 from kutoon_engine.language import SOURCES, convert, convert_any
 from kutoon_engine.llm import ChatClient, LLMRejected, LLMUnavailable, deepseek_client, polish_client
 from kutoon_engine.llm.gemini import SfxAnswer, gemini_client
-from kutoon_engine.ocr import looks_like_sfx, recognize_region
+from kutoon_engine.ocr import looks_like_sfx, recognize_region, system_recognizer
 from kutoon_engine.ocr.vision import ENGINE_NAME as OCR_ENGINE
-from kutoon_engine.ocr.vision import Recognizer, VisionRecognizer, VisionUnavailable
+from kutoon_engine.ocr.vision import Recognizer, VisionUnavailable
+from kutoon_engine.ocr.windows import WindowsOcrUnavailable
 from kutoon_engine.review.edits import apply_ops
 from kutoon_engine.review.merge import merge_detection
 from kutoon_engine.review.store import RegionStore, layout_hash
@@ -62,7 +64,7 @@ from kutoon_engine.schemas import (
 )
 from kutoon_engine.sfx import SfxDictionaryStore
 from kutoon_engine.strip import StripReader, build_layout
-from kutoon_engine.translate import draft_region, mlx_client
+from kutoon_engine.translate import draft_region, installed_draft_model
 from kutoon_engine.translate.draft import local_draft_enabled
 from kutoon_engine.translate.polish import is_sfx
 from kutoon_engine.work import WorkStore
@@ -71,6 +73,8 @@ log = logging.getLogger(__name__)
 
 #: "0" keeps LaMa for lettering on the artwork; anything else uses the generative eraser when installed.
 CLEAN_GENERATIVE_ENV = "COMIC_CLEAN_GENERATIVE"
+#: "0" keeps the system OCR even when PaddleOCR-VL is installed.
+OCR_VLM_ENV = "COMIC_OCR_VLM"
 #: "0" keeps the hand-made lettering masks (no segmentation model).
 TEXT_SEGMENT_ENV = "COMIC_TEXT_SEGMENT"
 
@@ -177,14 +181,14 @@ class ChapterService:
         self.assets = assets or ModelStore()
         self._detector: RtDetrDetector | None = None
         self._detector_lock = threading.Lock()
-        self._recognizer_factory = recognizer_factory or VisionRecognizer
+        self._recognizer_factory = recognizer_factory or system_recognizer
         self._recognizers: dict[tuple[str, ...], Recognizer] = {}
         self._deepseek_factory = deepseek_factory or deepseek_client
         # Polish has its own model (thinking by default); a test's fake DeepSeek serves both.
         self._polish_factory = polish_factory or deepseek_factory or polish_client
         # Sound effects are read and translated by Gemini looking at the picture when a key is set.
         self._gemini_factory = gemini_factory if gemini_factory is not None else gemini_client
-        self._mlx_factory = mlx_factory or mlx_client
+        self._mlx_factory = mlx_factory  # tests inject a fake draft client; else the bundled model
         self.glossaries = glossaries or GlossaryStore()
         self._handwriting_factory = handwriting_factory or self._default_handwriting
         self.sfx = sfx or SfxDictionaryStore()
@@ -271,12 +275,54 @@ class ChapterService:
 
     # -- OCR ----------------------------------------------------------------------
 
+    @contextlib.contextmanager
+    def _accurate_ocr(self, source, system: Recognizer, ctx: JobContext):
+        """PaddleOCR-VL on llama.cpp for Korean when installed (Windows), else the system OCR.
+
+        The server runs only while the regions are read, then frees its video memory. If it does
+        not start, the job goes on with the system OCR rather than failing.
+        """
+        from kutoon_engine.ocr.vlm import MMPROJ_FILE, MODEL, MODEL_FILE, VlmRecognizer
+        from kutoon_engine.runtime.llama import LlamaError, LlamaServer
+
+        spec = self.assets.specs.get(MODEL)
+        usable = (
+            source.code == "ko"
+            and os.environ.get(OCR_VLM_ENV, "1").strip() != "0"
+            and spec is not None
+            and spec.supported
+            and self.assets.is_installed(MODEL)
+        )
+        if not usable:
+            yield system
+            return
+        ctx.progress("ocrModel", 0, 0)
+        server = LlamaServer(
+            self.assets.runtime_path(spec.runtime),
+            self.assets.path(MODEL, MODEL_FILE),
+            mmproj=self.assets.path(MODEL, MMPROJ_FILE),
+            log_file=self.assets.llama_dir / f"{MODEL}.log",
+            context=4096,
+        )
+        try:
+            server.__enter__()
+        except LlamaError as exc:
+            log.warning("%s did not start (%s): system OCR", MODEL, exc)
+            yield system
+            return
+        recognizer = VlmRecognizer(server.chat, system)
+        try:
+            yield recognizer
+        finally:
+            server.__exit__(None, None, None)
+            log.info("%s: %d crops read by the system OCR instead", MODEL, recognizer.fallbacks)
+
     def _get_recognizer(self, languages: tuple[str, ...]) -> Recognizer:
         with self._detector_lock:
             if languages not in self._recognizers:
                 try:
                     self._recognizers[languages] = self._recognizer_factory(languages)
-                except VisionUnavailable as exc:
+                except (VisionUnavailable, WindowsOcrUnavailable) as exc:
                     self.models.set_state(OCR_ENGINE, ModelState.FAILED)
                     raise JobFailure(ErrorCode.UNSUPPORTED, str(exc)) from None
                 self.models.set_state(OCR_ENGINE, ModelState.READY)
@@ -314,12 +360,19 @@ class ChapterService:
 
     def _default_handwriting(self) -> SfxReader | None:
         """The SFX reader, or None when its model is not installed (OCR then works as before)."""
-        from kutoon_engine.ocr.handwriting import MODEL_NAME, HandwritingReader
+        from kutoon_engine.ocr.handwriting import MMPROJ_FILE, MODEL_FILE, MODEL_NAME, HandwritingReader
 
-        if not self.assets.is_installed(MODEL_NAME):
-            log.warning("%s not installed: hand-drawn SFX are left to the polish step", MODEL_NAME)
+        spec = self.assets.specs.get(MODEL_NAME)
+        if spec is None or not spec.supported or not self.assets.is_installed(MODEL_NAME):
+            # Optional (Settings → 可选组件): Gemini reads the SFX; without it polish guesses them.
+            log.info("%s not installed: hand-drawn SFX are left to Gemini / the polish step", MODEL_NAME)
             return None
-        return HandwritingReader(self.assets.path(MODEL_NAME, "config.json").parent)
+        return HandwritingReader(
+            self.assets.runtime_path(spec.runtime),
+            self.assets.path(MODEL_NAME, MODEL_FILE),
+            self.assets.path(MODEL_NAME, MMPROJ_FILE),
+            log_file=self.assets.llama_dir / f"{MODEL_NAME}.log",
+        )
 
     def start_ocr(self, path: str) -> JobStatus:
         """Recognize source text of a reviewed chapter.
@@ -335,15 +388,15 @@ class ChapterService:
         source = SOURCES[settings.source_language]
 
         def run(ctx: JobContext) -> None:
-            recognizer = self._get_recognizer(source.vision)
             reader = StripReader(layout)
             snapshot = self.store.load(layout)
             todo = [r for r in snapshot.regions if r.kind is not RegionKind.SFX and not r.text_edited]
             results: dict[str, tuple[str | None, float | None, bool]] = {}
-            for i, region in enumerate(todo, 1):
-                ctx.progress("ocr", i - 1, len(todo))
-                text, confidence = recognize_region(recognizer, reader, region)
-                results[region.id] = (text, confidence, looks_like_sfx(region.kind, text))
+            with self._accurate_ocr(source, self._get_recognizer(source.vision), ctx) as recognizer:
+                for i, region in enumerate(todo, 1):
+                    ctx.progress("ocr", i - 1, len(todo))
+                    text, confidence = recognize_region(recognizer, reader, region)
+                    results[region.id] = (text, confidence, looks_like_sfx(region.kind, text))
 
             # Hand-drawn SFX: Vision misses them, the handwriting model reads them (as a hint).
             sfx = [
@@ -471,7 +524,7 @@ class ChapterService:
 
         return self.jobs.submit("glossary", layout.root, run)
 
-    # -- draft translation (local Hy-MT2) ------------------------------------------------
+    # -- draft translation (local Hy-MT3) ------------------------------------------------
 
     def _translation_gate(self, layout: StripLayout) -> tuple[Path, str]:
         """Safety and order checks shared by draft and polish. Fails closed on the minors check."""
@@ -498,6 +551,34 @@ class ChapterService:
             and not region.draft_edited
         )
 
+    @contextlib.contextmanager
+    def _draft_client(self, model: str | None, *, enabled: bool, ctx: JobContext):
+        """A chat client for the drafts: the bundled llama.cpp serving `model` for this job only."""
+        if not enabled:
+            yield None
+            return
+        if self._mlx_factory is not None:
+            yield self._mlx_factory()
+            return
+        from kutoon_engine.runtime.llama import LlamaError, LlamaServer
+
+        spec = self.assets.spec(model)
+        file = spec.files[0].name
+        ctx.progress("loadModel", 0, 0)
+        server = LlamaServer(
+            self.assets.runtime_path(spec.runtime),
+            self.assets.path(model, file),
+            log_file=self.assets.llama_dir / f"{model}.log",
+        )
+        try:
+            server.__enter__()
+        except LlamaError as exc:
+            raise JobFailure(ErrorCode.UPSTREAM, f"本地初译模型启动失败：{exc}") from exc
+        try:
+            yield ChatClient(base=server.url + "/v1", model=Path(file).stem, key=None, first_token=120.0)
+        finally:
+            server.__exit__(None, None, None)
+
     def start_draft(self, path: str, concurrency: int = 2, region_ids: list[str] | None = None) -> JobStatus:
         """Draft every region with source text, or just `region_ids` (redone even if edited by hand)."""
         only = set(region_ids) if region_ids else None
@@ -506,7 +587,13 @@ class ChapterService:
         # Without the local model the dialogue is left to polish (DeepSeek translates it directly);
         # the draft step then only has Gemini read the sound effects.
         local = local_draft_enabled()
-        client = self._mlx_factory() if local else None
+        draft_model = installed_draft_model(self.assets) if local and self._mlx_factory is None else None
+        if local and self._mlx_factory is None and draft_model is None:
+            raise JobFailure(
+                ErrorCode.NOT_CONFIGURED,
+                "本地初译模型还没安装：在「设置 → 可选组件」安装 Hy-MT3-7B，或把初译方式改成「跳过初译」",
+            )
+        client_ref: list[ChatClient | None] = [None]
 
         def run(ctx: JobContext) -> None:
             from concurrent.futures import ThreadPoolExecutor
@@ -547,7 +634,7 @@ class ChapterService:
             def work(index: int):
                 region = regions[index]
                 previous = [r for r in regions[max(0, index - 3) : index] if r.source_text and not r.sfx_hint]
-                return region, draft_region(client, region, previous, glossary)
+                return region, draft_region(client_ref[0], region, previous, glossary)
 
             def ask_gemini(region):
                 close, scene = gemini_views(reader, region)
@@ -565,9 +652,11 @@ class ChapterService:
 
             reader = StripReader(layout)
             with (
+                self._draft_client(draft_model, enabled=local and bool(todo), ctx=ctx) as client,
                 ThreadPoolExecutor(max_workers=GEMINI_PARALLEL) as sfx_pool,
                 ThreadPoolExecutor(max_workers=max(1, concurrency)) as pool,
             ):
+                client_ref[0] = client
                 sfx_futures = [sfx_pool.submit(ask_gemini, r) for r in sfx_todo]
                 for region, result in pool.map(work, todo):
                     results[region.id] = (result.text, region.source_text)
@@ -579,7 +668,9 @@ class ChapterService:
                     if answer is not None:
                         sfx_results[region.id] = answer
             if todo and all(text is None for text, _ in results.values()) and not sfx_results:
-                raise JobFailure(ErrorCode.UPSTREAM, "本地翻译服务没有返回结果（检查 omlx 是否运行、模型是否已加载）")
+                raise JobFailure(
+                    ErrorCode.UPSTREAM, "本地初译模型没有返回结果，请重试；仍然失败时把初译方式改成「跳过初译」"
+                )
 
             def change(current):
                 updated = []
@@ -593,7 +684,7 @@ class ChapterService:
                         r = r.model_copy(update=_gemini_sfx_update(r, answer))
                     updated.append(r)
                 ok = sum(1 for text, _ in results.values() if text) + len(sfx_results)
-                parts = [client.model] if client is not None else ["无本地初译"]
+                parts = [client_ref[0].model] if client_ref[0] is not None else ["无本地初译"]
                 model = " + ".join(parts + ([gemini.model] if sfx_todo else []))
                 info = DraftInfo(model=model, ran_at=datetime.now(UTC), drafted=ok, failed=total - ok)
                 if only is not None and current.draft is not None:
@@ -811,6 +902,8 @@ class ChapterService:
         if self._generative_factory is not None:
             return self._generative_factory
         if os.environ.get(CLEAN_GENERATIVE_ENV, "1").strip() == "0":
+            return None
+        if not self.assets.spec(MODEL).supported:  # MLX: Apple Silicon only
             return None
         if not self.assets.is_installed(MODEL):
             log.warning("generative eraser %s not installed; LaMa only", MODEL)

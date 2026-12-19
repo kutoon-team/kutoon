@@ -11,14 +11,17 @@ On a crop without text it invents something ("2021.01.17"): only Hangul answers 
 
 from __future__ import annotations
 
+import base64
+import io
 import re
-import tempfile
 import threading
 from pathlib import Path
 
 from PIL import Image
 
-MODEL_NAME = "ko-hand-ocr-vl"
+MODEL_NAME = "ko-hand-ocr-vl-gguf"  # the component (Settings → 可选组件)
+MODEL_FILE = "ko-hand-ocr-vl-Q8_0.gguf"
+MMPROJ_FILE = "mmproj-ko-hand-ocr-vl-F16.gguf"
 #: The model card's own instruction ("read the characters written in this image as they are").
 PROMPT = "이 이미지에 쓰인 글자를 그대로 읽어 적으세요. 글자만 출력하세요."
 MAX_TOKENS = 24
@@ -37,54 +40,38 @@ def clean_reading(text: str) -> str | None:
 
 
 class HandwritingReader:
-    """Loads lazily; one generation at a time (MLX models are not re-entrant)."""
+    """The GGUF model on llama.cpp: started on the first crop, stopped by `close()` (end of a job).
 
-    name = MODEL_NAME
+    The MLX build (mlx-vlm) it replaced on 2026-12-18 read the same 21/28 SFX of 第01话 at half
+    the speed; one runtime now serves the Mac and Windows alike.
+    """
 
-    def __init__(self, model_dir: Path) -> None:
-        self.model_dir = model_dir
+    name = "ko-hand-ocr-vl"
+
+    def __init__(self, exe: Path, model: Path, mmproj: Path, log_file: Path | None = None) -> None:
+        self._args = (exe, model, mmproj, log_file)
         self._lock = threading.Lock()
-        self._model = None
-        self._processor = None
-        self._config = None
-
-    def _load(self) -> None:
-        from mlx_vlm import load
-        from mlx_vlm.utils import load_config
-
-        self._model, self._processor = load(str(self.model_dir))
-        self._config = load_config(str(self.model_dir))
+        self._server = None
 
     def read(self, image: Image.Image) -> str | None:
-        from mlx_vlm import generate
-        from mlx_vlm.prompt_utils import apply_chat_template
+        from kutoon_engine.runtime.llama import LlamaServer
 
+        out = io.BytesIO()
+        image.convert("RGB").save(out, "PNG")
+        url = "data:image/png;base64," + base64.b64encode(out.getvalue()).decode()
+        content = [{"type": "image_url", "image_url": {"url": url}}, {"type": "text", "text": PROMPT}]
         with self._lock:
-            if self._model is None:
-                self._load()
-            prompt = apply_chat_template(self._processor, self._config, PROMPT, num_images=1, enable_thinking=False)
-            # mlx-vlm takes image paths; a temp PNG keeps its own preprocessing (as evaluated).
-            with tempfile.NamedTemporaryFile(suffix=".png") as tmp:
-                image.convert("RGB").save(tmp.name)
-                result = generate(
-                    self._model,
-                    self._processor,
-                    prompt,
-                    [tmp.name],
-                    max_tokens=MAX_TOKENS,
-                    temperature=0.0,
-                    verbose=False,
-                )
-        text = result.text if hasattr(result, "text") else str(result)
+            if self._server is None:
+                exe, model, mmproj, log_file = self._args
+                server = LlamaServer(exe, model, mmproj=mmproj, log_file=log_file, context=2048)
+                server.__enter__()
+                self._server = server
+            text, _ = self._server.chat(content, MAX_TOKENS, temperature=0)
         return clean_reading(re.sub(r"<think>.*?</think>", "", text, flags=re.S))
 
     def close(self) -> None:
-        """Frees the ~1.4 GB of weights between jobs."""
+        """Stops the server: its memory is returned between jobs."""
         with self._lock:
-            self._model = self._processor = self._config = None
-            try:
-                import mlx.core as mx
-
-                mx.clear_cache()
-            except Exception:
-                pass
+            if self._server is not None:
+                self._server.__exit__(None, None, None)
+                self._server = None

@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    name: Engine (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check src tests
+      - name: Schemas up to date
+        run: uv run python -m kutoon_engine.schema_export --check
+      - name: Tests
+        run: uv run pytest -q
+      - name: PowerShell scripts parse
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: .
+        run: |
+          $failed = $false
+          foreach ($file in Get-ChildItem scripts -Filter *.ps1) {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$errors) | Out-Null
+            if ($errors) { $errors | ForEach-Object { Write-Error "$($file.Name): $_" }; $failed = $true }
+          }
+          if ($failed) { exit 1 }
+
+  app:
+    name: App (macOS)
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Engine environment (the integration tests start the engine)
+        working-directory: engine
+        run: uv sync --locked
+      - name: Build EngineKit tests
+        working-directory: app/EngineKit
+        run: swift build --build-tests
+      - name: EngineKit tests
+        working-directory: app/EngineKit
+        # A pty keeps the test output streaming; if the run hangs, the thread stacks of the test
+        # process are printed before failing, so the cause shows in the log.
+        run: |
+          script -q /dev/null swift test --skip-build > test.log 2>&1 &
+          runner=$!
+          for _ in $(seq 1 300); do kill -0 $runner 2>/dev/null || break; sleep 1; done
+          if kill -0 $runner 2>/dev/null; then
+            cat test.log
+            echo "::error::EngineKit tests still running after 5 minutes; thread stacks follow"
+            for pid in $(pgrep -f swiftpm-testing-helper; pgrep -f EngineKitPackageTests); do sample "$pid" 3 2>/dev/null | head -400; done
+            ps -axo pid,ppid,etime,command | grep -E "kutoon|swift|xctest|python" | grep -v grep
+            exit 1
+          fi
+          wait $runner; status=$?
+          cat test.log
+          exit $status

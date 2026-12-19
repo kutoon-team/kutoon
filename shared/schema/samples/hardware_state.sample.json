@@ -1,0 +1,18 @@
+{
+  "os": "macos",
+  "arch": "arm64",
+  "cpu": "Apple M4 Pro",
+  "memoryGb": 48.0,
+  "gpu": {
+    "name": "Apple M4 Pro",
+    "memoryGb": 48.0,
+    "kind": "apple"
+  },
+  "tier": "high",
+  "reasons": [
+    "Apple M4 Pro，48GB 统一内存：本地初译和生成式重画都能流畅运行"
+  ],
+  "localDraft": true,
+  "localRedraw": true,
+  "draftModel": "hy-mt3-7b-q8"
+}

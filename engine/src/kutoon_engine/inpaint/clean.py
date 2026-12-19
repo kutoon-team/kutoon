@@ -523,16 +523,38 @@ PANEL_DARK = 80  # grey level of a panel border's line
 PANEL_SPAN = 0.6  # share of the page width the line covers
 PANEL_MAX = 12  # px: thicker is a dark area, not a border
 PANEL_EDGE = 12  # px from the box's top and bottom: a border there is not crossed
+PANEL_INSIDE = 0.85  # share of the box's width the line covers (under the letters too)
+
+
+def _longest_run(row: np.ndarray) -> int:
+    """Length of the longest run of True in a 1-D boolean array."""
+    padded = np.concatenate(([False], row, [False])).astype(np.int8)
+    edges = np.flatnonzero(np.diff(padded))
+    return int((edges[1::2] - edges[::2]).max()) if edges.size else 0
 
 
 def panel_borders(canvas: SliceCanvas, box) -> list[tuple[int, int]]:
     """Panel borders crossing `box`: bands of rows (start, end) where a dark straight line runs across
-    most of the page."""
-    _x0, y0, _x1, y1 = box
+    most of the page *and* across the box.
+
+    Counting dark pixels alone took the text rows of a white bubble on a black page for borders (the
+    black around the bubble plus the letters passed 60%), and "redrawing" them striped the bubble
+    black (第01话, 2026-12-19). A border is one unbroken line: the bubble interrupts the black, and
+    inside the box a text row is mostly white.
+    """
+    x0, y0, x1, y1 = box
     if y1 - y0 < 4 * PANEL_EDGE:
         return []
-    rows = canvas.crop(y0, y1, 0, canvas.layout.width)
-    dark = (rows.max(axis=2) < PANEL_DARK).mean(axis=1) >= PANEL_SPAN
+    width = canvas.layout.width
+    rows = canvas.crop(y0, y1, 0, width)
+    dark_px = rows.max(axis=2) < PANEL_DARK
+    inside = dark_px[:, max(0, int(x0)) : min(width, int(x1))]
+    dark = np.array(
+        [
+            _longest_run(r) >= PANEL_SPAN * width and (inside[i].mean() if inside.shape[1] else 0) >= PANEL_INSIDE
+            for i, r in enumerate(dark_px)
+        ]
+    )
     bands, start = [], None
     for i, d in enumerate(np.append(dark, False)):
         if d and start is None:

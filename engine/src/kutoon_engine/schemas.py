@@ -691,7 +691,7 @@ class JobState(StrEnum):
 
 class JobStatus(WireModel):
     id: str
-    kind: Literal["detect", "ocr", "glossary", "draft", "polish", "clean", "patch"]
+    kind: Literal["detect", "ocr", "glossary", "draft", "polish", "clean", "patch", "install"]
     path: str
     state: JobState
     stage: str = Field(description="Human-readable current stage key, e.g. 'loadModel', 'detect', 'save'.")
@@ -701,6 +701,48 @@ class JobStatus(WireModel):
 
 
 #: Models exported to JSON Schema, keyed by file stem.
+class ComponentInfo(WireModel):
+    """A downloadable model: the core ones the workflow needs, optional ones installed on request."""
+
+    id: str
+    title: str = Field(description="Name shown to the user (Chinese).")
+    description: str
+    license: str
+    size: int = Field(ge=0, description="Bytes to download.")
+    installed: bool
+    optional: bool = Field(description="Not needed for the core workflow; installed from Settings.")
+    supported: bool = Field(description="Runs on this computer's platform.")
+
+
+class ModelsState(WireModel):
+    models: list[ComponentInfo]
+
+
+class ModelRequest(WireModel):
+    id: str = Field(min_length=1, max_length=80)
+
+
+class GpuInfo(WireModel):
+    name: str
+    memory_gb: float = Field(description="Video memory (unified memory on Apple Silicon).")
+    kind: Literal["apple", "nvidia", "other"]
+
+
+class HardwareState(WireModel):
+    """This computer and the tier recommended for it; the user decides (Settings)."""
+
+    os: str
+    arch: str
+    cpu: str
+    memory_gb: float
+    gpu: GpuInfo | None
+    tier: Literal["high", "standard", "light"] = Field(description="Recommended tier.")
+    reasons: list[str] = Field(description="Why, in the user's language.")
+    local_draft: bool = Field(description="Recommended: the local translation model.")
+    local_redraw: bool = Field(description="Recommended: the generative redraw on this computer.")
+    draft_model: str | None = Field(default=None, description="Component id of the recommended local draft model.")
+
+
 EXPORTED_MODELS: dict[str, type[BaseModel]] = {
     "health": HealthResponse,
     "error": ErrorResponse,
@@ -720,4 +762,7 @@ EXPORTED_MODELS: dict[str, type[BaseModel]] = {
     "typeset_defaults_edit_request": TypesetDefaultsEditRequest,
     "series_state": SeriesState,
     "rules_edit_request": RulesEditRequest,
+    "models_state": ModelsState,
+    "model_request": ModelRequest,
+    "hardware_state": HardwareState,
 }

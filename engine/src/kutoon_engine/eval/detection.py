@@ -148,14 +148,14 @@ def main(argv: list[str] | None = None) -> int:
         model, normalization = VARIANTS[name]
         cache = out / f"{name}.dets.json"
         if cache.exists():
-            dets = _dets_from_json(json.loads(cache.read_text()))
+            dets = _dets_from_json(json.loads(cache.read_text(encoding="utf-8")))
             seconds = None
         else:
             detector = RtDetrDetector(store.require(model, "detector.onnx"), normalization=normalization)
             t0 = time.perf_counter()
             dets = detect_strip(raw, detector, TilingConfig(overlap=args.overlap))
             seconds = round(time.perf_counter() - t0, 1)
-            cache.write_text(json.dumps(_dets_to_json(dets)))
+            cache.write_text(json.dumps(_dets_to_json(dets)), encoding="utf-8")
         all_dets[name] = dets
         metrics = [score(dets, reference.regions, reference.unreliable, t) for t in THRESHOLDS]
         best = max(metrics, key=lambda m: 2 * m.recall * m.precision / max(1e-9, m.recall + m.precision))
@@ -173,7 +173,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {m.threshold:<5} {m.recall:<7} {m.precision:<10} {m.text_dets:<10} {m.bubbles}", file=sys.stderr)
         print(f"  post  {post.recall:<7} {post.precision:<10} {post.text_dets:<10} {post.bubbles}", file=sys.stderr)
 
-    (out / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False))
+    (out / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
 
     def f1(name: str) -> float:
         m = next(x for x in report[name]["metrics"] if x["threshold"] == report[name]["best_threshold"])

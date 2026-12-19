@@ -161,7 +161,7 @@ public final class ReviewSession {
     /// Auto regions the user deleted, which detection leaves out.
     public var deletedCount: Int { document?.suppressed.count ?? 0 }
 
-    /// Local Hy-MT2 drafts for every region with real source text (SFX come later, at polish time).
+    /// Local Hy-MT3 drafts for every region with real source text (SFX come later, at polish time).
     public func draftTranslate() async {
         await runJob { () throws(EngineError) in try await self.client.startDraft(path: self.path) }
     }

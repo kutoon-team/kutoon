@@ -80,7 +80,7 @@ def test_cases_load_with_region_in_crop_coordinates(tmp_path):
         id="r1", kind=RegionKind.TEXT, origin=RegionOrigin.AUTO, bubble_box=None, text_box=list(BOX), score=0.9
     )
     meta = {"source": "work/ch", "style": "text/plain", "region": region.model_dump(mode="json", by_alias=True)}
-    (folder / clean_bench.CASE_FILE).write_text(json.dumps(meta))
+    (folder / clean_bench.CASE_FILE).write_text(json.dumps(meta), encoding="utf-8")
     (case,) = clean_bench.load(tmp_path)
     assert case.box == BOX
     assert case.style == "text/plain"

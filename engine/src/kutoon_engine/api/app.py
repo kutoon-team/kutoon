@@ -16,6 +16,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from kutoon_engine import API_VERSION, __version__
 from kutoon_engine.api.chapters import ApiError, chapter_router
+from kutoon_engine.api.models import model_router
 from kutoon_engine.api.security import TokenAuthMiddleware
 from kutoon_engine.glossary.edits import GlossaryEditError
 from kutoon_engine.review import EditError
@@ -60,7 +61,7 @@ def create_app(token: str, state: EngineState | None = None) -> FastAPI:
     # No models in M0: startup is complete as soon as the app object exists.
     state.models.mark_startup_complete()
 
-    app = FastAPI(title="Comic Translate Engine", version=__version__, docs_url=None, redoc_url=None)
+    app = FastAPI(title="Kutoon Engine", version=__version__, docs_url=None, redoc_url=None)
     app.state.engine = state
     app.add_middleware(TokenAuthMiddleware, token=token)
 
@@ -133,4 +134,5 @@ def create_app(token: str, state: EngineState | None = None) -> FastAPI:
 
     assert state.chapters is not None
     app.include_router(chapter_router(state.chapters))
+    app.include_router(model_router(state.chapters.assets, state.chapters.jobs, ApiError))
     return app

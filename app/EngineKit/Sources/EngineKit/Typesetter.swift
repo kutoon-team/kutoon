@@ -562,7 +562,7 @@ public struct Typesetter: Sendable {
     }
 
     private func attributed(_ text: String, size: CGFloat, style: Style, forDrawing: Bool) -> CFAttributedString {
-        let font = CTFontCreateWithName(style.fontName as CFString, size, nil)
+        let font = FontCache.font(style.fontName, size: size)
         var attrs: [CFString: Any] = [kCTFontAttributeName: font]
         if forDrawing { attrs[kCTForegroundColorAttributeName] = style.fill }
         return CFAttributedStringCreate(nil, text as CFString, attrs as CFDictionary)
@@ -592,7 +592,7 @@ public struct Typesetter: Sendable {
     public func draw(_ layout: Layout, in ctx: CGContext) {
         let total = CGFloat(layout.lines.count) * layout.lineHeight
         var baseline = layout.area.midY - total / 2
-        let font = CTFontCreateWithName(layout.style.fontName as CFString, layout.fontSize, nil)
+        let font = FontCache.font(layout.style.fontName, size: layout.fontSize)
         let reference = CTLineCreateWithAttributedString(
             CFAttributedStringCreate(nil, "国" as CFString, [kCTFontAttributeName: font] as CFDictionary))
         let ink = CTLineGetBoundsWithOptions(reference, .useGlyphPathBounds)

@@ -1,0 +1,14 @@
+{
+  "models": [
+    {
+      "id": "ko-hand-ocr-vl-gguf",
+      "title": "手写拟声词识别",
+      "description": "Korean handwriting OCR VLM, GGUF run with llama.cpp.",
+      "license": "Apache-2.0",
+      "size": 802473888,
+      "installed": false,
+      "optional": true,
+      "supported": true
+    }
+  ]
+}

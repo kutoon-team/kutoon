@@ -331,7 +331,7 @@ struct ReviewView: View {
         if !ModelSettings.localDraft {
             return "已设置跳过本地初译：这一步只让 Gemini 看图翻译拟声词（⇧⌘T）；对白在「润色」时由 DeepSeek 直接翻译"
         }
-        return (session.hasDraft ? "重新初译：" : "") + "用本机 Hy-MT2 逐个区域初译（⇧⌘T），注入命中的人名和术语；拟声词和你改过的初译会跳过"
+        return (session.hasDraft ? "重新初译：" : "") + "用本机 Hy-MT3 逐个区域初译（⇧⌘T），注入命中的人名和术语；拟声词和你改过的初译会跳过"
     }
 
     private var polishHelp: String {
@@ -360,6 +360,7 @@ struct ReviewView: View {
         case "detect": "检测"
         case "group": "整理区域"
         case "ocr": "识别文字"
+        case "ocrModel": "启动高精度文字识别"
         case "sfxRead": "识读手写拟声词"
         case "patch": "画笔修补"
         case "glossary": "提取人物与术语"

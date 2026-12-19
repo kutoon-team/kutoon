@@ -9,6 +9,8 @@ HANGUL = re.compile(r"[가-힣]")
 _MEANINGFUL = re.compile(r"[가-힣ㄱ-ㆎA-Za-z0-9]")
 # Runs of dots / bullets / middle dots (Vision reads webtoon ellipses as "• • •", "..", "…..").
 _DOTS = re.compile(r"(?:\s*[.•·∙‥…]){2,}")
+# Windows OCR reads a webtoon ellipsis as one bullet ("후으•"); a bullet is never dialogue.
+_BULLET = re.compile(r"\s*[•∙]")
 _SPACES = re.compile(r"[ \t　]+")
 
 
@@ -22,6 +24,7 @@ class OcrLine:
 
 def normalize_line(text: str) -> str:
     text = _DOTS.sub("…", text)
+    text = _BULLET.sub("…", text)
     return _SPACES.sub(" ", text).strip()
 
 

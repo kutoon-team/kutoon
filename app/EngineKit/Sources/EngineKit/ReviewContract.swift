@@ -86,7 +86,7 @@ public struct ReviewRegion: Codable, Sendable, Hashable, Identifiable {
     public var textEdited: Bool
     /// OCR thinks this is a sound effect; waiting for the reviewer to accept or dismiss.
     public var sfxHint: Bool
-    /// Local machine draft (Hy-MT2), input of the polish step.
+    /// Local machine draft (Hy-MT3), input of the polish step.
     public var draftText: String?
     /// The source text the draft was made from; differs from `sourceText` when the draft is stale.
     public var draftSource: String?
@@ -563,4 +563,50 @@ public struct TypesetStyle: Codable, Sendable, Equatable, Hashable {
 struct DetectRequest: Encodable {
     var path: String
     var restoreDeleted: Bool
+}
+
+// MARK: Optional components (models)
+
+/// A downloadable model: core ones the workflow needs, optional ones installed from Settings.
+public struct ComponentInfo: Codable, Sendable, Equatable, Identifiable {
+    public var id: String
+    public var title: String
+    public var description: String
+    public var license: String
+    /// Bytes to download.
+    public var size: Int
+    public var installed: Bool
+    public var optional: Bool
+    /// Runs on this computer's platform.
+    public var supported: Bool
+}
+
+public struct ModelsState: Codable, Sendable, Equatable {
+    public var models: [ComponentInfo]
+}
+
+struct ModelRequest: Encodable {
+    var id: String
+}
+
+/// This computer and the tier recommended for it (`GET /system/hardware`); the user decides.
+public struct HardwareState: Codable, Sendable, Equatable {
+    public struct Gpu: Codable, Sendable, Equatable {
+        public var name: String
+        public var memoryGb: Double
+        public var kind: String
+    }
+
+    public var os: String
+    public var arch: String
+    public var cpu: String
+    public var memoryGb: Double
+    public var gpu: Gpu?
+    /// "high" | "standard" | "light"
+    public var tier: String
+    public var reasons: [String]
+    public var localDraft: Bool
+    public var localRedraw: Bool
+    /// Component id of the recommended local draft model (nil: DeepSeek translates directly).
+    public var draftModel: String?
 }

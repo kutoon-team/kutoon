@@ -1,6 +1,6 @@
 # comic_translate 技术方案（macOS / Apple Silicon）
 
-> 目标机器：M5 Pro，本地运行。翻译：Hy-MT2-7B（本地 MLX）；润色：DeepSeek API。
+> 目标机器：M5 Pro，本地运行。翻译：Hy-MT3-7B（本地，App 自带 llama.cpp 运行官方 GGUF；2026-12-18 由 Hy-MT2 + omlx 换来）；润色：DeepSeek API。
 > 主参考实现：[jedzqer/manga-translator-android](https://github.com/jedzqer/manga-translator-android)（下称 **MTA**），本文基于 v3.6.6 编写、v3.8.0 复核。
 > 下文“参考做法”未注明来源时均指 MTA，路径相对 `app/src/main/java/com/manga/translate/`。
 > 其他参考：[hgmzhn/manga-translator-ui](https://github.com/hgmzhn/manga-translator-ui)（下称 **MTU**，manga-image-translator 的扩展分支）、[Wy2926/node-comics](https://github.com/Wy2926/node-comics)（下称 **NC**）。
@@ -25,7 +25,7 @@
   └─ ① 区域检测（气泡 + 自由文字，YOLO-seg，带轮廓）
       └─ ② 行检测 + OCR（日文竖排 / 韩 / 英）
           └─ ③ 术语抽取（DeepSeek，按章节，一次性）
-              └─ ④ 初译（Hy-MT2-7B，本地，逐气泡 + 页内上下文 + 术语干预）
+              └─ ④ 初译（Hy-MT3-7B，本地，逐气泡 + 页内上下文 + 术语干预）
                   └─ ⑤ 润色（DeepSeek，按页/多页，JSON 校验）
                       └─ ⑥ 去字（白气泡纯色填充 / 复杂背景 LaMa inpaint）
                           └─ ⑦ 排字渲染（字号二分、竖排标点替换、描边）
@@ -35,7 +35,7 @@
 与参考项目的核心差异：
 | 环节 | 参考项目 | 本项目 |
 |---|---|---|
-| 翻译 | 单个 LLM 一次翻整页 JSON | Hy-MT2 逐气泡初译 + DeepSeek 整页润色 |
+| 翻译 | 单个 LLM 一次翻整页 JSON | Hy-MT3 逐气泡初译 + DeepSeek 整页润色 |
 | 去字 | 采样背景色纯色覆盖，无 inpaint | 白底纯色填充，复杂底 LaMa |
 | 输出 | 运行时叠加层 | 生成新图片（同时保留可编辑 JSON） |
 | 术语表 | 全量注入每个请求 | 只注入原文中出现的条目 |
@@ -115,7 +115,7 @@
   - 注入时仍按“原文或任一别名出现在当前文本中”过滤（MTU 是全量注入，不要照抄）。
 - 可选：滚动剧情梗概（MTA v3.7.6，≤6000 字，越接近上限越压缩旧细节），随术语抽取一并产出，润色时声明“梗概只用于理解背景，不得据此编造台词”。
 
-### ④ 初译（Hy-MT2-7B，本地）
+### ④ 初译（Hy-MT3-7B，本地；2026-12-18 前为 Hy-MT2-7B）
 > 2026-11-05 调整：不在引擎里自己加载 mlx-lm，改为调用本机已运行的 **omlx** OpenAI 兼容服务（127.0.0.1:8999，`Hy-MT2-7B-8bit`，与 novel_translate 共用），避免重复占用 8GB 内存。
 **模型事实**
 - `mlx-community/Hy-MT2-7B-8bit`（≈8 GB）或 4bit（4.2 GB），用 `mlx-lm`；Apache-2.0。

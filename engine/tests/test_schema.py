@@ -17,6 +17,6 @@ def test_exported_schema_is_up_to_date() -> None:
 def test_sample_round_trips(stem: str) -> None:
     """The same sample files are decoded by the Swift tests: this guards both sides against drift."""
     sample_path: Path = SAMPLES / f"{stem}.sample.json"
-    raw = json.loads(sample_path.read_text())
+    raw = json.loads(sample_path.read_text(encoding="utf-8"))
     model = EXPORTED_MODELS[stem].model_validate(raw)
     assert model.model_dump(by_alias=True, mode="json") == raw

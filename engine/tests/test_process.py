@@ -9,6 +9,7 @@ import sys
 import time
 
 import httpx
+import psutil
 import pytest
 
 from kutoon_engine.cli import HANDSHAKE_PREFIX, TOKEN_ENV
@@ -34,7 +35,9 @@ def _spawn_engine(parent_pid: int) -> tuple[subprocess.Popen[str], int]:
     line = proc.stdout.readline()
     assert line.startswith(HANDSHAKE_PREFIX), line
     handshake = json.loads(line.removeprefix(HANDSHAKE_PREFIX))
-    assert handshake["event"] == "listening" and handshake["pid"] == proc.pid
+    assert handshake["event"] == "listening"
+    # A Windows venv's python.exe is a launcher that runs the real interpreter as its child.
+    assert handshake["pid"] == proc.pid or psutil.Process(handshake["pid"]).ppid() == proc.pid
     return proc, handshake["port"]
 
 

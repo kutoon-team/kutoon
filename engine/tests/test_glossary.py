@@ -359,7 +359,7 @@ def test_old_chapter_keys_with_version_folder_still_match(tmp_path: Path) -> Non
     store = GlossaryStore()
     check = ChapterCheck(extracted_at=datetime.now(UTC), minor=MinorFlag.NONE)
     store.update(root, lambda g: g.model_copy(update={"chapters": {"第01话/raw": check}}))
-    assert Glossary.model_validate_json(store.path(root).read_text()).chapters.keys() == {"第01话/raw"}
+    assert Glossary.model_validate_json(store.path(root).read_text(encoding="utf-8")).chapters.keys() == {"第01话/raw"}
     assert store.load(root).chapters.keys() == {chapter_key(root / "第01话")} == {"第01话"}
 
 

@@ -84,6 +84,7 @@ final class FontDownloader {
         do {
             _ = try TypesetFonts.add(panel.urls)
             installed += 1
+            FontCache.refresh()
         } catch {
             lastError = error.localizedDescription
         }
@@ -109,6 +110,7 @@ final class FontDownloader {
         }
         if !failed.isEmpty { lastError = "字体下载失败 — " + failed.joined(separator: "；") }
         installed += 1
+        FontCache.refresh()
     }
 
     private func fetch(_ source: Source) async throws {
@@ -163,7 +165,7 @@ final class FontDownloader {
             }
             if !started { finish(false) }
         }
-        guard ok, CTFontCopyPostScriptName(CTFontCreateWithName(font as CFString, 12, nil)) as String == font else {
+        guard ok, FontCache.isInstalled(font) else {
             throw DownloadError.notAvailable
         }
     }

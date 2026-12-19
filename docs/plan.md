@@ -360,16 +360,33 @@ omlx（127.0.0.1:8999，模型 `Hy-MT2-7B-8bit`，本机无需 Key）；DeepSeek
 ### 阶段与验收
 **P1 引擎跨平台**（Mac 版照常可用）
 - [ ] 平台相关能力抽成可替换后端，按系统和档位选择：
-  - OCR：Apple Vision（Mac）/ PaddleOCR 韩文（Windows，也可在 Mac 上作为备选）；
-  - 本地翻译：omlx（Mac）/ Ollama、LM Studio（Windows），都走 OpenAI 兼容接口；
+  - OCR：Apple Vision（Mac）/ Windows.Media.Ocr（Windows 基线），效果不够再换 PaddleOCR-VL-1.6（由实机对比决定）；
+  - 本地翻译：两个平台都用 App 内置的 llama.cpp（Mac 用 Metal 版，Windows 上 NVIDIA 用 CUDA 版、AMD / Intel 用 Vulkan 版；2026-12-18 起 Mac 不再用 omlx），都走 OpenAI 兼容接口；同时评测 Hy-MT3-7B；
   - 生成式重画：mflux / MLX（Mac）/ diffusers + CUDA（Windows）/ 关闭；
-  - 手写拟声词：mlx-vlm（Mac）/ 交给 Gemini（Windows）。
-- [ ] 依赖分平台：pyobjc、mlx 只在 macOS 安装（pyproject 环境标记）。
-- [ ] 密钥改用 keyring（macOS 钥匙串 / Windows 凭据管理器），旧的钥匙串条目自动迁移。
-- [ ] 路径、换行、文件锁、子进程等 Windows 兼容问题排查。
+  - 手写拟声词：两个平台都用作者发布的官方 GGUF，跑在 llama-server 上（2026-12-19 起 Mac 不再用 mlx-vlm：结果相同，速度快一倍）；可选组件，默认不装。
+  - 选型依据与实机原型清单见 `docs/windows-backends.md`（2026-12-16 调研）。
+- [x] 依赖分平台：pyobjc、mflux、mlx-vlm 只在 macOS 安装；Windows 装 winrt OCR 绑定和 torch；`uv lock` 同时解析 macOS 与 Windows（2026-12-16）。
+- [x] OCR 后端：`ocr.system_recognizer` 按系统选 Apple Vision / Windows.Media.Ocr（`ocr/windows.py`，系统自带、无需模型；缺语言包时提示去「设置 → 时间和语言」添加）。Windows OCR 不给置信度，统一记 0.9。RapidOCR（PP-OCRv5）在第 1 话评测丢字较多，仅作备选。
+- [x] 可选组件：模型锁文件标注 `optional`、`platforms`、中文名；`GET /models`、`POST /models/install`（任务，进度按字节）、`POST /models/remove`（必需组件不能删）；App 设置「可选组件」一节，可安装、删除、看进度。手写拟声词识别（ko-hand-ocr-vl）和生成式重画（FLUX.2 Klein）为可选，默认不装，只支持 macOS（用户决定，2026-12-16）。
+- [x] 硬件检测与推荐：`GET /system/hardware`（`runtime/hardware.py`）检测系统、芯片或 NVIDIA 显卡、内存，推荐 高性能 / 标准 / 轻量 并给出理由；本机 Apple M5 Pro 48GB → 高性能。
+- [x] CI：`.github/workflows/ci.yml`，引擎在 macos-15 与 windows-latest 上跑 lint、schema 检查、测试；App 在 macOS 上跑 EngineKit 测试。系统 OCR 用渲染的英文行做跨平台实测。
+- [~] 密钥：引擎不保存密钥，只从环境变量读取（由 App 传入）。Mac App 已存入钥匙串；Windows 由 P3 的 Tauri 前端存入系统凭据管理器（keyring crate），转到 P3。
+- [x] Windows 兼容（CI 发现，2026-12-16）：文本读写统一指定 UTF-8（Windows 默认是 ANSI 代码页，中文会出错）；用 `.gitattributes` 统一 LF 换行；看门狗改用 psutil 检查主程序是否存活（`os.kill(pid, 0)` 在 Windows 上会直接结束 App）；Unix 专用模块改为在平台判断里才导入；以上都有测试兜底。
+- [x] 排版字体卡死（CI 发现，2026-12-17）：多个线程同时首次加载字体会卡在系统字体服务；排版时按名字创建未下载的苹果按需字体（楷体 特粗、魏碑、行楷）会同步触发下载并无限等待。新增 `FontCache`：只创建已安装的字体（不触发下载），未安装时先用苹方显示；每种字体只在锁内创建一次；导入或下载字体后刷新。CI 三项（macOS 引擎、Windows 引擎、Mac App）全部通过。
+- [x] Windows 实测工具（2026-12-17）：`eval/windows_bench.py`（Mac 上 `pack` 导出测试包，Windows 上 `run`）+ `scripts/windows-bench.ps1` 一键运行（装 uv、按显卡下载固定版本 llama.cpp b13435 并校验、模型由 llama-server 下载、可选 CUDA 重画环境），结果打包发回。Mac 参照：PaddleOCR-VL-1.6 62/75 优于 Apple Vision 59/75；手写拟声词 GGUF 与 mlx-vlm 结果完全相同（21/28），速度快一倍。用法见 `docs/windows-bench.md`。
+- [x] Windows 实测（2026-12-18，GTX 1650 4GB，通过 SSH 运行）：PaddleOCR-VL-1.6 62/75 > 系统 OCR 48/75（修复了单个「•」当省略号）；手写拟声词 GGUF 21/28，与 Mac 相同；Hy-MT3-7B 译文优于 Hy-MT2（关键误译已修正），4GB 显卡上初译约 7–9 tok/s，太慢。结论与数据见 `docs/windows-bench.md`。
+- [x] Windows OCR：PaddleOCR-VL-1.6 作为可选组件（2026-12-18）：`runtime/llama.py`（固定版本的 llama.cpp，按显卡选择，每个任务启动一个 llama-server）、`ocr/vlm.py`（遇到非韩文结果回退到系统 OCR）、安装组件时一起安装 llama.cpp。Windows 实机：62/75，整话 169 秒；系统 OCR 48/75。
+- [x] 初译模型换成 Hy-MT3-7B（2026-12-18，用户决定：统一用 llama.cpp，所有档位都用 7B）。第01话 DeepSeek 盲评（78 句）：意思得分 Hy-MT2 8bit 4.17 / Hy-MT3 Q8 4.19 / Q4 4.27，被指出的错误 29 / 26 / 22；Hy-MT2 错而 Hy-MT3 没错的有 14 句，反过来 7 句。改动：可选组件 `hy-mt3-7b-q8`（高性能档）和 `hy-mt3-7b-q4`（标准档），Mac 和 Windows 都提供；初译任务只在运行期间启动 llama-server；硬件推荐给出 `draftModel`；设置里去掉 omlx 的地址和模型选项，可选组件里标出「推荐」。Mac 实测整话 77 句用时 26 秒。
+- [x] 手写拟声词改为 GGUF 版，跑在 llama.cpp 上，两个平台通用（2026-12-19）：组件 `ko-hand-ocr-vl-gguf`（0.8GB，替代 1.4GB 的 MLX 版），去掉了 mlx-vlm 依赖。Mac 整话实测：27 个拟声词读对 21 个，字母相似度 95%，整话识别 21 秒。第三方声明改由 `python -m kutoon_engine.assets.notices` 生成（模型清单加运行时依赖，加上 llama.cpp）。
+- [ ] Windows 生成式重画（用户决定 2026-12-19：先跳过，等有机器再测）：做成按硬件档位可选的组件，需要 NVIDIA 显卡、显存 8GB 以上（diffusers + CUDA 运行 FLUX.2 Klein 4B）；不满足时用 LaMa 或 Nano Banana。中高端显卡上的初译速度一起测。
 - [ ] 新增 `/system/hardware`（检测结果 + 推荐档位）与档位配置接口。
 - [ ] CI：GitHub Actions 的 windows-latest 和 macos-latest 跑引擎测试。
 - 验收：Windows 上能用命令行或 HTTP 接口跑完整话流程（检测 → 识别 → 初译 → 润色 → 去字）；用户在 Windows 实机试一次。
+- [x] Windows 验收（2026-12-19，GTX 1650 测试机，通过 SSH 运行，HTTP 接口）：在第01话的全新副本上完成全部环节。
+  - 用安装接口装上必需模型和 Hy-MT3 Q4：必需模型约 11 秒，Hy-MT3 Q4 83 秒。
+  - 检测 99 秒，识别（PaddleOCR-VL）129 秒，初译（Hy-MT3 Q4，76 句，0 失败）250 秒，去字（13 页）285 秒。
+  - 润色要用 DeepSeek，没有在测试机上运行，因为不往测试机传密钥。术语表（同时是内容安全检查）用的是 Mac 上已经提取好的结果。
+  - 验收中发现一个回归：白气泡放在黑色背景页上时，文字行被误判为分格边框，去字后气泡出现黑色横条（Mac 上同样会出现）。已修复：分格线必须是一条连续的横线，而且在要去字的框内也几乎全是深色。补了测试。修复后整话 13 页与 11 月的去字结果基本一致（每页差异不到 0.14%）。
 
 **P2 排版渲染移进引擎**（风险最高）
 - [ ] skia-python 重写 Typesetter、BubbleMask / 气泡排版、SliceRenderer：断行规则、避免单字行、手动宽度、旋转偏移、描边、半透明、艺术字手绘感、竖排、拟声词测量（InkShape、半透明拟合）。
@@ -448,7 +465,7 @@ omlx（127.0.0.1:8999，模型 `Hy-MT2-7B-8bit`，本机无需 Key）；DeepSeek
 
 ### 发布质量
 - [ ] 语义化版本，配更新日志。
-- [ ] 安装包签名：Windows 代码签名；macOS 签名并公证。
+- [ ] 安装包签名：Windows 代码签名（Smart App Control 会拦截没签名的 .pyd / DLL，内嵌 Python 的每个二进制都要签；Azure Artifact Signing 对主体有地区要求，否则用 OV 证书）；macOS 签名并公证。
 - [ ] 两个平台的 CI 全绿才能发布；崩溃日志本地保存，不做未经同意的遥测。
 - [ ] 界面国际化：先中文，留出英文等语言的扩展。
 
@@ -459,7 +476,7 @@ omlx（127.0.0.1:8999，模型 `Hy-MT2-7B-8bit`，本机无需 Key）；DeepSeek
 目标（用户决定，2026-12-06）：在韩漫之外支持日漫，原文为日文，译文为中文（英文译文另议）。
 
 - [ ] 检测：确认现有检测模型对日漫（竖排气泡、网点背景、手写拟声词）的召回率，用回归集评估。
-- [ ] OCR：Mac 用 Vision（ja），Windows 用 manga-ocr（Apache-2.0，针对漫画竖排日文）；竖排文本按阅读方向整理成句。
+- [ ] OCR：Mac 用 Vision（ja），Windows 首选 Baberu OCR（Apache-2.0，ONNX，JMangaBench 94.9%），manga-ocr ONNX 版作备选；竖排文本按阅读方向整理成句。
 - [ ] 阅读方向：日漫按页从右往左读，单页漫画（不是条漫）要支持分页模式，区域按从右往左、从上往下编号。
 - [ ] 竖排排版：中文竖排、标点的竖排形式（句号、引号、省略号、破折号）、!? 纵中横；字号二分与气泡形状照常适用（参考 M3 竖排条目）。
 - [ ] 翻译：Hy-MT2 和 DeepSeek 都支持日文；润色提示词补日漫的人称、敬语、语气词规则；术语提取加日文名的读音规则。

@@ -36,6 +36,6 @@ public struct ArtStyle: Identifiable, Sendable, Equatable {
     }
 
     public var isAvailable: Bool {
-        CTFontCopyPostScriptName(CTFontCreateWithName(font as CFString, 12, nil)) as String == font
+        FontCache.isInstalled(font)
     }
 }

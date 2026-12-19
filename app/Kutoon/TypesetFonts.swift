@@ -127,6 +127,7 @@ enum TypesetFonts {
         let files = userFontFiles()
         guard !files.isEmpty else { return }
         CTFontManagerRegisterFontURLs(files as CFArray, .process, true, nil)
+        FontCache.refresh()
     }
 
     /// Fonts the user added, by PostScript name.
@@ -168,6 +169,7 @@ enum TypesetFonts {
             if !FileManager.default.fileExists(atPath: target.path(percentEncoded: false)) {
                 try FileManager.default.copyItem(at: url, to: target)
                 CTFontManagerRegisterFontURLs([target] as CFArray, .process, true, nil)
+                FontCache.refresh()
             }
             for d in descriptors {
                 guard let name = CTFontDescriptorCopyAttribute(d, kCTFontNameAttribute) as? String else { continue }
@@ -202,6 +204,6 @@ enum TypesetFonts {
     }
 
     static func isInstalled(_ name: String) -> Bool {
-        CTFontCopyPostScriptName(CTFontCreateWithName(name as CFString, 12, nil)) as String == name
+        FontCache.isInstalled(name)
     }
 }

@@ -1,4 +1,9 @@
-"""Per-region drafts with the local Hy-MT2 model served by omlx (shared with novel_translate)."""
+"""Per-region drafts with the local Hy-MT3-7B model, run by the bundled llama.cpp.
+
+Hy-MT3 replaced Hy-MT2 (served by omlx on the Mac) on 2026-12-18 after a blind DeepSeek judgement of
+第01话: 22-26 named meaning errors against 29, and line breaks kept. The official release is GGUF
+only, so the Mac and Windows run the same llama.cpp build and the same files (user decision).
+"""
 
 from __future__ import annotations
 
@@ -10,14 +15,11 @@ from kutoon_engine.llm import ChatClient, LLMUnavailable
 from kutoon_engine.schemas import Gender, Glossary, GlossaryCharacter, RegionKind, ReviewRegion
 from kutoon_engine.translate import prompts
 
-MLX_HOST_ENV = "COMIC_MLX_HOST"
-MLX_MODEL_ENV = "COMIC_MLX_MODEL"
-MLX_KEY_ENV = "COMIC_MLX_API_KEY"
-DEFAULT_MLX_HOST = "127.0.0.1:8999"
-DEFAULT_MLX_MODEL = "Hy-MT2-7B-8bit"
+#: Draft models (Settings → 可选组件), best first: Q8 for the high tier, Q4 for the standard one.
+DRAFT_MODELS = ("hy-mt3-7b-q8", "hy-mt3-7b-q4")
 
-#: Official Hy-MT2 sampling (design.md §④); short bubbles need few tokens.
-SAMPLING = {"temperature": 0.7, "top_p": 0.6, "top_k": 20, "repetition_penalty": 1.05}
+#: The model card's sampling (Hy-MT2 and Hy-MT3 7B alike); `repeat_penalty` is llama.cpp's name.
+SAMPLING = {"temperature": 0.7, "top_p": 0.6, "top_k": 20, "repetition_penalty": 1.05, "repeat_penalty": 1.05}
 CONTEXT_REGIONS = 3
 MIN_ALIAS_LEN = 2  # a one-syllable alias would match inside unrelated words
 
@@ -38,18 +40,13 @@ def local_draft_enabled() -> bool:
     return os.environ.get(DRAFT_BACKEND_ENV, "local").strip().lower() != "none"
 
 
-def mlx_client() -> ChatClient:
-    host = os.environ.get(MLX_HOST_ENV, DEFAULT_MLX_HOST).strip()
-    if "://" not in host:
-        host = "http://" + host
-    if host.rstrip("/").endswith(":") or host.count(":") < 2:  # bare IP: default omlx port
-        host = host.rstrip("/") + ":8999"
-    return ChatClient(
-        base=host.rstrip("/") + "/v1",
-        model=os.environ.get(MLX_MODEL_ENV, DEFAULT_MLX_MODEL),
-        key=os.environ.get(MLX_KEY_ENV) or None,
-        first_token=120.0,  # the first call may have to load the 8 GB model
-    )
+def installed_draft_model(assets) -> str | None:
+    """The best installed draft model on this computer, or None."""
+    for name in DRAFT_MODELS:
+        spec = assets.specs.get(name)
+        if spec is not None and spec.supported and assets.is_installed(name):
+            return name
+    return None
 
 
 @dataclass(frozen=True)

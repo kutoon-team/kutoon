@@ -3,11 +3,9 @@ import Foundation
 /// Which models do the translation, chosen in Settings and handed to the engine as environment
 /// variables at launch (changing them restarts the engine).
 enum ModelSettings {
-    /// Whether the local model drafts the dialogue ("local") or the step is skipped and DeepSeek
-    /// translates directly at polish time ("none": a machine without the memory for it).
+    /// Whether the local model (Hy-MT3-7B on the bundled llama.cpp, Settings → 可选组件) drafts the
+    /// dialogue ("local") or the step is skipped and DeepSeek translates at polish time ("none").
     static let draftBackendKey = "draftBackend"
-    static let draftHostKey = "draftHost"
-    static let draftModelKey = "draftModel"
     static let polishBaseKey = "polishBase"
     /// Glossary extraction (the key keeps its old name: it used to drive polish too).
     static let extractModelKey = "polishModel"
@@ -21,8 +19,6 @@ enum ModelSettings {
     /// the DeepSeek key stays in the Keychain).
     static let geminiKeyKey = "geminiApiKey"
 
-    static let defaultDraftHost = "127.0.0.1:8999"
-    static let defaultDraftModel = "Hy-MT2-7B-8bit"
     static let defaultPolishBase = "https://api.deepseek.com"
     static let defaultExtractModel = "deepseek-chat"
     static let defaultPolishModel = "deepseek-reasoner"
@@ -45,8 +41,6 @@ enum ModelSettings {
 
     static var draftBackend: String { value(draftBackendKey, "local") }
     static var localDraft: Bool { draftBackend != "none" }
-    static var draftHost: String { value(draftHostKey, defaultDraftHost) }
-    static var draftModel: String { value(draftModelKey, defaultDraftModel) }
     static var polishBase: String { value(polishBaseKey, defaultPolishBase) }
     static var polishModel: String { value(polishModelKey, defaultPolishModel) }
     static var extractModel: String { value(extractModelKey, defaultExtractModel) }
@@ -57,24 +51,12 @@ enum ModelSettings {
     static var environment: [String: String] {
         [
             "COMIC_DRAFT_BACKEND": draftBackend,
-            "COMIC_MLX_HOST": draftHost,
-            "COMIC_MLX_MODEL": draftModel,
             "COMIC_DEEPSEEK_BASE": polishBase,
             "COMIC_DEEPSEEK_MODEL": extractModel,
             "COMIC_POLISH_MODEL": polishModel,
             "COMIC_CLEAN_GENERATIVE": generativeClean ? "1" : "0",
             "COMIC_GEMINI_MODEL": geminiModel,
         ]
-    }
-
-    /// `http://host:port/v1` for the local OpenAI-compatible server (omlx), as the engine builds it.
-    static func draftBaseURL(_ host: String) -> URL? {
-        var h = host.trimmingCharacters(in: .whitespacesAndNewlines)
-        if h.isEmpty { h = defaultDraftHost }
-        if !h.contains("://") { h = "http://" + h }
-        h = h.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        if !h.hasSuffix("/v1") { h += "/v1" }
-        return URL(string: h)
     }
 
     enum ListError: LocalizedError {
