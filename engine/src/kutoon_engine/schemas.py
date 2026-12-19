@@ -691,7 +691,7 @@ class JobState(StrEnum):
 
 class JobStatus(WireModel):
     id: str
-    kind: Literal["detect", "ocr", "glossary", "draft", "polish", "clean", "patch", "install", "export"]
+    kind: Literal["detect", "ocr", "glossary", "draft", "polish", "clean", "patch", "install", "attach", "export"]
     path: str
     state: JobState
     stage: str = Field(description="Human-readable current stage key, e.g. 'loadModel', 'detect', 'save'.")
@@ -762,25 +762,62 @@ class FontRemoveRequest(WireModel):
     name: str = Field(min_length=1, max_length=120)
 
 
+class ComponentFile(WireModel):
+    """One file the user downloads for a component (its name on the download page)."""
+
+    name: str
+    size: int = Field(ge=0, description="Bytes; 0 when not pinned (llama.cpp archives).")
+    url: str = Field(description="Direct link to the file (pinned revision).")
+
+
 class ComponentInfo(WireModel):
-    """A downloadable model: the core ones the workflow needs, optional ones installed on request."""
+    """A model (or the llama.cpp runtime) the user downloads, then imports or links.
+
+    The app never downloads it: it names the page and the files, and checks each file's sha256 when
+    the user imports or links it.
+    """
 
     id: str
     title: str = Field(description="Name shown to the user (Chinese).")
     description: str
     license: str
-    size: int = Field(ge=0, description="Bytes to download.")
-    installed: bool
-    optional: bool = Field(description="Not needed for the core workflow; installed from Settings.")
+    size: int = Field(ge=0, description="Bytes of all its files.")
+    installed: bool = Field(description="Ready to use (same as state == 'ready').")
+    optional: bool = Field(description="Not needed for the core workflow.")
     supported: bool = Field(description="Runs on this computer's platform.")
+    state: Literal["ready", "missing", "none"] = Field(
+        "none", description="ready; missing = a linked file was moved or deleted; none = not prepared."
+    )
+    linked: bool = Field(False, description="Used where the user keeps it (not copied into the models folder).")
+    source: str = Field("", description="Download page.")
+    files: list[ComponentFile] = Field(default_factory=list)
+    location: str | None = Field(None, description="Folder holding its files, when prepared.")
+    needs_runtime: bool = Field(False, description="Runs in llama.cpp (the runtime component must be ready too).")
 
 
 class ModelsState(WireModel):
     models: list[ComponentInfo]
+    runtime: ComponentInfo | None = Field(None, description="llama.cpp, when a model on this platform needs it.")
+    folder: str = Field("", description="Where imported models are copied.")
 
 
 class ModelRequest(WireModel):
     id: str = Field(min_length=1, max_length=80)
+
+
+class ModelAttachRequest(WireModel):
+    """Import (copy) or link the files the user downloaded for one component; checked by sha256."""
+
+    id: str = Field(min_length=1, max_length=80, description="Component id, or 'llama.cpp'.")
+    paths: list[str] = Field(min_length=1, max_length=64, description="Files or folders the user picked.")
+    mode: Literal["import", "link"] = "import"
+
+
+class ModelScanRequest(WireModel):
+    """Look through a folder for every component's files and import or link the ones found."""
+
+    folder: str = Field(min_length=1)
+    mode: Literal["import", "link"] = "link"
 
 
 class GpuInfo(WireModel):
@@ -825,6 +862,8 @@ EXPORTED_MODELS: dict[str, type[BaseModel]] = {
     "rules_edit_request": RulesEditRequest,
     "models_state": ModelsState,
     "model_request": ModelRequest,
+    "model_attach_request": ModelAttachRequest,
+    "model_scan_request": ModelScanRequest,
     "hardware_state": HardwareState,
     "export_request": ExportRequest,
     "render_request": RenderRequest,

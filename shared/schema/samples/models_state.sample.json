@@ -8,7 +8,42 @@
       "size": 802473888,
       "installed": false,
       "optional": true,
-      "supported": true
+      "supported": true,
+      "state": "none",
+      "linked": false,
+      "source": "https://huggingface.co/localdeel/ko-hand-ocr-vl-GGUF",
+      "files": [
+        {
+          "name": "ko-hand-ocr-vl-Q8_0.gguf",
+          "size": 597486688,
+          "url": "https://huggingface.co/localdeel/ko-hand-ocr-vl-GGUF/resolve/47b99934c18b6121b1776c293767c90982f7c50a/ko-hand-ocr-vl-Q8_0.gguf"
+        }
+      ],
+      "location": null,
+      "needsRuntime": true
     }
-  ]
+  ],
+  "runtime": {
+    "id": "llama.cpp",
+    "title": "运行库 llama.cpp b13435",
+    "description": "本地初译、拟声词识别等 GGUF 模型在它里面运行",
+    "license": "MIT",
+    "size": 0,
+    "installed": true,
+    "optional": false,
+    "supported": true,
+    "state": "ready",
+    "linked": true,
+    "source": "https://github.com/ggml-org/llama.cpp/releases/tag/b13435",
+    "files": [
+      {
+        "name": "llama-b13435-bin-macos-arm64.tar.gz",
+        "size": 0,
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13435/llama-b13435-bin-macos-arm64.tar.gz"
+      }
+    ],
+    "location": "/Users/example/AI/llama/build/bin",
+    "needsRuntime": false
+  },
+  "folder": "/Users/example/Library/Application Support/Kutoon/models"
 }

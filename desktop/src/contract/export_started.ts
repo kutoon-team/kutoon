@@ -18,7 +18,8 @@ export type ErrorCode =
 export type Message = string;
 export type Retryable = boolean;
 export type Id = string;
-export type Kind = "detect" | "ocr" | "glossary" | "draft" | "polish" | "clean" | "patch" | "install" | "export";
+export type Kind =
+  "detect" | "ocr" | "glossary" | "draft" | "polish" | "clean" | "patch" | "install" | "attach" | "export";
 export type Path = string;
 /**
  * Human-readable current stage key, e.g. 'loadModel', 'detect', 'save'.

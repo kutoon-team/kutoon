@@ -1,0 +1,38 @@
+{
+  "additionalProperties": false,
+  "description": "Import (copy) or link the files the user downloaded for one component; checked by sha256.",
+  "properties": {
+    "id": {
+      "description": "Component id, or 'llama.cpp'.",
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "mode": {
+      "default": "import",
+      "enum": [
+        "import",
+        "link"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "paths": {
+      "description": "Files or folders the user picked.",
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 64,
+      "minItems": 1,
+      "title": "Paths",
+      "type": "array"
+    }
+  },
+  "required": [
+    "id",
+    "paths"
+  ],
+  "title": "ModelAttachRequest",
+  "type": "object"
+}

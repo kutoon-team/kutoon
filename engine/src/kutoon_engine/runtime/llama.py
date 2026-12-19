@@ -78,14 +78,14 @@ def backend() -> str:
     return "cuda-13.5" if cuda >= (13, 5) else "cuda-12.4" if cuda >= (12, 4) else "vulkan"
 
 
-def _exe_name() -> str:
+def exe_name() -> str:
     return "llama-server.exe" if sys.platform == "win32" else "llama-server"
 
 
 def installed(root: Path, which: str | None = None) -> Path | None:
     """llama-server's path when this build is unpacked under `root`, else None."""
     folder = root / f"llama-{LLAMA_BUILD}-{which or backend()}"
-    return next(folder.rglob(_exe_name()), None) if folder.is_dir() else None
+    return next(folder.rglob(exe_name()), None) if folder.is_dir() else None
 
 
 def _sha256(path: Path) -> str:
@@ -109,6 +109,48 @@ def _download(url: str, target: Path, progress: Progress | None) -> None:
     part.replace(target)
 
 
+def release_page() -> str:
+    return f"https://github.com/ggml-org/llama.cpp/releases/tag/{LLAMA_BUILD}"
+
+
+def unpack(archive: Path, root: Path, which: str) -> None:
+    """Unpacks one release archive of this build into its folder under `root`."""
+    folder = root / f"llama-{LLAMA_BUILD}-{which}"
+    folder.mkdir(parents=True, exist_ok=True)
+    if archive.name.endswith(".zip"):
+        with zipfile.ZipFile(archive) as z:
+            z.extractall(folder)
+    else:
+        with tarfile.open(archive) as t:
+            t.extractall(folder, filter="data")
+    (folder / f".{archive.name}").touch()  # which archives are in (the CUDA runtime is a second one)
+    found = next(folder.rglob(exe_name()), None)
+    if found is None:
+        return
+    if sys.platform != "win32":
+        found.chmod(0o755)
+    # The CUDA runtime DLLs come in a separate archive: put them next to llama-server.exe.
+    for dll in folder.rglob("*.dll"):
+        if dll.parent != found.parent and not (found.parent / dll.name).exists():
+            shutil.copy2(dll, found.parent / dll.name)
+
+
+def has_part(root: Path, which: str, archive_name: str) -> bool:
+    return (root / f"llama-{LLAMA_BUILD}-{which}" / f".{archive_name}").exists()
+
+
+def version(exe: Path) -> str | None:
+    """The build of a llama-server ("b13435"), from `--version`."""
+    try:
+        out = subprocess.run(
+            [str(exe), "--version"], capture_output=True, text=True, timeout=30, creationflags=_NO_WINDOW
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    match = re.search(r"version:\s*(\d+)", out.stdout + out.stderr)
+    return f"b{match[1]}" if match else None
+
+
 def ensure(root: Path, which: str | None = None, progress: Progress | None = None) -> Path:
     """Downloads (once), verifies and unpacks the pinned build; returns llama-server's path."""
     which = which or backend()
@@ -128,22 +170,11 @@ def ensure(root: Path, which: str | None = None, progress: Progress | None = Non
             if _sha256(archive) != sha:
                 archive.unlink()
                 raise LlamaError(f"{name} 校验失败（下载不完整或被篡改），请重试")
-        if name.endswith(".zip"):
-            with zipfile.ZipFile(archive) as z:
-                z.extractall(folder)
-        else:
-            with tarfile.open(archive) as t:
-                t.extractall(folder, filter="data")
+        unpack(archive, root, which)
         archive.unlink()  # unpacked: the archive is not needed any more
-    found = next(folder.rglob(_exe_name()), None)
+    found = next(folder.rglob(exe_name()), None)
     if found is None:
-        raise LlamaError(f"llama.cpp 安装不完整：{folder} 里没有 {_exe_name()}")
-    if sys.platform != "win32":
-        found.chmod(0o755)
-    # The CUDA runtime DLLs come in a separate archive: put them next to llama-server.exe.
-    for dll in folder.rglob("*.dll"):
-        if dll.parent != found.parent and not (found.parent / dll.name).exists():
-            shutil.copy2(dll, found.parent / dll.name)
+        raise LlamaError(f"llama.cpp 安装不完整：{folder} 里没有 {exe_name()}")
     return found
 
 

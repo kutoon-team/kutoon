@@ -1,38 +1,91 @@
-"""Model management: what is installed, and installing or removing the optional components."""
+"""Model management: what is prepared, importing or linking what the user downloaded, removing it.
+
+The app does not download models (user decision 2026-12-18): it names each download page and file,
+and checks the sha256 of what the user picked. `/models/install` (download) stays only for the
+SwiftUI app until it is retired (M5 P4).
+"""
 
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 from fastapi import APIRouter
 from starlette.concurrency import run_in_threadpool
 
-from kutoon_engine.assets.store import AssetError, ModelStore
+from kutoon_engine.assets.store import RUNTIME_ID, AssetError, ModelStore, file_index
 from kutoon_engine.runtime import hardware
 from kutoon_engine.runtime.jobs import JobBusy, JobContext, JobFailure, JobManager
-from kutoon_engine.schemas import ComponentInfo, ErrorCode, GpuInfo, HardwareState, JobStatus, ModelRequest, ModelsState
+from kutoon_engine.schemas import (
+    ComponentFile,
+    ComponentInfo,
+    ErrorCode,
+    GpuInfo,
+    HardwareState,
+    JobStatus,
+    ModelAttachRequest,
+    ModelRequest,
+    ModelScanRequest,
+    ModelsState,
+)
 
 log = logging.getLogger(__name__)
 #: Install jobs run one at a time: they share the network and the disk.
 JOB_PATH = "models"
 
 
+def runtime_info(store: ModelStore) -> ComponentInfo:
+    from kutoon_engine.runtime import llama
+
+    which = llama.backend()
+    state = store.runtime_state()
+    exe = store.runtime_path("llama.cpp")
+    base = f"https://github.com/ggml-org/llama.cpp/releases/download/{llama.LLAMA_BUILD}"
+    return ComponentInfo(
+        id=RUNTIME_ID,
+        title=f"运行库 llama.cpp {llama.LLAMA_BUILD}",
+        description="本地初译、拟声词识别等 GGUF 模型在它里面运行",
+        license="MIT",
+        size=0,
+        installed=state == "ready",
+        optional=False,
+        supported=True,
+        state=state,
+        linked=bool(store.links().get(RUNTIME_ID)),
+        source=llama.release_page(),
+        files=[ComponentFile(name=name, size=0, url=f"{base}/{name}") for name, _ in llama.LLAMA_ASSETS[which]],
+        location=str(exe.parent) if exe else None,
+    )
+
+
 def models_state(store: ModelStore) -> ModelsState:
-    return ModelsState(
-        models=[
+    models = []
+    for spec in store.specs.values():
+        state = store.state(spec.name) if spec.supported else "none"
+        location = store.location(spec.name)
+        models.append(
             ComponentInfo(
                 id=spec.name,
                 title=spec.title or spec.name,
                 description=spec.description,
                 license=spec.license,
                 size=spec.size,
-                installed=store.is_installed(spec.name),
+                installed=state == "ready" and store.is_installed(spec.name),
                 optional=spec.optional,
                 supported=spec.supported,
+                state=state,
+                linked=store.is_linked(spec.name),
+                source=spec.source,
+                files=[
+                    ComponentFile(name=f.name if "/" in f.name else f.upstream_name, size=f.size, url=f.urls[0])
+                    for f in spec.files
+                ],
+                location=str(location) if location else None,
+                needs_runtime=spec.runtime == "llama.cpp",
             )
-            for spec in store.specs.values()
-        ]
-    )
+        )
+    needs_runtime = any(s.runtime == "llama.cpp" and s.supported for s in store.specs.values())
+    return ModelsState(models=models, runtime=runtime_info(store) if needs_runtime else None, folder=str(store.root))
 
 
 def model_router(store: ModelStore, jobs: JobManager, api_error) -> APIRouter:
@@ -98,12 +151,75 @@ def model_router(store: ModelStore, jobs: JobManager, api_error) -> APIRouter:
         except JobBusy as exc:
             raise api_error(409, ErrorCode.BUSY, f"job {exc} is already running") from None
 
+    def submit(run) -> JobStatus:
+        try:
+            return jobs.submit("attach", JOB_PATH, run)
+        except JobBusy as exc:
+            raise api_error(409, ErrorCode.BUSY, f"job {exc} is already running") from None
+
+    @router.post("/models/attach", response_model=JobStatus, response_model_by_alias=True, status_code=202)
+    async def attach(body: ModelAttachRequest) -> JobStatus:
+        """Imports or links what the user downloaded for one component, after checking its sha256."""
+        paths = [Path(p).expanduser() for p in body.paths]
+        if not any(p.exists() for p in paths):
+            raise api_error(404, ErrorCode.NOT_FOUND, "选的文件不存在")
+        if body.id != RUNTIME_ID:
+            known(body.id)
+
+        def run(ctx: JobContext) -> None:
+            def progress(done: int, total: int) -> None:
+                ctx.progress("verify", done, total)
+
+            try:
+                if body.id == RUNTIME_ID:
+                    store.attach_runtime(paths, body.mode, progress)
+                else:
+                    store.attach(body.id, paths, body.mode, progress)
+            except AssetError as exc:
+                raise JobFailure(ErrorCode.INVALID_REQUEST, str(exc)) from exc
+            log.info("%s %s", "linked" if body.mode == "link" else "imported", body.id)
+
+        return submit(run)
+
+    @router.post("/models/scan", response_model=JobStatus, response_model_by_alias=True, status_code=202)
+    async def scan(body: ModelScanRequest) -> JobStatus:
+        """Looks through a folder for every component not ready yet; imports or links those found."""
+        folder = Path(body.folder).expanduser()
+        if not folder.is_dir():
+            raise api_error(404, ErrorCode.NOT_FOUND, "文件夹不存在")
+
+        def run(ctx: JobContext) -> None:
+            ctx.progress("scan", 0, 0)
+            index = file_index([folder])
+            todo = [
+                s
+                for s in store.specs.values()
+                if s.supported
+                and store.state(s.name) != "ready"
+                and all(any(n in index for n in f.names) for f in s.files)
+            ]
+            for i, spec in enumerate(todo):
+                ctx.progress("verify", i, len(todo))
+                try:
+                    store.attach(spec.name, [folder], body.mode, index=index)
+                except AssetError as exc:
+                    log.info("scan: %s not attached: %s", spec.name, exc)
+            if store.runtime_state() != "ready":
+                try:
+                    store.attach_runtime([folder], body.mode)
+                except AssetError as exc:
+                    log.info("scan: llama.cpp not attached: %s", exc)
+            ctx.progress("verify", len(todo), len(todo))
+
+        return submit(run)
+
     @router.post("/models/remove", response_model=ModelsState, response_model_by_alias=True)
     async def remove(body: ModelRequest) -> ModelsState:
-        spec = known(body.id)
-        if not spec.optional:
-            raise api_error(409, ErrorCode.INVALID_REQUEST, f"「{spec.title}」是必需组件，不能删除")
-        await run_in_threadpool(store.remove, spec.name)
+        """Unlinks a linked component (its files stay), or deletes an imported one."""
+        if body.id == RUNTIME_ID:
+            await run_in_threadpool(store.remove_runtime)
+        else:
+            await run_in_threadpool(store.remove, known(body.id).name)
         return await run_in_threadpool(models_state, store)
 
     return router

@@ -1,18 +1,54 @@
 {
   "$defs": {
+    "ComponentFile": {
+      "additionalProperties": false,
+      "description": "One file the user downloads for a component (its name on the download page).",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "size": {
+          "description": "Bytes; 0 when not pinned (llama.cpp archives).",
+          "minimum": 0,
+          "title": "Size",
+          "type": "integer"
+        },
+        "url": {
+          "description": "Direct link to the file (pinned revision).",
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "size",
+        "url"
+      ],
+      "title": "ComponentFile",
+      "type": "object"
+    },
     "ComponentInfo": {
       "additionalProperties": false,
-      "description": "A downloadable model: the core ones the workflow needs, optional ones installed on request.",
+      "description": "A model (or the llama.cpp runtime) the user downloads, then imports or links.\n\nThe app never downloads it: it names the page and the files, and checks each file's sha256 when\nthe user imports or links it.",
       "properties": {
         "description": {
           "title": "Description",
           "type": "string"
+        },
+        "files": {
+          "items": {
+            "$ref": "#/$defs/ComponentFile"
+          },
+          "title": "Files",
+          "type": "array"
         },
         "id": {
           "title": "Id",
           "type": "string"
         },
         "installed": {
+          "description": "Ready to use (same as state == 'ready').",
           "title": "Installed",
           "type": "boolean"
         },
@@ -20,16 +56,58 @@
           "title": "License",
           "type": "string"
         },
+        "linked": {
+          "default": false,
+          "description": "Used where the user keeps it (not copied into the models folder).",
+          "title": "Linked",
+          "type": "boolean"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Folder holding its files, when prepared.",
+          "title": "Location"
+        },
+        "needsRuntime": {
+          "default": false,
+          "description": "Runs in llama.cpp (the runtime component must be ready too).",
+          "title": "Needsruntime",
+          "type": "boolean"
+        },
         "optional": {
-          "description": "Not needed for the core workflow; installed from Settings.",
+          "description": "Not needed for the core workflow.",
           "title": "Optional",
           "type": "boolean"
         },
         "size": {
-          "description": "Bytes to download.",
+          "description": "Bytes of all its files.",
           "minimum": 0,
           "title": "Size",
           "type": "integer"
+        },
+        "source": {
+          "default": "",
+          "description": "Download page.",
+          "title": "Source",
+          "type": "string"
+        },
+        "state": {
+          "default": "none",
+          "description": "ready; missing = a linked file was moved or deleted; none = not prepared.",
+          "enum": [
+            "ready",
+            "missing",
+            "none"
+          ],
+          "title": "State",
+          "type": "string"
         },
         "supported": {
           "description": "Runs on this computer's platform.",
@@ -58,12 +136,30 @@
   },
   "additionalProperties": false,
   "properties": {
+    "folder": {
+      "default": "",
+      "description": "Where imported models are copied.",
+      "title": "Folder",
+      "type": "string"
+    },
     "models": {
       "items": {
         "$ref": "#/$defs/ComponentInfo"
       },
       "title": "Models",
       "type": "array"
+    },
+    "runtime": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ComponentInfo"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "llama.cpp, when a model on this platform needs it."
     }
   },
   "required": [

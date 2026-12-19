@@ -1,7 +1,8 @@
-"""Settings → 可选组件: the model list, installing an optional component, removing it."""
+"""Settings → 本机与模型: the model list, importing or linking what the user downloaded, removing it."""
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 from pathlib import Path
@@ -70,21 +71,123 @@ def _client(tmp_path: Path) -> tuple[TestClient, ModelStore]:
     return client, store
 
 
-def test_optional_components_can_be_listed_installed_and_removed(tmp_path: Path) -> None:
-    client, store = _client(tmp_path)
-    auth = {"Authorization": f"Bearer {TOKEN}"}
-    listed = {m["id"]: m for m in client.get("/models", headers=auth).json()["models"]}
-    assert listed["extra"]["optional"] and not listed["extra"]["installed"]
+AUTH = {"Authorization": f"Bearer {TOKEN}"}
+PAYLOAD = b"weights" * 1000
+
+
+def _listed(client: TestClient) -> dict[str, dict]:
+    return {m["id"]: m for m in client.get("/models", headers=AUTH).json()["models"]}
+
+
+def _attach(client: TestClient, body: dict) -> dict:
+    job = client.post("/models/attach", json=body, headers=AUTH)
+    assert job.status_code == 202 and job.json()["kind"] == "attach"
+    return _wait(client, AUTH, job.json()["id"])
+
+
+def test_models_list_names_the_download_page_and_files(tmp_path: Path) -> None:
+    client, _ = _client(tmp_path)
+    listed = _listed(client)
+    assert listed["extra"]["optional"] and listed["extra"]["state"] == "none"
+    assert listed["extra"]["files"] == [{"name": "src.bin", "size": len(PAYLOAD), "url": (tmp_path / "src.bin").as_uri()}]
     assert not listed["core-model"]["optional"]
     assert not listed["elsewhere"]["supported"]
+    body = client.get("/models", headers=AUTH).json()
+    assert body["folder"] == str(tmp_path / "models")
 
-    job = client.post("/models/install", json={"id": "extra"}, headers=auth)
+
+def test_import_copies_after_checking_sha256(tmp_path: Path) -> None:
+    client, store = _client(tmp_path)
+    download = tmp_path / "Downloads" / "whatever-name.bin"
+    download.parent.mkdir()
+    download.write_bytes(PAYLOAD)
+    assert _attach(client, {"id": "extra", "paths": [str(download)], "mode": "import"})["state"] == "succeeded"
+    m = _listed(client)["extra"]
+    assert m["state"] == "ready" and m["installed"] and not m["linked"]
+    assert (tmp_path / "models" / "extra" / "w.bin").read_bytes() == PAYLOAD
+    assert download.exists()  # imported = copied
+
+    after = client.post("/models/remove", json={"id": "extra"}, headers=AUTH).json()
+    assert {m["id"]: m for m in after["models"]}["extra"]["state"] == "none"
+    assert not (tmp_path / "models" / "extra").exists() and download.exists()
+
+
+def test_link_uses_the_file_in_place_and_notices_when_it_moves(tmp_path: Path) -> None:
+    client, store = _client(tmp_path)
+    folder = tmp_path / "AI"
+    (folder / "nested").mkdir(parents=True)
+    (folder / "nested" / "src.bin").write_bytes(PAYLOAD)
+    assert _attach(client, {"id": "core-model", "paths": [str(folder)], "mode": "link"})["state"] == "succeeded"
+    m = _listed(client)["core-model"]
+    assert m["state"] == "ready" and m["linked"] and m["location"] == str((folder / "nested").resolve())
+    assert store.require("core-model", "a.bin") == (folder / "nested" / "src.bin").resolve()
+    assert not (tmp_path / "models" / "core-model").exists()
+
+    (folder / "nested" / "src.bin").rename(folder / "moved.bin")
+    assert _listed(client)["core-model"]["state"] == "missing"
+    client.post("/models/remove", json={"id": "core-model"}, headers=AUTH)  # unlink: the file stays
+    assert _listed(client)["core-model"]["state"] == "none" and (folder / "moved.bin").exists()
+
+
+def test_wrong_or_incomplete_files_are_refused_with_a_reason(tmp_path: Path) -> None:
+    client, store = _client(tmp_path)
+    broken = tmp_path / "w.bin"
+    broken.write_bytes(PAYLOAD[:-1] + b"X")  # right size, wrong content
+    failed = _attach(client, {"id": "extra", "paths": [str(broken)], "mode": "import"})
+    assert failed["state"] == "failed" and "内容不对" in failed["error"]["message"]
+    other = tmp_path / "other.bin"
+    other.write_bytes(b"x" * 10)
+    failed = _attach(client, {"id": "extra", "paths": [str(tmp_path / "missing"), str(other)], "mode": "import"})
+    assert "缺少文件" in failed["error"]["message"] or "不对" in failed["error"]["message"]
+    assert _listed(client)["extra"]["state"] == "none"
+    assert client.post("/models/attach", json={"id": "extra", "paths": ["/no/such"]}, headers=AUTH).status_code == 404
+    assert client.post("/models/attach", json={"id": "elsewhere", "paths": [str(other)]}, headers=AUTH).status_code == 409
+    assert client.post("/models/attach", json={"id": "nope", "paths": [str(other)]}, headers=AUTH).status_code == 404
+
+
+def test_scan_attaches_every_model_found_in_a_folder(tmp_path: Path) -> None:
+    client, _ = _client(tmp_path)
+    folder = tmp_path / "dl"
+    folder.mkdir()
+    (folder / "src.bin").write_bytes(PAYLOAD)  # both models use this file name and content
+    job = client.post("/models/scan", json={"folder": str(folder), "mode": "link"}, headers=AUTH)
+    assert job.status_code == 202
+    assert _wait(client, AUTH, job.json()["id"])["state"] == "succeeded"
+    listed = _listed(client)
+    assert listed["core-model"]["state"] == listed["extra"]["state"] == "ready"
+    assert client.post("/models/scan", json={"folder": "/no/such"}, headers=AUTH).status_code == 404
+
+
+def test_llama_runtime_is_imported_from_the_release_archive(tmp_path: Path, monkeypatch) -> None:
+    import io
+    import tarfile
+
+    from kutoon_engine.runtime import llama
+
+    archive = tmp_path / "llama-test-bin.tar.gz"
+    with tarfile.open(archive, "w:gz") as t:
+        data = b"#!/bin/sh\necho version: 13435\n"
+        info = tarfile.TarInfo(f"build/bin/{llama.exe_name()}")
+        info.size = len(data)
+        t.addfile(info, io.BytesIO(data))
+    sha = hashlib.sha256(archive.read_bytes()).hexdigest()
+    monkeypatch.setattr(llama, "backend", lambda: "test")
+    monkeypatch.setitem(llama.LLAMA_ASSETS, "test", [(archive.name, sha)])
+    client, store = _client(tmp_path)
+    store.specs["extra"] = dataclasses.replace(store.specs["extra"], runtime="llama.cpp")
+    runtime = client.get("/models", headers=AUTH).json()["runtime"]
+    assert runtime["id"] == "llama.cpp" and runtime["state"] == "none"
+    assert runtime["files"][0]["name"] == archive.name and runtime["source"].endswith(llama.LLAMA_BUILD)
+
+    assert _attach(client, {"id": "llama.cpp", "paths": [str(tmp_path)], "mode": "import"})["state"] == "succeeded"
+    assert client.get("/models", headers=AUTH).json()["runtime"]["state"] == "ready"
+    client.post("/models/remove", json={"id": "llama.cpp"}, headers=AUTH)
+    assert client.get("/models", headers=AUTH).json()["runtime"]["state"] == "none"
+
+
+def test_install_still_downloads_for_the_swift_app(tmp_path: Path) -> None:
+    client, store = _client(tmp_path)
+    job = client.post("/models/install", json={"id": "extra"}, headers=AUTH)
     assert job.status_code == 202 and job.json()["kind"] == "install"
-    assert _wait(client, auth, job.json()["id"])["state"] == "succeeded"
+    assert _wait(client, AUTH, job.json()["id"])["state"] == "succeeded"
     assert store.is_installed("extra")
-
-    assert client.post("/models/remove", json={"id": "core-model"}, headers=auth).status_code == 409
-    assert client.post("/models/install", json={"id": "elsewhere"}, headers=auth).status_code == 409
-    assert client.post("/models/install", json={"id": "nope"}, headers=auth).status_code == 404
-    after = client.post("/models/remove", json={"id": "extra"}, headers=auth).json()
-    assert not {m["id"]: m for m in after["models"]}["extra"]["installed"]

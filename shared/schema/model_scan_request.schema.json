@@ -1,0 +1,25 @@
+{
+  "additionalProperties": false,
+  "description": "Look through a folder for every component's files and import or link the ones found.",
+  "properties": {
+    "folder": {
+      "minLength": 1,
+      "title": "Folder",
+      "type": "string"
+    },
+    "mode": {
+      "default": "link",
+      "enum": [
+        "import",
+        "link"
+      ],
+      "title": "Mode",
+      "type": "string"
+    }
+  },
+  "required": [
+    "folder"
+  ],
+  "title": "ModelScanRequest",
+  "type": "object"
+}
