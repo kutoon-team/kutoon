@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { post } from "../api";
 import type { JobStatus } from "../contract/job_status";
 import { applyStroke, BrushBar, BrushLayer, type BrushSettings } from "../editor/Brush";
-import { Canvas, type Tool, type View } from "../editor/Canvas";
+import { Canvas, type LiveEdit, type Tool, type View } from "../editor/Canvas";
 import { FindReplace } from "../editor/FindReplace";
 import { currentStep, STEPS, useChapter, type ChapterApi, type Region, type Step } from "../editor/chapter";
 import { colorOf, styleIdOf, useWorkSettings, type LetterStyle } from "../styles/sheet";
@@ -197,6 +197,7 @@ export function Editor() {
   const [collapsed, setCollapsed] = useState(false);
   const [tool, setTool] = useState<Tool>("select");
   const [finding, setFinding] = useState(false);
+  const [liveEdit, setLiveEdit] = useState<LiveEdit | null>(null);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [brush, setBrush] = useState<BrushSettings>({ mode: "smart", radius: 20, color: "#FFFFFF" });
 
@@ -430,6 +431,7 @@ export function Editor() {
               selected={selected}
               onSelect={setSelected}
               onRegionMenu={(id, x, y) => setMenu({ id, x, y })}
+              liveEdit={liveEdit}
               zoom={zoom}
               onZoom={setZoom}
               showBoxes={!peek}
@@ -485,7 +487,7 @@ export function Editor() {
             (reviewing ? (
               <ReviewInspector r={region} number={region ? numbers.get(region.id) : undefined} chapter={chapter} />
             ) : (
-              <Inspector r={region} number={region ? numbers.get(region.id) : undefined} chapter={chapter} onNext={() => move(1)} onPrev={() => move(-1)} onDelete={remove} work={sheetWork} />
+              <Inspector r={region} number={region ? numbers.get(region.id) : undefined} chapter={chapter} onNext={() => move(1)} onPrev={() => move(-1)} onDelete={remove} work={sheetWork} onLive={setLiveEdit} />
             ))}
         </div>
         <StatusBar chapter={chapter} />

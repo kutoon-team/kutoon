@@ -7,6 +7,7 @@ import { useSfxDictionary } from "../pages/SfxDictionary";
 import { useApp } from "../state";
 import { colorOf, sizeSummary, styleIdOf, type LetterStyle, useWorkSettings } from "../styles/sheet";
 import { Icon, useToast } from "../ui";
+import type { LiveEdit } from "./Canvas";
 import { type ChapterApi, type Op, type Region, type Style } from "./chapter";
 
 export function kindName(kind: Region["kind"], t: T): string {
@@ -168,7 +169,22 @@ export function RegionList({
 // -- inspector ------------------------------------------------------------------------------------
 
 /** A text field saved when it loses focus (or on ⌘↩). */
-function TextField({ value, onSave, main, placeholder, rows }: { value: string; onSave: (v: string) => void; main?: boolean; placeholder?: string; rows?: number }) {
+function TextField({
+  value,
+  onSave,
+  main,
+  placeholder,
+  rows,
+  onLive,
+}: {
+  value: string;
+  onSave: (v: string) => void;
+  main?: boolean;
+  placeholder?: string;
+  rows?: number;
+  /** Called as the text changes (null: the edit was cancelled). */
+  onLive?: (text: string | null) => void;
+}) {
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
   const save = () => text !== value && onSave(text);
@@ -178,7 +194,10 @@ function TextField({ value, onSave, main, placeholder, rows }: { value: string; 
       rows={rows ?? Math.min(6, Math.max(2, text.split("\n").length))}
       value={text}
       placeholder={placeholder}
-      onChange={(e) => setText(e.target.value)}
+      onChange={(e) => {
+        setText(e.target.value);
+        onLive?.(e.target.value);
+      }}
       onBlur={save}
       onKeyDown={(e) => {
         if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
@@ -188,6 +207,7 @@ function TextField({ value, onSave, main, placeholder, rows }: { value: string; 
         }
         if (e.key === "Escape") {
           setText(value);
+          onLive?.(null);
           (e.target as HTMLTextAreaElement).blur();
         }
         e.stopPropagation();
@@ -558,7 +578,7 @@ function SfxCandidates({ r, onPick }: { r: Region; onPick: (zh: string) => void 
   );
 }
 
-function TextTab({ r, number, chapter }: { r: Region; number?: number; chapter: ChapterApi }) {
+function TextTab({ r, number, chapter, onLive }: { r: Region; number?: number; chapter: ChapterApi; onLive?: (e: LiveEdit) => void }) {
   const t = useT();
   const toast = useToast();
   const update = (fields: Partial<Extract<Op, { op: "update" }>>) => chapter.send([{ op: "update", id: r.id, ...fields } as Op]);
@@ -625,7 +645,13 @@ function TextTab({ r, number, chapter }: { r: Region; number?: number; chapter: 
       )}
       {sfx && <SfxCandidates r={r} onPick={(zh) => update({ translation: zh })} />}
       <Field label={t("译文", "Translation")} right={r.translationEdited ? <span className="pill">{t("手改", "Edited")}</span> : r.polishChange ? <span className="pill accent">{t("润色", "Polished")}</span> : null}>
-        <TextField main value={r.translation ?? ""} placeholder={t("还没翻译", "Not translated yet")} onSave={(v) => update({ translation: v })} />
+        <TextField
+          main
+          value={r.translation ?? ""}
+          placeholder={t("还没翻译", "Not translated yet")}
+          onSave={(v) => update({ translation: v })}
+          onLive={(text) => onLive?.(text === null ? { id: r.id, fields: {}, cancel: true } : { id: r.id, fields: { translation: text, translationEdited: true } })}
+        />
       </Field>
       {r.polishNote && <div className="note warn">{r.polishNote}</div>}
       {r.polishChange && <div className="note">{t("润色说明：", "Polish: ")}{r.polishChange}</div>}
@@ -663,6 +689,7 @@ export function Inspector({
   onPrev,
   onDelete,
   work,
+  onLive,
 }: {
   r: Region | null;
   number?: number;
@@ -671,6 +698,7 @@ export function Inspector({
   onPrev: () => void;
   onDelete: (id: string) => void;
   work: Work;
+  onLive?: (e: LiveEdit) => void;
 }) {
   const t = useT();
   const [tab, setTab] = useState<Tab>("text");
@@ -691,7 +719,7 @@ export function Inspector({
       </div>
       <div className="insp" key={r?.id ?? "none"}>
         {!r && <div className="muted">{t("在左边列表或图上点一个框。", "Pick a region in the list or on the page.")}</div>}
-        {r && tab === "text" && <TextTab r={r} number={number} chapter={chapter} />}
+        {r && tab === "text" && <TextTab r={r} number={number} chapter={chapter} onLive={onLive} />}
         {r && tab === "type" && <TypeTab r={r} number={number} chapter={chapter} work={work} />}
         {r && tab === "clean" && <CleanTab r={r} number={number} chapter={chapter} />}
       </div>

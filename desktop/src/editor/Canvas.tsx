@@ -10,6 +10,11 @@ import { BoxDrawer, BoxEditor, TextLayer } from "./Handles";
 
 export type View = "original" | "clean" | "translated";
 export type Tool = "select" | "box" | "brush" | "hand";
+export interface LiveEdit {
+  id: string;
+  fields: Partial<Region>;
+  cancel?: boolean;
+}
 
 /** A band of a slice rendered while a text is dragged (strip coordinates). */
 interface Band {
@@ -50,6 +55,8 @@ export interface CanvasProps {
   onBox: (id: string, box: Box) => void;
   /** A new box drawn. */
   onDraw: (box: Box) => void;
+  /** A text being typed in the inspector, previewed before it is saved. */
+  liveEdit?: LiveEdit | null;
   /** Brush layer (去字 touch-ups), drawn over the page when the brush is the tool. */
   brush?: (scale: number, stripEl: () => HTMLElement | null) => ReactNode;
 }
@@ -267,22 +274,27 @@ export function Canvas(props: CanvasProps) {
 
   // While dragging: only the band around the text is re-rendered (one request at a time, the latest wins).
   const inFlight = useRef(false);
-  const queued = useRef<Style | null>(null);
+  const queued = useRef<Partial<Region> | null>(null);
   const renderBand = useCallback(
-    (style: Style) => {
-      if (!selectedRegion || !letter || sliceIndex < 0) return;
+    (change: Partial<Region>) => {
+      if (!selectedRegion || sliceIndex < 0) return;
       if (inFlight.current) {
-        queued.current = style;
+        queued.current = change;
         return;
       }
       inFlight.current = true;
       const s = layout.slices[sliceIndex];
-      const reach = Math.max(letter.width, letter.height) * 1.6 + 3 * letter.fontSize + 120 + Math.abs(style.offsetY ?? 0) + Math.abs(style.offsetX ?? 0);
-      const top = Math.max(s.offsetY, letter.centerY - reach);
-      const bottom = Math.min(s.offsetY + s.stripHeight, letter.centerY + reach);
+      const style = (change.typeset ?? selectedRegion.typeset ?? {}) as Style;
+      const [bx0, by0, bx1, by1] = boxOf(selectedRegion);
+      // Around the text as drawn (or its box when nothing is drawn yet), far enough for a move or a longer text.
+      const centre = letter?.centerY ?? (by0 + by1) / 2;
+      const size = letter ? Math.max(letter.width, letter.height) * 1.6 + 3 * letter.fontSize : Math.max(by1 - by0, bx1 - bx0) * 1.5;
+      const reach = size + 120 + Math.abs(style.offsetY ?? 0) + Math.abs(style.offsetX ?? 0);
+      const top = Math.max(s.offsetY, centre - reach);
+      const bottom = Math.min(s.offsetY + s.stripHeight, centre + reach);
       const r0 = Math.max(0, Math.floor((top - s.offsetY) / s.scale));
       const r1 = Math.min(s.height, Math.ceil((bottom - s.offsetY) / s.scale));
-      const edited = regions.map((r) => (r.id === selectedRegion.id ? { ...r, typeset: style } : r));
+      const edited = regions.map((r) => (r.id === selectedRegion.id ? { ...r, ...change } : r));
       const keyNow = translated[sliceIndex]?.key ?? key;
       renderSlice(props.path, sliceIndex, { rows: [r0, r1], regions: edited })
         .then((blob) => {
@@ -305,12 +317,24 @@ export function Canvas(props: CanvasProps) {
   const live: Live = {
     letter,
     band,
-    preview: renderBand,
+    preview: (style) => renderBand({ typeset: style as Region["typeset"] }),
     commit: (style) => {
-      renderBand(style);
+      renderBand({ typeset: style as Region["typeset"] });
       if (selectedRegion) props.onTypeset(selectedRegion.id, style);
     },
   };
+
+  // Typing a translation: the page follows (a band re-rendered after a short pause); a cancelled edit drops it.
+  useEffect(() => {
+    const edit = props.liveEdit;
+    if (!edit || edit.id !== selected) return;
+    if (edit.cancel) {
+      setBand((old) => (old && URL.revokeObjectURL(old.url), null));
+      return;
+    }
+    const timer = setTimeout(() => renderBand(edit.fields), 200);
+    return () => clearTimeout(timer);
+  }, [props.liveEdit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The hand tool pans.
   const pan = (e: React.PointerEvent) => {
