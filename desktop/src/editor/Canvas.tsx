@@ -63,7 +63,7 @@ export interface CanvasProps {
 
 interface Live {
   letter: LetteringBox | null;
-  band: Band | null;
+  bands: Band[];
   preview: (style: Style) => void;
   commit: (style: Style) => void;
 }
@@ -119,7 +119,7 @@ function Column({
   const ref = useRef<HTMLDivElement>(null);
   const stripEl = () => ref.current;
   const region = regions.find((r) => r.id === selected) ?? null;
-  const band = live.band && shown === "translated" && translated[live.band.index]?.key === live.band.key ? live.band : null;
+  const bands = shown === "translated" ? live.bands.filter((b) => translated[b.index]?.key === b.key) : [];
   const editing = !props.peek && region && tool === "select";
   return (
     <div
@@ -150,7 +150,9 @@ function Column({
           </div>
         );
       })}
-      {band && <img className="band" src={band.url} alt="" style={{ top: band.top * scale, height: band.height * scale }} />}
+      {bands.map((b) => (
+        <img key={b.index} className="band" src={b.url} alt="" style={{ top: b.top * scale, height: b.height * scale }} />
+      ))}
       {showBoxes &&
         regions.map((r) => {
           const [x0, y0, x1, y1] = boxOf(r);
@@ -252,7 +254,7 @@ export function Canvas(props: CanvasProps) {
   // The selected text's lettering (where the engine draws it), for its handles.
   const selectedRegion = regions.find((r) => r.id === selected) ?? null;
   const [letter, setLetter] = useState<LetteringBox | null>(null);
-  const [band, setBand] = useState<Band | null>(null);
+  const [bands, setBands] = useState<Band[]>([]);
   const sliceIndex = selectedRegion ? sliceAt(layout, (boxOf(selectedRegion)[1] + boxOf(selectedRegion)[3]) / 2) : -1;
   useEffect(() => {
     setLetter(null);
@@ -266,11 +268,17 @@ export function Canvas(props: CanvasProps) {
     };
   }, [selected, key, views.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (band && translated[band.index]?.key !== band.key) {
-      URL.revokeObjectURL(band.url);
-      setBand(null);
+    // A band goes once its slice is re-rendered with the saved change.
+    if (bands.some((b) => translated[b.index]?.key !== b.key)) {
+      setBands((old) =>
+        old.filter((b) => {
+          const stale = translated[b.index]?.key !== b.key;
+          if (stale) URL.revokeObjectURL(b.url);
+          return !stale;
+        }),
+      );
     }
-  }, [translated, band]);
+  }, [translated, bands]);
 
   // While dragging: only the band around the text is re-rendered (one request at a time, the latest wins).
   const inFlight = useRef(false);
@@ -283,7 +291,6 @@ export function Canvas(props: CanvasProps) {
         return;
       }
       inFlight.current = true;
-      const s = layout.slices[sliceIndex];
       const style = (change.typeset ?? selectedRegion.typeset ?? {}) as Style;
       const [bx0, by0, bx1, by1] = boxOf(selectedRegion);
       // The band must hold both the text as it was (or it shows through, half cut: a ghost) and the
@@ -297,20 +304,26 @@ export function Canvas(props: CanvasProps) {
       const longer = letter && change.translation !== undefined ? Math.max(1, textLength / Math.max(1, letter.lines.join("").length)) : 1;
       const reach =
         extent * grow * longer * 1.3 + 4 * (letter?.fontSize ?? 40) * grow + 200 + Math.abs(style.offsetY ?? 0) + Math.abs(style.offsetX ?? 0);
-      const top = Math.max(s.offsetY, centre - reach);
-      const bottom = Math.min(s.offsetY + s.stripHeight, centre + reach);
-      const r0 = Math.max(0, Math.floor((top - s.offsetY) / s.scale));
-      const r1 = Math.min(s.height, Math.ceil((bottom - s.offsetY) / s.scale));
+      // Every slice the range touches: a text on a seam between two images is drawn on both.
+      const top = centre - reach;
+      const bottom = centre + reach;
+      const touched = layout.slices.filter((x) => x.offsetY < bottom && x.offsetY + x.stripHeight > top);
       const edited = regions.map((r) => (r.id === selectedRegion.id ? { ...r, ...change } : r));
-      const keyNow = translated[sliceIndex]?.key ?? key;
-      renderSlice(props.path, sliceIndex, { rows: [r0, r1], regions: edited })
-        .then((blob) => {
-          const url = URL.createObjectURL(blob);
-          setBand((old) => {
-            if (old) URL.revokeObjectURL(old.url);
-            return { index: sliceIndex, top: s.offsetY + r0 * s.scale, height: (r1 - r0) * s.scale, url, key: keyNow };
-          });
-        })
+      Promise.all(
+        touched.map(async (x) => {
+          const r0 = Math.max(0, Math.floor((Math.max(top, x.offsetY) - x.offsetY) / x.scale));
+          const r1 = Math.min(x.height, Math.ceil((Math.min(bottom, x.offsetY + x.stripHeight) - x.offsetY) / x.scale));
+          const blob = await renderSlice(props.path, x.index, { rows: [r0, r1], regions: edited });
+          const band: Band = { index: x.index, top: x.offsetY + r0 * x.scale, height: (r1 - r0) * x.scale, url: URL.createObjectURL(blob), key: translated[x.index]?.key ?? key };
+          return band;
+        }),
+      )
+        .then((fresh) =>
+          setBands((old) => {
+            old.forEach((b) => URL.revokeObjectURL(b.url));
+            return fresh;
+          }),
+        )
         .catch(() => undefined)
         .finally(() => {
           inFlight.current = false;
@@ -323,7 +336,7 @@ export function Canvas(props: CanvasProps) {
   );
   const live: Live = {
     letter,
-    band,
+    bands,
     preview: (style) => renderBand({ typeset: style as Region["typeset"] }),
     commit: (style) => {
       renderBand({ typeset: style as Region["typeset"] });
@@ -336,7 +349,7 @@ export function Canvas(props: CanvasProps) {
     const edit = props.liveEdit;
     if (!edit || edit.id !== selected) return;
     if (edit.cancel) {
-      setBand((old) => (old && URL.revokeObjectURL(old.url), null));
+      setBands((old) => (old.forEach((b) => URL.revokeObjectURL(b.url)), []));
       return;
     }
     const timer = setTimeout(() => renderBand(edit.fields), 200);
