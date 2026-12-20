@@ -213,9 +213,7 @@ export function Editor() {
   const reviewing = !!doc?.detection && !doc?.reviewedAt;
   const hasClean = !!doc?.clean;
   // Nothing waits for AI: the translated page is shown (lettered over the original) before any 去字.
-  let viewMode: ViewMode = mode ?? (reviewing || !doc?.detection ? "original" : hasClean || regions.some((r) => r.translation) ? "translated" : "original");
-  // The brush works on the cleaned page (copies of the originals until something is erased).
-  if (tool === "brush" && (viewMode === "translated" || viewMode === "original")) viewMode = "clean";
+  const viewMode: ViewMode = mode ?? (reviewing || !doc?.detection ? "original" : hasClean || regions.some((r) => r.translation) ? "translated" : "original");
   const views: View[] = viewMode === "split" ? ["original", "translated"] : [viewMode];
   const numbers = useMemo(() => new Map(regions.map((r, i) => [r.id, i + 1])), [regions]);
   const index = regions.findIndex((r) => r.id === selected);

@@ -182,7 +182,9 @@ function Column({
           drawn yet (an untranslated SFX) or while ⌥ is held. */}
       {editing && (shown !== "translated" || !live.letter || live.boxMode) && <BoxEditor key={region.id} region={region} box={boxOf(region)} scale={scale} stripEl={stripEl} onCommit={(b) => props.onBox(region.id, b)} />}
       {tool === "box" && !props.peek && <BoxDrawer scale={scale} stripEl={stripEl} onDraw={props.onDraw} />}
-      {tool === "brush" && !props.peek && shown !== "translated" && props.brush?.(scale, stripEl)}
+      {/* The brush repairs the cleaned page whatever is shown: paint over the original letters, or
+          see the result in place on the translated page; the marks show in both columns. */}
+      {tool === "brush" && !props.peek && props.brush?.(scale, stripEl)}
     </div>
   );
 }
