@@ -1,5 +1,5 @@
-// 去字 touch-ups: paint over what is left of the lettering; on release only the painted area is
-// repaired (smart erase, LaMa, the original pixels back, or a flat colour).
+// 去字 touch-ups: paint over what is left of the lettering (as many strokes as needed), then apply:
+// only the painted area is repaired (smart erase, LaMa, the original pixels back, or a flat colour).
 import { useState, type PointerEvent as RPointerEvent } from "react";
 import { post } from "../api";
 import type { JobStatus } from "../contract/job_status";
@@ -14,7 +14,22 @@ export interface BrushSettings {
   color: string;
 }
 
-export function BrushLayer({ scale, stripEl, settings, onStroke }: { scale: number; stripEl: () => HTMLElement | null; settings: BrushSettings; onStroke: (points: [number, number][]) => void }) {
+export type Stroke = { points: [number, number][]; radius: number };
+
+export function BrushLayer({
+  scale,
+  stripEl,
+  settings,
+  pending,
+  onStroke,
+}: {
+  scale: number;
+  stripEl: () => HTMLElement | null;
+  settings: BrushSettings;
+  /** Strokes painted and not applied yet. */
+  pending: Stroke[];
+  onStroke: (points: [number, number][]) => void;
+}) {
   const [points, setPoints] = useState<[number, number][] | null>(null);
   const [hover, setHover] = useState<[number, number] | null>(null);
   const at = (e: { clientX: number; clientY: number }): [number, number] => {
@@ -47,6 +62,9 @@ export function BrushLayer({ scale, stripEl, settings, onStroke }: { scale: numb
   return (
     <div className="brush-layer" onPointerDown={down} onPointerMove={(e) => setHover(at(e))} onPointerLeave={() => setHover(null)}>
       <svg>
+        {pending.map((p, i) => (
+          <polyline key={i} points={p.points.map(([x, y]) => `${x * scale},${y * scale}`).join(" ")} strokeWidth={2 * p.radius * scale} className={`stroke-${settings.mode}`} />
+        ))}
         {points && (
           <polyline points={points.map(([x, y]) => `${x * scale},${y * scale}`).join(" ")} strokeWidth={width} className={`stroke-${settings.mode}`} />
         )}
@@ -56,7 +74,23 @@ export function BrushLayer({ scale, stripEl, settings, onStroke }: { scale: numb
   );
 }
 
-export function BrushBar({ settings, onChange, chapter, busy }: { settings: BrushSettings; onChange: (s: BrushSettings) => void; chapter: ChapterApi; busy: boolean }) {
+export function BrushBar({
+  settings,
+  onChange,
+  chapter,
+  busy,
+  pending,
+  onApply,
+  onClear,
+}: {
+  settings: BrushSettings;
+  onChange: (s: BrushSettings) => void;
+  chapter: ChapterApi;
+  busy: boolean;
+  pending: number;
+  onApply: () => void;
+  onClear: () => void;
+}) {
   const t = useT();
   const modes: [BrushMode, string, string][] = [
     ["smart", t("智能去字", "Smart erase"), t("用 AI 重画擦掉涂到的字（Nano Banana 或千问）", "AI redraw erases the letters painted over (Nano Banana or Qwen)")],
@@ -80,6 +114,14 @@ export function BrushBar({ settings, onChange, chapter, busy }: { settings: Brus
       <input type="range" min={3} max={150} value={settings.radius} onChange={(e) => onChange({ ...settings, radius: Number(e.target.value) })} style={{ width: 90 }} />
       <span style={{ width: 26 }}>{settings.radius * 2}</span>
       <span className="muted small">[ ]</span>
+      <span className="sep-v" />
+      <button className="btn small primary" disabled={!pending || busy} onClick={onApply}>
+        {busy ? t("修补中…", "Working…") : t(`应用修补（${pending} 笔）`, `Apply (${pending})`)} <span className="kbd">⏎</span>
+      </button>
+      <button className="btn small ghost" disabled={!pending || busy} onClick={onClear}>
+        {t("清除", "Clear")} <span className="kbd">Esc</span>
+      </button>
+      <span className="sep-v" />
       <button
         className="btn small ghost"
         disabled={!undoable || busy}
@@ -95,12 +137,12 @@ export function BrushBar({ settings, onChange, chapter, busy }: { settings: Brus
   );
 }
 
-export function applyStroke(chapter: ChapterApi, settings: BrushSettings, points: [number, number][]): Promise<string | null> {
+export function applyStrokes(chapter: ChapterApi, settings: BrushSettings, strokes: Stroke[]): Promise<string | null> {
   return chapter.runJob("clean", () =>
     post<JobStatus>("/chapters/clean/patch", {
       path: chapter.path,
       mode: settings.mode,
-      strokes: [{ points, radius: settings.radius }],
+      strokes: strokes.slice(0, 200),
       ...(settings.mode === "paint" ? { color: settings.color } : {}),
     }),
   );

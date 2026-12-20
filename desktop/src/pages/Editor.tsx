@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { post } from "../api";
 import type { JobStatus } from "../contract/job_status";
-import { applyStroke, BrushBar, BrushLayer, type BrushSettings } from "../editor/Brush";
+import { applyStrokes, BrushBar, BrushLayer, type BrushSettings, type Stroke } from "../editor/Brush";
 import { Canvas, type LiveEdit, type Tool, type View } from "../editor/Canvas";
 import { FindReplace } from "../editor/FindReplace";
 import { currentStep, STEPS, useChapter, type ChapterApi, type Region, type Step } from "../editor/chapter";
@@ -200,6 +200,14 @@ export function Editor() {
   const [liveEdit, setLiveEdit] = useState<LiveEdit | null>(null);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [brush, setBrush] = useState<BrushSettings>({ mode: "smart", radius: 20, color: "#FFFFFF" });
+  const [strokes, setStrokes] = useState<Stroke[]>([]);
+  useEffect(() => setStrokes([]), [path]); // painted marks belong to their chapter
+  const applyBrush = useCallback(async () => {
+    if (!strokes.length) return;
+    const error = await applyStrokes(chapter, brush, strokes);
+    if (error) toast({ text: t("修补失败", "Touch-up failed"), detail: error, error: true });
+    else setStrokes([]);
+  }, [strokes, chapter, brush, toast, t]);
 
   const now = currentStep(summary, doc, settings.draftBackend === "none");
   const reviewing = !!doc?.detection && !doc?.reviewedAt;
@@ -304,6 +312,11 @@ export function Editor() {
       } else if (e.key === " ") {
         e.preventDefault();
         setPeek(true);
+      } else if (e.key === "Escape" && tool === "brush" && strokes.length) {
+        setStrokes([]);
+      } else if (e.key === "Enter" && tool === "brush" && strokes.length) {
+        e.preventDefault();
+        applyBrush();
       } else if (e.key === "Escape") {
         setSelected(null);
         setTool("select");
@@ -330,7 +343,7 @@ export function Editor() {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
     };
-  }, [chapter, move, now, run, reviewing, region, blocked, tool]);
+  }, [chapter, move, now, run, reviewing, region, blocked, tool, strokes, applyBrush]);
 
   const draw = (box: [number, number, number, number]) => {
     const id = `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -445,12 +458,7 @@ export function Editor() {
               }}
               onDraw={draw}
               brush={(scale, stripEl) => (
-                <BrushLayer
-                  scale={scale}
-                  stripEl={stripEl}
-                  settings={brush}
-                  onStroke={(points) => applyStroke(chapter, brush, points).then((e) => e && toast({ text: t("修补失败", "Touch-up failed"), detail: e, error: true }))}
-                />
+                <BrushLayer scale={scale} stripEl={stripEl} settings={brush} pending={strokes} onStroke={(points) => setStrokes((s) => [...s, { points, radius: brush.radius }])} />
               )}
               tools={
                 !doc?.detection && !chapter.running ? (
@@ -474,7 +482,9 @@ export function Editor() {
                         </button>
                       ))}
                     </div>
-                    {tool === "brush" && <BrushBar settings={brush} onChange={setBrush} chapter={chapter} busy={!!chapter.running} />}
+                    {tool === "brush" && (
+                      <BrushBar settings={brush} onChange={setBrush} chapter={chapter} busy={!!chapter.running} pending={strokes.length} onApply={applyBrush} onClear={() => setStrokes([])} />
+                    )}
                     {tool === "box" && <div className="tool-hint">{t("在图上拖出一个框；Esc 退出", "Drag on the page to draw a box; Esc to stop")}</div>}
                   </>
                 )
