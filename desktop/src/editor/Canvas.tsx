@@ -286,10 +286,17 @@ export function Canvas(props: CanvasProps) {
       const s = layout.slices[sliceIndex];
       const style = (change.typeset ?? selectedRegion.typeset ?? {}) as Style;
       const [bx0, by0, bx1, by1] = boxOf(selectedRegion);
-      // Around the text as drawn (or its box when nothing is drawn yet), far enough for a move or a longer text.
+      // The band must hold both the text as it was (or it shows through, half cut: a ghost) and the
+      // text as it will be: grown by a larger size or a wider wrap, moved, turned, or a longer line.
       const centre = letter?.centerY ?? (by0 + by1) / 2;
-      const size = letter ? Math.max(letter.width, letter.height) * 1.6 + 3 * letter.fontSize : Math.max(by1 - by0, bx1 - bx0) * 1.5;
-      const reach = size + 120 + Math.abs(style.offsetY ?? 0) + Math.abs(style.offsetX ?? 0);
+      const grow = letter
+        ? Math.max(1, style.size ? style.size / letter.fontSize : 1, style.width ? style.width / Math.max(1, letter.width) : 1)
+        : 1;
+      const extent = letter ? Math.max(letter.width, letter.height, letter.fontSize * (letter.lines.length + 1)) : Math.max(by1 - by0, bx1 - bx0);
+      const textLength = (change.translation ?? selectedRegion.translation ?? "").length;
+      const longer = letter && change.translation !== undefined ? Math.max(1, textLength / Math.max(1, letter.lines.join("").length)) : 1;
+      const reach =
+        extent * grow * longer * 1.3 + 4 * (letter?.fontSize ?? 40) * grow + 200 + Math.abs(style.offsetY ?? 0) + Math.abs(style.offsetX ?? 0);
       const top = Math.max(s.offsetY, centre - reach);
       const bottom = Math.min(s.offsetY + s.stripHeight, centre + reach);
       const r0 = Math.max(0, Math.floor((top - s.offsetY) / s.scale));
