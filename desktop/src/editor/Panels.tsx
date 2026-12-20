@@ -503,7 +503,7 @@ function TypeTab({ r, number, chapter, work }: { r: Region; number?: number; cha
           {t("恢复为样式", "Back to the style")}
         </button>
       </div>
-      <div className="note">{t("在译图上拖文字移动，拖侧边改宽度、拖角改字号、拖顶部圆点旋转（⇧ 吸附 15°）。", "On the page: drag to move, sides for width, corners for size, the dot to rotate (⇧ snaps to 15°).")}</div>
+      <div className="note">{t("在译图上拖文字移动，拖侧边改宽度、拖角改字号、拖顶部圆点旋转（⇧ 吸附 15°）；按住 ⌥ 改的是框本身。", "On the page: drag to move, sides for width, corners for size, the dot to rotate (⇧ snaps to 15°); hold ⌥ to edit the box itself.")}</div>
     </>
   );
 }

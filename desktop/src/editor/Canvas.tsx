@@ -63,6 +63,8 @@ export interface CanvasProps {
 
 interface Live {
   letter: LetteringBox | null;
+  /** ⌥ held: edit the region's box, not its text. */
+  boxMode: boolean;
   bands: Band[];
   preview: (style: Style) => void;
   commit: (style: Style) => void;
@@ -173,10 +175,12 @@ function Column({
             </div>
           );
         })}
-      {editing && handles && shown === "translated" && live.letter && (
+      {editing && handles && shown === "translated" && live.letter && !live.boxMode && (
         <TextLayer key={region.id} base={live.letter} style={region.typeset ?? {}} scale={scale} stripEl={stripEl} onPreview={live.preview} onCommit={live.commit} />
       )}
-      {editing && shown !== "translated" && <BoxEditor key={region.id} region={region} box={boxOf(region)} scale={scale} stripEl={stripEl} onCommit={(b) => props.onBox(region.id, b)} />}
+      {/* The box itself: on the original or cleaned page; on the translated page when no text is
+          drawn yet (an untranslated SFX) or while ⌥ is held. */}
+      {editing && (shown !== "translated" || !live.letter || live.boxMode) && <BoxEditor key={region.id} region={region} box={boxOf(region)} scale={scale} stripEl={stripEl} onCommit={(b) => props.onBox(region.id, b)} />}
       {tool === "box" && !props.peek && <BoxDrawer scale={scale} stripEl={stripEl} onDraw={props.onDraw} />}
       {tool === "brush" && !props.peek && shown !== "translated" && props.brush?.(scale, stripEl)}
     </div>
@@ -255,6 +259,20 @@ export function Canvas(props: CanvasProps) {
   const selectedRegion = regions.find((r) => r.id === selected) ?? null;
   const [letter, setLetter] = useState<LetteringBox | null>(null);
   const [bands, setBands] = useState<Band[]>([]);
+  const [alt, setAlt] = useState(false);
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => e.key === "Alt" && setAlt(true);
+    const up = (e: KeyboardEvent) => e.key === "Alt" && setAlt(false);
+    const blur = () => setAlt(false);
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", blur);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", blur);
+    };
+  }, []);
   const sliceIndex = selectedRegion ? sliceAt(layout, (boxOf(selectedRegion)[1] + boxOf(selectedRegion)[3]) / 2) : -1;
   useEffect(() => {
     setLetter(null);
@@ -336,6 +354,7 @@ export function Canvas(props: CanvasProps) {
   );
   const live: Live = {
     letter,
+    boxMode: alt,
     bands,
     preview: (style) => renderBand({ typeset: style as Region["typeset"] }),
     commit: (style) => {
