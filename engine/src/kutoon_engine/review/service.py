@@ -1294,6 +1294,7 @@ class ChapterService:
                     self._segmenter_factory(),
                     self._erasing,
                     doc.regions,
+                    force=True,
                 )
             finally:
                 release_mlx()

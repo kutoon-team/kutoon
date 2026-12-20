@@ -78,6 +78,10 @@ def test_white_bubble_is_filled_and_art_text_goes_to_lama_across_slices(tmp_path
     assert tuple(slice2[40, 200]) == (128, 128, 128), "SFX part in slice 2 repaired (cross-slice write-back)"
     assert tuple(slice2[230, 30]) == (90, 160, 90), "regions without a translation are never touched"
 
+    # Erasing one box on request (right-click → erase only) erases it, translated or not.
+    _forced, forced_report = clean_chapter(layout, [regions[2]], lambda: FakeLama(), force=True)
+    assert forced_report.solid + forced_report.inpainted == 1
+
     written = canvas.save(tmp_path / ".comic_translate" / "clean")
     assert [p.name for p in written] == ["1.png", "2.png"]
     assert Image.open(written[1]).size == (400, 500)

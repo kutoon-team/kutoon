@@ -701,6 +701,7 @@ def clean_chapter(
     segmenter_factory: Callable[[], TextSegmenter | None] | None = None,
     nano_factory: Callable[[], object | None] | None = None,
     others: list[ReviewRegion] | None = None,
+    force: bool = False,
 ) -> tuple[SliceCanvas, CleanReport]:
     """Erase the source text, trying the methods in turn until one passes the style-free checks
     (`inpaint.verify`): a plain fill where the background allows it, then LaMa and the generative
@@ -717,7 +718,8 @@ def clean_chapter(
     nano_tried = False
     report = CleanReport()
     tools = _Tools(lama_factory, eraser_factory, segmenter_factory)
-    todo = [r for r in regions if needs_clean(r) and _text_area(r) is not None]
+    # `force`: a person asked for these regions to be erased, translated or not.
+    todo = [r for r in regions if (force or needs_clean(r)) and _text_area(r) is not None]
     for done, region in enumerate(todo, 1):
         area = _text_area(region)
         assert area is not None

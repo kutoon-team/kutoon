@@ -259,6 +259,7 @@ export function Editor() {
           ? await chapter.runJob("clean", () => post<JobStatus>("/chapters/clean/restore", { path: chapter.path, regionIds: [id] }))
           : await chapter.runJob("clean", () => post<JobStatus>("/chapters/clean/regions", { path: chapter.path, regionIds: [id], method: how }));
       if (error) toast({ text: t(`#${numbers.get(id)} 去字没有完成`, `#${numbers.get(id)}: erase failed`), detail: error, error: true });
+      else toast({ text: how === "restore" ? t(`#${numbers.get(id)} 已还原为原图`, `#${numbers.get(id)} restored`) : t(`#${numbers.get(id)} 已去字`, `#${numbers.get(id)} erased`) });
     },
     [chapter, toast, t, numbers],
   );
