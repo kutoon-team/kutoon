@@ -214,16 +214,26 @@ export function Canvas(props: CanvasProps) {
     return () => ro.disconnect();
   }, []);
 
-  // Keep the same part of the strip in view when the zoom changes.
+  // The strip row at the middle of the view is kept there when the zoom, the view (original,
+  // translated, side by side) or the panels around change: measured on the strip itself, so a
+  // column heading or a different engine's scroll handling cannot move what the user looks at.
+  const anchorRow = useRef<number | null>(null);
+  const stripTop = (el: HTMLElement) => {
+    const strip = el.querySelector<HTMLElement>(".strip");
+    return strip ? strip.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop : MARGIN;
+  };
+  const rememberCentre = () => {
+    const el = scroller.current;
+    if (el) anchorRow.current = (el.scrollTop + el.clientHeight / 2 - stripTop(el)) / lastScale.current;
+  };
   const lastScale = useRef(scale);
+  const viewKey = `${views.join(",")}:${scale}:${size.width}`;
   useLayoutEffect(() => {
     const el = scroller.current;
-    if (el && lastScale.current !== scale) {
-      const centre = (el.scrollTop + el.clientHeight / 2 - MARGIN) / lastScale.current;
-      el.scrollTop = centre * scale - el.clientHeight / 2 + MARGIN;
-      lastScale.current = scale;
-    }
-  }, [scale]);
+    lastScale.current = scale;
+    if (!el || anchorRow.current === null) return;
+    el.scrollTop = anchorRow.current * scale + stripTop(el) - el.clientHeight / 2;
+  }, [viewKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Bring the selected region into view.
   useEffect(() => {
@@ -420,7 +430,10 @@ export function Canvas(props: CanvasProps) {
       }}
     >
       {props.tools}
-      <div className={props.tool === "hand" ? "scroller panning" : "scroller"} ref={scroller} onScroll={(e) => setScroll(e.currentTarget.scrollTop)} onWheel={onWheel} onPointerDown={pan}>
+      <div className={props.tool === "hand" ? "scroller panning" : "scroller"} ref={scroller} onScroll={(e) => {
+          setScroll(e.currentTarget.scrollTop);
+          rememberCentre();
+        }} onWheel={onWheel} onPointerDown={pan}>
         <div className="columns" style={{ padding: MARGIN, gap: GAP }}>
           {views.map((v, i) => (
             <div key={i} className="column">
