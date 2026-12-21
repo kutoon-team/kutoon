@@ -16,6 +16,11 @@ from PIL import Image
 from kutoon_engine.typeset import text as tx
 from kutoon_engine.typeset.layout import Layout, Rect, Style, Typesetter
 
+#: Gradient-filled bubbles: a step between neighbouring cells (RGB sum, on the ≤180 px grid) that
+#: counts as the same fill, and how far from the seed colour such a fill may drift.
+SMOOTH_STEP = 24
+FILL_REACH = 210
+
 
 @dataclass
 class BubbleMask:
@@ -103,7 +108,12 @@ def detect_mask(
         return None
     patch = px[max(0, sy - 2) : sy + 3, max(0, sx - 2) : sx + 3].reshape(-1, 3)
     fill = np.median(patch, axis=0)
-    similar = np.abs(px - fill).sum(axis=2) <= 60
+    distance = np.abs(px - fill).sum(axis=2)
+    similar = distance <= 60
+    # A box filled with a gradient or soft shading (white fading to grey across a caption box): the
+    # fill also spreads where the colour changes smoothly from one cell to the next, so the whole
+    # inside is found and the text centred in it; an outline (a sharp step) still stops it.
+    near = distance <= FILL_REACH
     cells = np.zeros((h, w), bool)
     stack = [(sx, sy)]
     cells[sy, sx] = True
@@ -113,10 +123,13 @@ def detect_mask(
         count += 1
         if x in (0, w - 1) or y in (0, h - 1):
             touches_edge += 1
+        here = px[y, x]
         for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-            if 0 <= nx < w and 0 <= ny < h and not cells[ny, nx] and similar[ny, nx]:
-                cells[ny, nx] = True
-                stack.append((nx, ny))
+            if 0 <= nx < w and 0 <= ny < h and not cells[ny, nx]:
+                smooth = near[ny, nx] and int(np.abs(px[ny, nx] - here).sum()) <= SMOOTH_STEP
+                if similar[ny, nx] or smooth:
+                    cells[ny, nx] = True
+                    stack.append((nx, ny))
     if count / (w * h) <= 0.3 or touches_edge >= 2 * (w + h) * 0.25:
         return None
     gap = max(2, w // 25)

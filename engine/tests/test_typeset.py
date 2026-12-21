@@ -226,3 +226,21 @@ def test_moving_a_text_moves_its_per_line_centres_too() -> None:
     moved = lt.apply_manual(auto, region, "一行两行", manual, Typesetter())
     assert moved.line_centers == [240.0, 260.0] and moved.area.y == 110
     assert auto.line_centers == [190.0, 210.0]  # the cached automatic layout is left alone
+
+
+def test_text_is_centred_in_a_box_filled_with_a_gradient() -> None:
+    import numpy as np
+
+    from kutoon_engine.typeset import bubble as bl
+    from kutoon_engine.typeset.layout import Rect
+
+    # A caption box: dark outline, inside fading from white (left) to grey (right), as 9화 #71.
+    page = np.full((400, 600, 3), 40, np.uint8)
+    page[100:300, 100:500] = 20  # the outline
+    xs = np.linspace(255, 185, 380)
+    page[110:290, 110:490] = np.repeat(xs[None, :, None], 180, axis=0).astype(np.uint8)
+    mask = bl.detect_mask(page, 1.0, 0.0, Rect(100, 100, 400, 200), (250, 200))
+    assert mask is not None
+    left, right = mask.interval(180, 220, 250)
+    assert left < 130 and right > 470, "the whole inside, grey end included"
+    assert abs(mask.centroid_x - 300) < 15
