@@ -2,13 +2,22 @@
   "items": [
     {
       "id": "r1",
-      "centerX": 200,
-      "centerY": 200,
-      "width": 180,
-      "height": 96,
-      "fontSize": 40,
-      "lines": ["你好，", "世界！"],
-      "rotation": 0
+      "centerX": 200.0,
+      "centerY": 200.0,
+      "width": 180.0,
+      "height": 96.0,
+      "fontSize": 40.0,
+      "lines": [
+        "你好，",
+        "世界！"
+      ],
+      "rotation": 0.0,
+      "font": "PingFangSC-Regular",
+      "color": "#141414",
+      "opacity": 1.0,
+      "strokeColor": null,
+      "strokeWidth": 0.0,
+      "lineSpacing": 1.22
     }
   ]
 }

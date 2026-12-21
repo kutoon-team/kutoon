@@ -18,7 +18,7 @@ from PIL import Image
 
 from kutoon_engine.schemas import LetteringBox, ReviewRegion, StripLayout, TypesetDefaults
 from kutoon_engine.typeset.layout import Typesetter, text_frame
-from kutoon_engine.typeset.lettering import Fonts, LetteringCache, SliceImages, letter
+from kutoon_engine.typeset.lettering import Fonts, LetteringCache, SliceImages, hex_color, letter
 from kutoon_engine.typeset.render import render_slice
 
 #: Chapters kept warm (decoded slices are large: ~50 MB per 1000×16000 slice pair).
@@ -136,6 +136,12 @@ class ChapterPreview:
                     font_size=drawn.font_size,
                     lines=list(drawn.lines),
                     rotation=math.degrees(drawn.rotation),
+                    font=drawn.style.font_name,
+                    color=hex_color(drawn.style.fill),
+                    opacity=round(drawn.style.fill[3], 3),
+                    stroke_color=hex_color(drawn.style.stroke) if drawn.style.stroke is not None else None,
+                    stroke_width=round(drawn.style.stroke_ratio, 3) if drawn.style.stroke is not None else 0.0,
+                    line_spacing=round(drawn.line_height / max(drawn.font_size, 1), 3),
                 )
             )
         return out

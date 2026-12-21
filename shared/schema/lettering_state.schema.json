@@ -12,6 +12,18 @@
           "title": "Centery",
           "type": "number"
         },
+        "color": {
+          "default": "",
+          "description": "Fill colour drawn (#RRGGBB).",
+          "title": "Color",
+          "type": "string"
+        },
+        "font": {
+          "default": "",
+          "description": "PostScript name of the face drawn.",
+          "title": "Font",
+          "type": "string"
+        },
         "fontSize": {
           "title": "Fontsize",
           "type": "number"
@@ -25,6 +37,12 @@
           "title": "Id",
           "type": "string"
         },
+        "lineSpacing": {
+          "default": 0.0,
+          "description": "Line height drawn, as a multiple of the size.",
+          "title": "Linespacing",
+          "type": "number"
+        },
         "lines": {
           "items": {
             "type": "string"
@@ -32,9 +50,34 @@
           "title": "Lines",
           "type": "array"
         },
+        "opacity": {
+          "default": 1.0,
+          "description": "Fill opacity drawn.",
+          "title": "Opacity",
+          "type": "number"
+        },
         "rotation": {
           "description": "Degrees, clockwise on screen.",
           "title": "Rotation",
+          "type": "number"
+        },
+        "strokeColor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Outline colour drawn (#RRGGBB), or null for none.",
+          "title": "Strokecolor"
+        },
+        "strokeWidth": {
+          "default": 0.0,
+          "description": "Outline width drawn, as a fraction of the size.",
+          "title": "Strokewidth",
           "type": "number"
         },
         "width": {
@@ -51,7 +94,13 @@
         "height",
         "fontSize",
         "lines",
-        "rotation"
+        "rotation",
+        "font",
+        "color",
+        "opacity",
+        "strokeColor",
+        "strokeWidth",
+        "lineSpacing"
       ],
       "title": "LetteringBox",
       "type": "object"

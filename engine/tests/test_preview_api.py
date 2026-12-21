@@ -108,6 +108,7 @@ def test_lettering_tells_where_each_text_is_drawn(tmp_path: Path) -> None:
     assert 60 < box["centerX"] < 340 and 100 < box["centerY"] < 300
     assert box["width"] > box["fontSize"] and "".join(box["lines"]) == "你好，世界！"
     assert box["rotation"] == 0
+    assert box["color"].startswith("#") and box["font"] and 0 < box["opacity"] <= 1 and box["lineSpacing"] > 1
     moved = client.post(
         "/chapters/lettering",
         json={

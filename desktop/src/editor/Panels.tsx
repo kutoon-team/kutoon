@@ -10,7 +10,8 @@ import { useFonts } from "../pages/Settings";
 import { BUILTIN_FONTS, colorOf, sizeSummary, styleIdOf, type LetterStyle, useWorkSettings } from "../styles/sheet";
 import { Icon, useToast } from "../ui";
 import type { LiveEdit } from "./Canvas";
-import { type ChapterApi, type Op, type Region, type Style } from "./chapter";
+import type { LetteringBox, LetteringState } from "../contract/lettering_state";
+import { boxOf, sliceAt, type ChapterApi, type Op, type Region, type Style } from "./chapter";
 
 export function kindName(kind: Region["kind"], t: T): string {
   return { bubble: t("对白", "Dialogue"), text: t("旁白", "Caption"), sfx: t("拟声词", "SFX") }[kind];
@@ -337,15 +338,40 @@ function NumberCtl({ label, value, auto, unit, step, onChange }: { label: string
   );
 }
 
-function ColorCtl({ label, value, onChange, allowNone }: { label: string; value: string | null | undefined; onChange: (v: string | null) => void; allowNone?: boolean }) {
+function ColorCtl({
+  label,
+  value,
+  onChange,
+  allowNone,
+  drawn,
+}: {
+  label: string;
+  value: string | null | undefined;
+  onChange: (v: string | null) => void;
+  allowNone?: boolean;
+  /** What is drawn now ("none": no outline), shown while the value is automatic. */
+  drawn?: string | null;
+}) {
   const t = useT();
   const set = value != null;
+  const effective = set ? value : drawn;
+  const swatch = effective && effective !== "none" ? effective : "#141414";
   return (
     <div className="ctrl">
       <label>{label}</label>
       <div className={set ? "in set" : "in"}>
-        <input type="color" value={value && value !== "none" ? value : "#141414"} onChange={(e) => onChange(e.target.value)} />
-        <span className="grow small">{value === "none" ? t("无", "None") : (value ?? t("自动", "Auto"))}</span>
+        <input type="color" className={effective === "none" ? "none" : ""} value={swatch} onChange={(e) => onChange(e.target.value.toUpperCase())} />
+        <span className="grow small nowrap">
+          {set
+            ? value === "none"
+              ? t("无", "None")
+              : value
+            : drawn === undefined
+              ? t("自动", "Auto")
+              : drawn === "none"
+                ? t("自动 · 无", "Auto · none")
+                : t(`自动 · ${drawn}`, `Auto · ${drawn}`)}
+        </span>
         {allowNone && value !== "none" && (
           <button className="reset" onClick={() => onChange("none")}>
             {t("无", "None")}
@@ -472,10 +498,12 @@ function FontField({
   work,
   setField,
   setFields,
+  drawnFont,
 }: {
   r: Region;
   style: Style;
   work: Work;
+  drawnFont?: string;
   setField: (key: keyof Style, value: unknown) => void;
   setFields: (fields: Partial<Style>) => void;
 }) {
@@ -485,7 +513,7 @@ function FontField({
   const st = work.sheet.find((s) => s.id === styleIdOf(work.defaults, r));
   const sfx = r.kind === "sfx";
   const own = style.font ?? null;
-  const shown = own ?? st?.font ?? (sfx ? (r.sfxStyle ? fonts?.arts.find((a) => a.id === r.sfxStyle)?.font : null) ?? BUILTIN_FONTS.sfx : BUILTIN_FONTS.dialogue);
+  const shown = own ?? drawnFont ?? st?.font ?? (sfx ? (r.sfxStyle ? fonts?.arts.find((a) => a.id === r.sfxStyle)?.font : null) ?? BUILTIN_FONTS.sfx : BUILTIN_FONTS.dialogue);
   const info = fonts?.fonts.find((f) => f.name === shown);
   const title = info ? `${info.title} ${shown!.split("-").slice(1).join("-")}`.trim() : shown;
   const art = sfx ? fonts?.arts.find((a) => a.font === own) : undefined;
@@ -533,9 +561,29 @@ function FontField({
   );
 }
 
+/** How a region is lettered right now (the engine's answer), to show the automatic values. */
+function useDrawn(chapter: ChapterApi, r: Region, work: Work): LetteringBox | null {
+  const [drawn, setDrawn] = useState<LetteringBox | null>(null);
+  const layout = chapter.layout;
+  const key = `${chapter.doc?.revision ?? 0}:${work.state?.settings.revision ?? 0}:${r.id}`;
+  useEffect(() => {
+    if (!layout) return;
+    const [, y0, , y1] = boxOf(r);
+    let alive = true;
+    post<LetteringState>("/chapters/lettering", { path: chapter.path, index: sliceAt(layout, (y0 + y1) / 2) })
+      .then((s) => alive && setDrawn(s.items.find((i) => i.id === r.id) ?? null))
+      .catch(() => alive && setDrawn(null));
+    return () => {
+      alive = false;
+    };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return drawn;
+}
+
 function TypeTab({ r, number, chapter, work }: { r: Region; number?: number; chapter: ChapterApi; work: Work }) {
   const t = useT();
   const style: Style = r.typeset ?? {};
+  const drawn = useDrawn(chapter, r, work);
   const setField = (key: keyof Style, value: unknown) => {
     const next: Record<string, unknown> = { ...style, [key]: value };
     if (value === null || value === undefined) delete next[key];
@@ -551,22 +599,22 @@ function TypeTab({ r, number, chapter, work }: { r: Region; number?: number; cha
         </span>
       </div>
       <StyleField r={r} chapter={chapter} work={work} width={chapter.layout?.width ?? 1000} />
-      <FontField r={r} style={style} work={work} setField={setField} setFields={(fields) => {
+      <FontField r={r} style={style} work={work} drawnFont={drawn?.font} setField={setField} setFields={(fields) => {
         const next: Record<string, unknown> = { ...style, ...fields };
         for (const k of Object.keys(next)) if (next[k] === null || next[k] === undefined) delete next[k];
         chapter.send([Object.keys(next).length ? { op: "update", id: r.id, typeset: next as Style } : { op: "update", id: r.id, clearTypeset: true }]);
       }} />
       <div className="grid2">
-        <NumberCtl label={t("字号", "Size")} value={style.size} auto={t("自动", "auto")} unit="px" onChange={(v) => setField("size", v)} />
-        <NumberCtl label={t("宽度", "Width")} value={style.width} auto={t("自动", "auto")} unit="px" onChange={(v) => setField("width", v)} />
-        <NumberCtl label={t("行距", "Line spacing")} value={style.lineSpacing} auto="1.2" step={0.05} onChange={(v) => setField("lineSpacing", v)} />
-        <NumberCtl label={t("旋转", "Rotation")} value={style.rotation} auto="0" unit="°" onChange={(v) => setField("rotation", v)} />
+        <NumberCtl label={t("字号", "Size")} value={style.size} auto={drawn ? `${Math.round(drawn.fontSize)}` : t("自动", "auto")} unit="px" onChange={(v) => setField("size", v)} />
+        <NumberCtl label={t("宽度", "Width")} value={style.width} auto={drawn ? `${Math.round(drawn.width)}` : t("自动", "auto")} unit="px" onChange={(v) => setField("width", v)} />
+        <NumberCtl label={t("行距", "Line spacing")} value={style.lineSpacing} auto={drawn ? drawn.lineSpacing.toFixed(2) : "1.2"} step={0.05} onChange={(v) => setField("lineSpacing", v)} />
+        <NumberCtl label={t("旋转", "Rotation")} value={style.rotation} auto={drawn ? `${Math.round(drawn.rotation)}` : "0"} unit="°" onChange={(v) => setField("rotation", v)} />
         <NumberCtl label={t("左右移动", "Move x")} value={style.offsetX} auto="0" unit="px" onChange={(v) => setField("offsetX", v)} />
         <NumberCtl label={t("上下移动", "Move y")} value={style.offsetY} auto="0" unit="px" onChange={(v) => setField("offsetY", v)} />
-        <ColorCtl label={t("颜色", "Colour")} value={style.color} onChange={(v) => setField("color", v)} />
-        <NumberCtl label={t("不透明度", "Opacity")} value={style.opacity} auto="1" step={0.05} onChange={(v) => setField("opacity", v)} />
-        <ColorCtl label={t("描边", "Outline")} value={style.strokeColor} allowNone onChange={(v) => setField("strokeColor", v)} />
-        <NumberCtl label={t("描边粗细", "Outline width")} value={style.strokeWidth} auto={t("自动", "auto")} step={0.01} onChange={(v) => setField("strokeWidth", v)} />
+        <ColorCtl label={t("颜色", "Colour")} value={style.color} drawn={drawn?.color} onChange={(v) => setField("color", v)} />
+        <NumberCtl label={t("不透明度", "Opacity")} value={style.opacity} auto={drawn ? `${drawn.opacity}` : "1"} step={0.05} onChange={(v) => setField("opacity", v)} />
+        <ColorCtl label={t("描边", "Outline")} value={style.strokeColor} allowNone drawn={drawn ? (drawn.strokeColor ?? "none") : undefined} onChange={(v) => setField("strokeColor", v)} />
+        <NumberCtl label={t("描边粗细", "Outline width")} value={style.strokeWidth} auto={drawn ? (drawn.strokeColor ? `${drawn.strokeWidth}` : "0") : t("自动", "auto")} step={0.01} onChange={(v) => setField("strokeWidth", v)} />
       </div>
       {style.lines && (
         <Field label={t("固定的断行", "Fixed line breaks")} right={<a onClick={() => setField("lines", null)}>{t("取消固定", "Unfix")}</a>}>

@@ -2,17 +2,41 @@
 
 export type Centerx = number;
 export type Centery = number;
+/**
+ * Fill colour drawn (#RRGGBB).
+ */
+export type Color = string;
+/**
+ * PostScript name of the face drawn.
+ */
+export type Font = string;
 export type Fontsize = number;
 /**
  * Height of the block of lines (before turning).
  */
 export type Height = number;
 export type Id = string;
+/**
+ * Line height drawn, as a multiple of the size.
+ */
+export type Linespacing = number;
 export type Lines = string[];
+/**
+ * Fill opacity drawn.
+ */
+export type Opacity = number;
 /**
  * Degrees, clockwise on screen.
  */
 export type Rotation = number;
+/**
+ * Outline colour drawn (#RRGGBB), or null for none.
+ */
+export type Strokecolor = string | null;
+/**
+ * Outline width drawn, as a fraction of the size.
+ */
+export type Strokewidth = number;
 /**
  * Width of the block of lines (before turning).
  */
@@ -28,10 +52,16 @@ export interface LetteringState {
 export interface LetteringBox {
   centerX: Centerx;
   centerY: Centery;
+  color: Color;
+  font: Font;
   fontSize: Fontsize;
   height: Height;
   id: Id;
+  lineSpacing: Linespacing;
   lines: Lines;
+  opacity: Opacity;
   rotation: Rotation;
+  strokeColor: Strokecolor;
+  strokeWidth: Strokewidth;
   width: Width;
 }

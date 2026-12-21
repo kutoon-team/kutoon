@@ -460,3 +460,5 @@ textarea.ta.main { font-size: 15px; background: var(--panel); border-color: var(
 }
 .brushbar .seg button.on { background: var(--accent); color: #fff; box-shadow: none; }
 .sep-v { width: 1px; height: 18px; background: var(--line-2); }
+.ctrl .in input[type="color"].none { opacity: 0.25; }
+.ctrl .in input::placeholder { color: var(--fg-2); }

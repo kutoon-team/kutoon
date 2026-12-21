@@ -788,6 +788,12 @@ class LetteringBox(WireModel):
     font_size: float
     lines: list[str]
     rotation: float = Field(description="Degrees, clockwise on screen.")
+    font: str = Field("", description="PostScript name of the face drawn.")
+    color: str = Field("", description="Fill colour drawn (#RRGGBB).")
+    opacity: float = Field(1.0, description="Fill opacity drawn.")
+    stroke_color: str | None = Field(None, description="Outline colour drawn (#RRGGBB), or null for none.")
+    stroke_width: float = Field(0.0, description="Outline width drawn, as a fraction of the size.")
+    line_spacing: float = Field(0.0, description="Line height drawn, as a multiple of the size.")
 
 
 class LetteringState(WireModel):
