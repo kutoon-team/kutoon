@@ -462,3 +462,11 @@ textarea.ta.main { font-size: 15px; background: var(--panel); border-color: var(
 .sep-v { width: 1px; height: 18px; background: var(--line-2); }
 .ctrl .in input[type="color"].none { opacity: 0.25; }
 .ctrl .in input::placeholder { color: var(--fg-2); }
+
+/* WebKit (the app's web view) needs the prefixed forms: no page-like selection of the interface,
+   no dragging of images; text fields and .selectable text stay selectable. */
+body { -webkit-user-select: none; }
+input, textarea, select, .selectable { -webkit-user-select: text; }
+img { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; }
+.canvas, .canvas * { -webkit-user-select: none; user-select: none; }
+.canvas ::selection { background: transparent; }
