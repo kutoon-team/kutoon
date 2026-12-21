@@ -7,10 +7,15 @@ export type Baserevision = number;
 export type Path = string;
 export type Sourcelanguage = string;
 export type Targetlanguage = string;
+/**
+ * Omitted: unchanged.
+ */
+export type Workflow = ("ai" | "manual") | null;
 
 export interface WorkSettingsEditRequest {
   baseRevision: Baserevision;
   path: Path;
   sourceLanguage: Sourcelanguage;
   targetLanguage: Targetlanguage;
+  workflow?: Workflow;
 }

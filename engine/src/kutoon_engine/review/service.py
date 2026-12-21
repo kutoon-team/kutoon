@@ -352,8 +352,10 @@ class ChapterService:
     def work_state(self, path: str) -> WorkSettingsState:
         return self.work.state(series_root(self.layout(path).root))
 
-    def save_work(self, path: str, base_revision: int, source: str, target: str) -> WorkSettingsState:
-        return self.work.save(series_root(self.layout(path).root), base_revision, source, target)
+    def save_work(
+        self, path: str, base_revision: int, source: str, target: str, workflow: str | None = None
+    ) -> WorkSettingsState:
+        return self.work.save(series_root(self.layout(path).root), base_revision, source, target, workflow)
 
     def save_typeset_defaults(self, path: str, base_revision: int, defaults: TypesetDefaults) -> WorkSettingsState:
         return self.work.save_typeset(series_root(self.layout(path).root), base_revision, defaults)
@@ -982,6 +984,8 @@ class ChapterService:
                     self._eraser_factory(),
                     self._segmenter_factory(),
                     self._erasing,
+                    # A person translates afterwards: every reviewed box is erased, translated or not.
+                    force=self.settings_for(layout).workflow == "manual",
                 )
             finally:
                 release_mlx()  # the generative model's weights and cache (~3.5 GB)

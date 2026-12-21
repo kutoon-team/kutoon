@@ -41,11 +41,17 @@ export function useBatch(): Batch {
 }
 
 /** What is left to do for a chapter in a pass ("detect": pass ①; "translate": pass ②). */
-export function stepsFor(c: ChapterSummary, pass: "detect" | "translate", skipDraft: boolean, exportToo: boolean): BatchStep[] {
+export function stepsFor(c: ChapterSummary, pass: "detect" | "translate", skipDraft: boolean, exportToo: boolean, manual = false): BatchStep[] {
   if (c.minorHit) return [];
   if (pass === "detect") return c.detected ? [] : ["detect"];
   if (!c.reviewed) return [];
   const steps: BatchStep[] = [];
+  if (manual) {
+    // A person translates: the pages are erased for them, and exported once lettered.
+    if (!c.clean) steps.push("clean");
+    if (exportToo && c.clean && !c.exportedAt) steps.push("export");
+    return steps;
+  }
   if (!c.ocr) steps.push("ocr");
   if (!c.glossary) steps.push("glossary");
   if (!c.draft && !skipDraft) steps.push("draft");

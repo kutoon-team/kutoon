@@ -90,6 +90,10 @@ export type Strokewidth1 = number | null;
  * @maxItems 60
  */
 export type Styles = LetterStyle[];
+/**
+ * ai: OCR, terms, draft and polish before the erase; manual: a person translates from the original, so only detection, review, the erase (every box) and the export.
+ */
+export type Workflow = "ai" | "manual";
 export type Code = string;
 export type Name1 = string;
 export type Supported = boolean;
@@ -111,6 +115,7 @@ export interface WorkSettings {
   sourceLanguage: Sourcelanguage;
   targetLanguage: Targetlanguage;
   typesetDefaults: TypesetDefaults;
+  workflow: Workflow;
 }
 /**
  * Work-wide lettering: the style sheet and its rules (and the older per-kind values, which a

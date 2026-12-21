@@ -35,7 +35,8 @@
         "sfxStyle": "sfx",
         "sfxSoftStyle": "sfx-soft"
       }
-    }
+    },
+    "workflow": "ai"
   },
   "saved": true,
   "sources": [

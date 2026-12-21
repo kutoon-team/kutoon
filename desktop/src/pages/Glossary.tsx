@@ -407,6 +407,24 @@ function WorkSection({ state, anchor, onSaved }: { state: WorkSettingsState; anc
   };
   return (
     <section>
+      <Header title={t("流程", "Workflow")} hint={t("AI 辅助：识别、术语、初译、润色之后去字；人工翻译：只检测、审查、去字（擦掉所有框），译文由你对照原图填写。", "AI-assisted, or translated by you from the original (detect, review, erase every box).")} />
+      <div className="group">
+        <div className="gr">
+          <div className="t">{t("这部作品怎么翻译", "How this work is translated")}</div>
+          <div className="seg">
+            {(
+              [
+                ["ai", t("AI 辅助翻译", "AI-assisted")],
+                ["manual", t("人工翻译", "By hand")],
+              ] as const
+            ).map(([w, label]) => (
+              <button key={w} className={(s.workflow ?? "ai") === w ? "on" : ""} onClick={() => call("/series/settings/edit", { sourceLanguage: s.sourceLanguage, targetLanguage: s.targetLanguage, workflow: w })}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
       <Header title={t("语言", "Languages")} hint={t("这部作品的原文语言和译成的中文。", "The comic's language and the Chinese it is translated into.")} />
       <div className="group">
         <div className="gr">

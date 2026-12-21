@@ -4,7 +4,7 @@ import type { JobStatus } from "../contract/job_status";
 import { applyStrokes, BrushBar, BrushLayer, type BrushSettings, type Stroke } from "../editor/Brush";
 import { Canvas, type LiveEdit, type Tool, type View } from "../editor/Canvas";
 import { FindReplace } from "../editor/FindReplace";
-import { currentStep, STEPS, useChapter, type ChapterApi, type Region, type Step } from "../editor/chapter";
+import { currentStepOf, STEPS, stepsOf, useChapter, type ChapterApi, type Region, type Step, type Workflow } from "../editor/chapter";
 import { colorOf, styleIdOf, useWorkSettings, type LetterStyle } from "../styles/sheet";
 import { Inspector, RegionList, ReviewInspector } from "../editor/Panels";
 import { useT, type T } from "../i18n";
@@ -14,15 +14,20 @@ import { stepNames } from "./Library";
 
 type ViewMode = View | "split";
 
-function primaryLabel(step: number, t: T): string {
-  return [t("检测", "Detect"), t("完成审查", "Finish review"), t("识别", "Read text"), t("提取术语", "Extract terms"), t("初译", "Draft"), t("润色", "Polish"), t("去字", "Clean"), t("导出", "Export"), t("再次导出", "Export again")][step];
+function stepName(step: Step, t: T): string {
+  return { detect: t("检测", "Detect"), review: t("审查", "Review"), ocr: t("识别", "OCR"), glossary: t("术语", "Glossary"), draft: t("初译", "Draft"), polish: t("润色", "Polish"), clean: t("去字", "Clean"), export: t("导出", "Export") }[step];
 }
 
-function Stepper({ now, onPick }: { now: number; onPick: (i: number) => void }) {
+function primaryLabel(step: Step | undefined, t: T): string {
+  if (!step) return t("再次导出", "Export again");
+  return { detect: t("检测", "Detect"), review: t("完成审查", "Finish review"), ocr: t("识别", "Read text"), glossary: t("提取术语", "Extract terms"), draft: t("初译", "Draft"), polish: t("润色", "Polish"), clean: t("去字", "Clean"), export: t("导出", "Export") }[step];
+}
+
+function Stepper({ steps, now, onPick }: { steps: Step[]; now: number; onPick: (i: number) => void }) {
   const t = useT();
   return (
     <div className="stepper">
-      {stepNames(t).map((s, i) => (
+      {steps.map((step) => stepName(step, t)).map((s, i) => (
         <button key={s} className={`step ${i < now ? "done" : i === now ? "now" : ""}`} onClick={() => onPick(i)} title={i < now ? t(`重新${s}`, `Run ${s} again`) : s}>
           <span className="n">{i < now ? "✓" : i + 1}</span>
           {s}
@@ -152,14 +157,14 @@ function StatusBar({ chapter }: { chapter: ChapterApi }) {
   const { status } = useApp();
   const names = stepNames(t);
   const r = chapter.running;
-  const stepName = r ? (STEPS.includes(r.step as Step) ? names[STEPS.indexOf(r.step as Step)] : t("处理", "Working")) : "";
+  const label = r ? (STEPS.includes(r.step as Step) ? names[STEPS.indexOf(r.step as Step)] : t("处理", "Working")) : "";
   return (
     <div className="status">
       <span className={status.state === "ready" ? "" : "err"}>● {status.state === "ready" ? t("引擎就绪", "Engine ready") : status.state === "starting" ? t("引擎启动中", "Engine starting") : t("引擎出错", "Engine error")}</span>
       {r ? (
         <>
           <span>
-            {t(`${stepName}中`, `${stepName}…`)}
+            {t(`${label}中`, `${label}…`)}
             {r.job?.total ? ` · ${r.job.done} / ${r.job.total}` : ""}
           </span>
           <Bar value={percent(r.job)} />
@@ -211,7 +216,9 @@ export function Editor() {
     else setStrokes([]);
   }, [strokes, chapter, brush, toast, t]);
 
-  const now = currentStep(summary, doc, settings.draftBackend === "none");
+  const workflow: Workflow = sheetWork.state?.settings.workflow ?? "ai";
+  const steps = stepsOf(workflow);
+  const now = currentStepOf(workflow, summary, doc, settings.draftBackend === "none");
   const reviewing = !!doc?.detection && !doc?.reviewedAt;
   const hasClean = !!doc?.clean;
   // Nothing waits for AI: the translated page is shown (lettered over the original) before any 去字.
@@ -275,10 +282,10 @@ export function Editor() {
 
   const run = useCallback(
     async (i: number) => {
-      if (i >= STEPS.length) i = STEPS.length - 1;
-      const error = await chapter.runStep(STEPS[i]);
-      if (error) toast({ text: t(`${stepNames(t)[i]}没有完成`, `${stepNames(t)[i]} failed`), detail: error, error: true });
-      else if (STEPS[i] === "export") toast({ text: t("已导出", "Exported"), detail: summary?.exportName });
+      if (i >= steps.length) i = steps.length - 1;
+      const error = await chapter.runStep(steps[i]);
+      if (error) toast({ text: t(`${stepName(steps[i], t)}没有完成`, `${stepName(steps[i], t)} failed`), detail: error, error: true });
+      else if (steps[i] === "export") toast({ text: t("已导出", "Exported"), detail: summary?.exportName });
     },
     [chapter, toast, t, summary],
   );
@@ -378,10 +385,19 @@ export function Editor() {
       </Topbar>
       <div className="editor">
         <div className="toolbar">
-          <Stepper now={now} onPick={(i) => i <= now && !chapter.running && !blocked && run(i)} />
+          <select
+            className="workflow"
+            value={workflow}
+            title={t("AI 辅助：识别、术语、初译、润色后去字；人工翻译：只检测、审查、去字，译文由你对照原图填写", "AI-assisted, or translated by you from the original")}
+            onChange={(e) => sheetWork.saveWorkflow(e.target.value as Workflow)}
+          >
+            <option value="ai">{t("AI 辅助翻译", "AI-assisted")}</option>
+            <option value="manual">{t("人工翻译", "Translated by hand")}</option>
+          </select>
+          <Stepper steps={steps} now={now} onPick={(i) => i <= now && !chapter.running && !blocked && run(i)} />
           <button className="btn primary" disabled={!!chapter.running || blocked || !layout} onClick={() => run(now)}>
-            <Icon name={now === 7 || now === 8 ? "download" : now === 1 ? "check" : "play"} />
-            {blocked ? t("不可翻译", "Blocked") : primaryLabel(now, t)}
+            <Icon name={steps[now] === "export" || now >= steps.length ? "download" : steps[now] === "review" ? "check" : "play"} />
+            {blocked ? t("不可翻译", "Blocked") : primaryLabel(steps[now], t)}
             <span className="kbd">⌘↩</span>
           </button>
           <div className="sep" />
@@ -497,7 +513,7 @@ export function Editor() {
             (reviewing ? (
               <ReviewInspector r={region} number={region ? numbers.get(region.id) : undefined} chapter={chapter} />
             ) : (
-              <Inspector r={region} number={region ? numbers.get(region.id) : undefined} chapter={chapter} onNext={() => move(1)} onPrev={() => move(-1)} onDelete={remove} work={sheetWork} onLive={setLiveEdit} />
+              <Inspector workflow={workflow} r={region} number={region ? numbers.get(region.id) : undefined} chapter={chapter} onNext={() => move(1)} onPrev={() => move(-1)} onDelete={remove} work={sheetWork} onLive={setLiveEdit} />
             ))}
         </div>
         <StatusBar chapter={chapter} />

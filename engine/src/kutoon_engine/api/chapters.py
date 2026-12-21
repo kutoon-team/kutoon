@@ -181,7 +181,12 @@ def chapter_router(service: ChapterService) -> APIRouter:
         """Set the work's languages. 400 for a combination not supported yet, 409 on a stale revision."""
         try:
             return await run_in_threadpool(
-                service.save_work, body.path, body.base_revision, body.source_language, body.target_language
+                service.save_work,
+                body.path,
+                body.base_revision,
+                body.source_language,
+                body.target_language,
+                body.workflow,
             )
         except WorkSettingsError as exc:
             raise ApiError(400, ErrorCode.INVALID_REQUEST, str(exc)) from None

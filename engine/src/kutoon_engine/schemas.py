@@ -427,6 +427,11 @@ class WorkSettings(WireModel):
     source_language: str = Field("ko", description="Language of the comic (ko, ja, en, zh).")
     target_language: str = Field("zh-Hans", description="zh-Hans, zh-Hant, zh-TW or zh-HK.")
     typeset_defaults: TypesetDefaults = Field(default_factory=TypesetDefaults)
+    workflow: Literal["ai", "manual"] = Field(
+        "ai",
+        description="ai: OCR, terms, draft and polish before the erase; manual: a person translates from the "
+        "original, so only detection, review, the erase (every box) and the export.",
+    )
 
 
 class LanguageOption(WireModel):
@@ -446,6 +451,7 @@ class WorkSettingsEditRequest(ChapterRequest):
     base_revision: int = Field(ge=0)
     source_language: str
     target_language: str
+    workflow: Literal["ai", "manual"] | None = Field(None, description="Omitted: unchanged.")
 
 
 class TypesetDefaultsEditRequest(ChapterRequest):

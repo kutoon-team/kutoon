@@ -246,6 +246,23 @@ export function useChapter(path: string) {
 
 export type ChapterApi = ReturnType<typeof useChapter>;
 
+export type Workflow = "ai" | "manual";
+
+/** The steps of a workflow: a person translating from the original needs no OCR, terms or drafts. */
+export function stepsOf(workflow: Workflow): Step[] {
+  return workflow === "manual" ? ["detect", "review", "clean", "export"] : STEPS;
+}
+
+/** Which steps a workflow has done: the index (into `stepsOf`) of the first one not done. */
+export function currentStepOf(workflow: Workflow, s: ChapterSummary | null, doc: ChapterRegions | null, skipDraft = false): number {
+  if (workflow === "ai") return currentStep(s, doc, skipDraft);
+  if (!doc?.detection) return 0;
+  if (!doc.reviewedAt) return 1;
+  if (!doc.clean) return 2;
+  if (s && !s.exportedAt) return 3;
+  return 4;
+}
+
 /** The first step not done yet (8: everything is). */
 export function currentStep(s: ChapterSummary | null, doc: ChapterRegions | null, skipDraft = false): number {
   if (!doc?.detection) return 0;

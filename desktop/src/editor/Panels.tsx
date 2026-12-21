@@ -701,7 +701,7 @@ function SfxCandidates({ r, onPick }: { r: Region; onPick: (zh: string) => void 
   );
 }
 
-function TextTab({ r, number, chapter, onLive }: { r: Region; number?: number; chapter: ChapterApi; onLive?: (e: LiveEdit) => void }) {
+function TextTab({ r, number, chapter, onLive, manual }: { r: Region; number?: number; chapter: ChapterApi; onLive?: (e: LiveEdit) => void; manual?: boolean }) {
   const t = useT();
   const toast = useToast();
   const update = (fields: Partial<Extract<Op, { op: "update" }>>) => chapter.send([{ op: "update", id: r.id, ...fields } as Op]);
@@ -742,7 +742,7 @@ function TextTab({ r, number, chapter, onLive }: { r: Region; number?: number; c
           )}
         </div>
       )}
-      {!sfx && (
+      {!sfx && !manual && (
         <Field label={t("初译", "Draft")} right={r.draftEdited ? t("手改", "edited") : ""}>
           <TextField value={r.draftText ?? ""} placeholder={t("还没初译", "No draft yet")} onSave={(v) => update({ draftText: v })} />
         </Field>
@@ -779,6 +779,9 @@ function TextTab({ r, number, chapter, onLive }: { r: Region; number?: number; c
       {r.polishNote && <div className="note warn">{r.polishNote}</div>}
       {r.polishChange && <div className="note">{t("润色说明：", "Polish: ")}{r.polishChange}</div>}
       {r.polishMeaning && <div className="muted small">{r.polishMeaning}</div>}
+      {manual ? (
+        <div className="muted small">{t("人工翻译：对照原图在上面填写译文，画面会跟着排出来。", "Translated by hand: type the translation above; the page follows.")}</div>
+      ) : (
       <Field label={t("只重做这一句", "Redo just this one")}>
         <div className="row">
           {!sfx && (
@@ -800,6 +803,7 @@ function TextTab({ r, number, chapter, onLive }: { r: Region; number?: number; c
           )}
         </div>
       </Field>
+      )}
     </>
   );
 }
@@ -813,6 +817,7 @@ export function Inspector({
   onDelete,
   work,
   onLive,
+  workflow = "ai",
 }: {
   r: Region | null;
   number?: number;
@@ -822,6 +827,7 @@ export function Inspector({
   onDelete: (id: string) => void;
   work: Work;
   onLive?: (e: LiveEdit) => void;
+  workflow?: "ai" | "manual";
 }) {
   const t = useT();
   const [tab, setTab] = useState<Tab>("text");
@@ -842,7 +848,7 @@ export function Inspector({
       </div>
       <div className="insp" key={r?.id ?? "none"}>
         {!r && <div className="muted">{t("在左边列表或图上点一个框。", "Pick a region in the list or on the page.")}</div>}
-        {r && tab === "text" && <TextTab r={r} number={number} chapter={chapter} onLive={onLive} />}
+        {r && tab === "text" && <TextTab r={r} number={number} chapter={chapter} onLive={onLive} manual={workflow === "manual"} />}
         {r && tab === "type" && <TypeTab r={r} number={number} chapter={chapter} work={work} />}
         {r && tab === "clean" && <CleanTab r={r} number={number} chapter={chapter} />}
       </div>

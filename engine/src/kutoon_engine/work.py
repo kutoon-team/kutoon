@@ -56,7 +56,9 @@ class WorkStore:
             _atomic_write(self.path(series_root), updated.model_dump_json(by_alias=True, indent=1))
         return self.state(series_root)
 
-    def save(self, series_root: Path, base_revision: int, source: str, target: str) -> WorkSettingsState:
+    def save(
+        self, series_root: Path, base_revision: int, source: str, target: str, workflow: str | None = None
+    ) -> WorkSettingsState:
         reason = unsupported_reason(source, target)
         if reason:
             raise WorkSettingsError(reason)
@@ -64,8 +66,9 @@ class WorkStore:
             current, _ = self.load(series_root)
             if base_revision != current.revision:
                 raise WorkConflict(current)  # type: ignore[arg-type]
-            updated = current.model_copy(
-                update={"revision": current.revision + 1, "source_language": source, "target_language": target}
-            )
+            change = {"revision": current.revision + 1, "source_language": source, "target_language": target}
+            if workflow is not None:
+                change["workflow"] = workflow
+            updated = current.model_copy(update=change)
             _atomic_write(self.path(series_root), updated.model_dump_json(by_alias=True, indent=1))
         return self.state(series_root)

@@ -348,3 +348,21 @@ def test_export_folder_names_follow_the_shared_cases() -> None:
     cases = json.loads((Path(__file__).parents[2] / "shared/fixtures/export_names.json").read_text(encoding="utf-8"))
     for case in cases["cases"]:
         assert export_name(case["title"], case["target"]) == case["expected"], case
+
+
+def test_the_workflow_is_a_work_setting(tmp_path) -> None:
+    from kutoon_engine.review.service import ChapterService
+    from kutoon_engine.runtime.models import ModelRegistry
+
+    chapter = tmp_path / "作品" / "1화"
+    chapter.mkdir(parents=True)
+    from PIL import Image
+
+    Image.new("RGB", (40, 60), "white").save(chapter / "1.png")
+    service = ChapterService(ModelRegistry())
+    state = service.work_state(str(chapter))
+    assert state.settings.workflow == "ai"
+    saved = service.save_work(str(chapter), state.settings.revision, "ko", "zh-Hans", "manual")
+    assert saved.settings.workflow == "manual"
+    kept = service.save_work(str(chapter), saved.settings.revision, "ko", "zh-Hant")
+    assert kept.settings.workflow == "manual" and kept.settings.target_language == "zh-Hant"

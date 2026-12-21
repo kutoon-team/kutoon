@@ -470,6 +470,16 @@
         },
         "typesetDefaults": {
           "$ref": "#/$defs/TypesetDefaults"
+        },
+        "workflow": {
+          "default": "ai",
+          "description": "ai: OCR, terms, draft and polish before the erase; manual: a person translates from the original, so only detection, review, the erase (every box) and the export.",
+          "enum": [
+            "ai",
+            "manual"
+          ],
+          "title": "Workflow",
+          "type": "string"
         }
       },
       "required": [
@@ -477,7 +487,8 @@
         "revision",
         "sourceLanguage",
         "targetLanguage",
-        "typesetDefaults"
+        "typesetDefaults",
+        "workflow"
       ],
       "title": "WorkSettings",
       "type": "object"

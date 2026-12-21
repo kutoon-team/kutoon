@@ -6,20 +6,28 @@ import { useApp } from "../state";
 import { cancelBatch, clearBatch, startBatch, stepsFor, useBatch, type BatchStep } from "../batch";
 import { Bar, basename, Modal, percent, Topbar, useToast } from "../ui";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { useWorkSettings } from "../styles/sheet";
 
 export const STEP_KEYS = ["detected", "reviewed", "ocr", "glossary", "draft", "polish", "clean", "exportedAt"] as const;
+/** A person translating needs only these (no OCR, terms or drafts). */
+export const MANUAL_KEYS = ["detected", "reviewed", "clean", "exportedAt"] as const;
+type Key = (typeof STEP_KEYS)[number];
+const keysOf = (manual: boolean): readonly Key[] => (manual ? MANUAL_KEYS : STEP_KEYS);
+const keyName = (k: Key, t: T) =>
+  ({ detected: t("检测", "Detect"), reviewed: t("审查", "Review"), ocr: t("识别", "OCR"), glossary: t("术语", "Glossary"), draft: t("初译", "Draft"), polish: t("润色", "Polish"), clean: t("去字", "Clean"), exportedAt: t("导出", "Export") })[k];
 
 export function stepNames(t: T): string[] {
   return [t("检测", "Detect"), t("审查", "Review"), t("识别", "OCR"), t("术语", "Glossary"), t("初译", "Draft"), t("润色", "Polish"), t("去字", "Clean"), t("导出", "Export")];
 }
 
 /** How far a chapter is: the index of its first step not done (8 = all done). */
-export function progressOf(c: ChapterSummary): number {
-  const i = STEP_KEYS.findIndex((k) => !c[k]);
-  return i < 0 ? STEP_KEYS.length : i;
+export function progressOf(c: ChapterSummary, manual = false): number {
+  const keys = keysOf(manual);
+  const i = keys.findIndex((k) => !c[k]);
+  return i < 0 ? keys.length : i;
 }
 
-function status(c: ChapterSummary, t: T): [string, string] {
+function status(c: ChapterSummary, t: T, manual = false): [string, string] {
   if (c.minorHit) return ["warn", t("内容检查未通过", "Content check failed")];
   if (!c.detected) return ["", t(`未开始 · ${c.images} 张`, `Not started · ${c.images} pages`)];
   if (!c.reviewed) return ["amber", t("待审查 · 需要你", "Needs your review")];
@@ -28,24 +36,25 @@ function status(c: ChapterSummary, t: T): [string, string] {
     const d = new Date(c.exportedAt);
     return ["ok", t(`已导出 · ${d.getMonth() + 1}-${d.getDate()}`, `Exported · ${d.toLocaleDateString()}`)];
   }
-  return ["info", t(`下一步：${stepNames(t)[progressOf(c)]}`, `Next: ${stepNames(t)[progressOf(c)]}`)];
+  const next = keyName(keysOf(manual)[progressOf(c, manual)] ?? "exportedAt", t);
+  return ["info", t(`下一步：${next}`, `Next: ${next}`)];
 }
 
 function batchStepName(step: BatchStep, t: T): string {
   return { detect: t("检测", "Detect"), ocr: t("识别", "OCR"), glossary: t("术语", "Glossary"), draft: t("初译", "Draft"), polish: t("润色", "Polish"), clean: t("去字", "Clean"), export: t("导出", "Export") }[step];
 }
 
-function BatchDialog({ chapters, onClose, onChanged }: { chapters: ChapterSummary[]; onClose: () => void; onChanged: () => void }) {
+function BatchDialog({ chapters, onClose, onChanged, manual }: { chapters: ChapterSummary[]; onClose: () => void; onChanged: () => void; manual: boolean }) {
   const t = useT();
   const { settings } = useApp();
   const batch = useBatch();
   const [pass, setPass] = useState<"detect" | "translate">(chapters.some((c) => !c.detected) ? "detect" : "translate");
   const [exportToo, setExportToo] = useState(true);
   const skipDraft = settings.draftBackend === "none";
-  const plan = chapters.map((c) => ({ c, steps: stepsFor(c, pass, skipDraft, exportToo) }));
+  const plan = chapters.map((c) => ({ c, steps: stepsFor(c, pass, skipDraft, exportToo, manual) }));
   const [off, setOff] = useState<Set<string>>(new Set());
   const todo = plan.filter((p) => p.steps.length && !off.has(p.c.path));
-  const count = (k: "detect" | "translate") => chapters.filter((c) => stepsFor(c, k, skipDraft, true).length).length;
+  const count = (k: "detect" | "translate") => chapters.filter((c) => stepsFor(c, k, skipDraft, true, manual).length).length;
   const running = batch.running || batch.items.length > 0;
 
   return (
@@ -129,10 +138,13 @@ function BatchDialog({ chapters, onClose, onChanged }: { chapters: ChapterSummar
               {t(`① 批量检测（${count("detect")} 话）`, `① Detect (${count("detect")})`)}
             </button>
             <button className={pass === "translate" ? "on" : ""} onClick={() => setPass("translate")}>
-              {t(`② 批量翻译（${count("translate")} 话）`, `② Translate (${count("translate")})`)}
+              {manual ? t(`② 批量去字（${count("translate")} 话）`, `② Erase (${count("translate")})`) : t(`② 批量翻译（${count("translate")} 话）`, `② Translate (${count("translate")})`)}
             </button>
           </div>
-          {pass === "translate" && (
+          {pass === "translate" && manual && (
+            <div className="note">{t("人工翻译：只处理已审查的话，把所有框里的原文擦掉；译文由你对照原图填写，填好后再导出。", "Translated by hand: reviewed chapters are erased (every box); you type the translations, then export.")}</div>
+          )}
+          {pass === "translate" && !manual && (
             <div className="note">
               {t("只处理已审查的话：识别 → 术语（含内容检查）→ 初译 → 润色 → 去字 → 导出。命中内容检查的话自动跳过。", "Only reviewed chapters: OCR → terms (content check) → draft → polish → clean → export. Flagged chapters are skipped.")}
             </div>
@@ -188,14 +200,14 @@ function BatchDialog({ chapters, onClose, onChanged }: { chapters: ChapterSummar
   );
 }
 
-function Row({ index, chapter, onChanged }: { index: number; chapter: ChapterSummary; onChanged: () => void }) {
+function Row({ index, chapter, onChanged, manual }: { index: number; chapter: ChapterSummary; onChanged: () => void; manual: boolean }) {
   const t = useT();
   const toast = useToast();
   const { openChapter, settings, work } = useApp();
   const [exporting, setExporting] = useState<number | null | undefined>(undefined);
   const queued = useBatch().items.find((x) => x.path === chapter.path && (x.state === "running" || x.state === "queued"));
-  const at = progressOf(chapter);
-  const [tone, label] = status(chapter, t);
+  const at = progressOf(chapter, manual);
+  const [tone, label] = status(chapter, t, manual);
   const exportIt = async () => {
     setExporting(null);
     try {
@@ -221,8 +233,8 @@ function Row({ index, chapter, onChanged }: { index: number; chapter: ChapterSum
       <b className="ellipsis" title={chapter.path}>
         {chapter.title}
       </b>
-      <div className="pipe" title={stepNames(t).join(" · ")}>
-        {STEP_KEYS.map((k, i) => (
+      <div className="pipe" title={keysOf(manual).map((k) => keyName(k, t)).join(" · ")}>
+        {keysOf(manual).map((k, i) => (
           <i key={k} className={chapter[k] ? "d" : k === "glossary" && chapter.minorHit ? "x" : i === at && chapter.detected ? "r" : ""} />
         ))}
       </div>
@@ -256,6 +268,8 @@ export function Library() {
   const t = useT();
   const { work, ready, go } = useApp();
   const [series, setSeries] = useState<SeriesState | null>(null);
+  const workSettings = useWorkSettings(series?.chapters[0]?.path ?? null);
+  const manual = workSettings.state?.settings.workflow === "manual";
   const [error, setError] = useState<string | null>(null);
   const [batching, setBatching] = useState(false);
   const batch = useBatch();
@@ -320,16 +334,16 @@ export function Library() {
           <div className="trow head">
             <span />
             <span>{t("章节", "Chapter")}</span>
-            <span>{t("进度（检测 · 审查 · 识别 · 术语 · 初译 · 润色 · 去字 · 导出）", "Progress")}</span>
+            <span>{manual ? t("进度（检测 · 审查 · 去字 · 导出）", "Progress") : t("进度（检测 · 审查 · 识别 · 术语 · 初译 · 润色 · 去字 · 导出）", "Progress")}</span>
             <span>{t("状态", "Status")}</span>
             <span />
           </div>
           {chapters.map((c, i) => (
-            <Row key={c.path} index={i} chapter={c} onChanged={load} />
+            <Row key={c.path} index={i} chapter={c} onChanged={load} manual={manual} />
           ))}
           {series && !chapters.length && <div className="gr muted">{t("这个文件夹里没有章节", "No chapters in this folder")}</div>}
         </div>
-        {batching && <BatchDialog chapters={chapters} onClose={() => setBatching(false)} onChanged={load} />}
+        {batching && <BatchDialog chapters={chapters} manual={manual} onClose={() => setBatching(false)} onChanged={load} />}
       </div>
     </>
   );

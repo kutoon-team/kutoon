@@ -18,6 +18,23 @@
     "targetLanguage": {
       "title": "Targetlanguage",
       "type": "string"
+    },
+    "workflow": {
+      "anyOf": [
+        {
+          "enum": [
+            "ai",
+            "manual"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Omitted: unchanged.",
+      "title": "Workflow"
     }
   },
   "required": [

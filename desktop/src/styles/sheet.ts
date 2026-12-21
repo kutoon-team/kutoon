@@ -137,6 +137,16 @@ export function useWorkSettings(anchor: string | null) {
     [anchor, state, load],
   );
   const saveStyles = (styles: LetterStyle[]) => save({ styles });
+  const saveWorkflow = async (workflow: "ai" | "manual") => {
+    if (!anchor || !state) return;
+    const s = state.settings;
+    try {
+      setState(await post<WorkSettingsState>("/series/settings/edit", { path: anchor, baseRevision: s.revision, sourceLanguage: s.sourceLanguage, targetLanguage: s.targetLanguage, workflow }));
+    } catch (e) {
+      setError((e as EngineError).message);
+      load();
+    }
+  };
   const saveRules = (rules: LetteringRules) => save({ rules });
-  return { state, defaults, sheet: sheetOf(defaults), rules: rulesOf(defaults), save, saveStyles, saveRules, error, load };
+  return { state, defaults, sheet: sheetOf(defaults), rules: rulesOf(defaults), save, saveStyles, saveRules, saveWorkflow, error, load };
 }
