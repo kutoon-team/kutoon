@@ -5,7 +5,9 @@ import type { JobStatus } from "../contract/job_status";
 import { useT, type T } from "../i18n";
 import { useSfxDictionary } from "../pages/SfxDictionary";
 import { useApp } from "../state";
-import { colorOf, sizeSummary, styleIdOf, type LetterStyle, useWorkSettings } from "../styles/sheet";
+import { FontPicker } from "../pages/StyleSheet";
+import { useFonts } from "../pages/Settings";
+import { BUILTIN_FONTS, colorOf, sizeSummary, styleIdOf, type LetterStyle, useWorkSettings } from "../styles/sheet";
 import { Icon, useToast } from "../ui";
 import type { LiveEdit } from "./Canvas";
 import { type ChapterApi, type Op, type Region, type Style } from "./chapter";
@@ -463,6 +465,74 @@ function StyleField({ r, chapter, work, width }: { r: Region; chapter: ChapterAp
   );
 }
 
+/** The face of one region: its own, else its style's; SFX also pick an art style (face + feel). */
+function FontField({
+  r,
+  style,
+  work,
+  setField,
+  setFields,
+}: {
+  r: Region;
+  style: Style;
+  work: Work;
+  setField: (key: keyof Style, value: unknown) => void;
+  setFields: (fields: Partial<Style>) => void;
+}) {
+  const t = useT();
+  const fonts = useFonts().state;
+  const [picking, setPicking] = useState(false);
+  const st = work.sheet.find((s) => s.id === styleIdOf(work.defaults, r));
+  const sfx = r.kind === "sfx";
+  const own = style.font ?? null;
+  const shown = own ?? st?.font ?? (sfx ? (r.sfxStyle ? fonts?.arts.find((a) => a.id === r.sfxStyle)?.font : null) ?? BUILTIN_FONTS.sfx : BUILTIN_FONTS.dialogue);
+  const info = fonts?.fonts.find((f) => f.name === shown);
+  const title = info ? `${info.title} ${shown!.split("-").slice(1).join("-")}`.trim() : shown;
+  const art = sfx ? fonts?.arts.find((a) => a.font === own) : undefined;
+  return (
+    <>
+      <div className="ctrl">
+        <label>{t("字体", "Font")}</label>
+        <div className={own ? "in set" : "in"} style={{ cursor: "pointer" }} onClick={() => setPicking(true)}>
+          <span className="grow ellipsis" style={{ fontFamily: info ? `"${info.family}"` : undefined, fontSize: 14 }}>
+            {title}
+          </span>
+          {!own && <span className="muted small nowrap">{sfx && !st?.font ? t("自动", "auto") : t("样式", "style")}</span>}
+          {own && fonts && !info && <span className="pill warn">{t("缺字体", "Missing")}</span>}
+          {own && (
+            <button className="reset" title={t("恢复为样式的字体", "Back to the style's font")} onClick={(e) => (e.stopPropagation(), setFields({ font: null, jitter: null }))}>
+              ⟲
+            </button>
+          )}
+        </div>
+      </div>
+      {sfx && (
+        <div className="ctrl">
+          <label>{t("艺术字", "Art style")}</label>
+          <div className={art ? "in set" : "in"}>
+            <select
+              value={art?.id ?? ""}
+              onChange={(e) => {
+                const a = fonts?.arts.find((x) => x.id === e.target.value);
+                setFields(a ? { font: a.font, jitter: null } : { font: null, jitter: null });
+              }}
+            >
+              <option value="">{t("自动（按原字风格）", "Automatic (from the original)")}</option>
+              {(fonts?.arts ?? []).map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.title}
+                  {a.installed ? "" : t("（缺字体）", " (font missing)")}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
+      {picking && <FontPicker fonts={fonts} value={own} title={t("这个框的字体", "Font of this box")} onPick={(name) => setField("font", name)} onClose={() => setPicking(false)} />}
+    </>
+  );
+}
+
 function TypeTab({ r, number, chapter, work }: { r: Region; number?: number; chapter: ChapterApi; work: Work }) {
   const t = useT();
   const style: Style = r.typeset ?? {};
@@ -481,6 +551,11 @@ function TypeTab({ r, number, chapter, work }: { r: Region; number?: number; cha
         </span>
       </div>
       <StyleField r={r} chapter={chapter} work={work} width={chapter.layout?.width ?? 1000} />
+      <FontField r={r} style={style} work={work} setField={setField} setFields={(fields) => {
+        const next: Record<string, unknown> = { ...style, ...fields };
+        for (const k of Object.keys(next)) if (next[k] === null || next[k] === undefined) delete next[k];
+        chapter.send([Object.keys(next).length ? { op: "update", id: r.id, typeset: next as Style } : { op: "update", id: r.id, clearTypeset: true }]);
+      }} />
       <div className="grid2">
         <NumberCtl label={t("字号", "Size")} value={style.size} auto={t("自动", "auto")} unit="px" onChange={(v) => setField("size", v)} />
         <NumberCtl label={t("宽度", "Width")} value={style.width} auto={t("自动", "auto")} unit="px" onChange={(v) => setField("width", v)} />

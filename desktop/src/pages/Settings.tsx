@@ -210,12 +210,16 @@ function ModelsSection() {
 
 // -- 字体 ----------------------------------------------------------------------------------------
 
+// The font list is read once (about 0.2 s): the editor asks for it on every selected box.
+let fontsCache: FontsState | null = null;
+
 export function useFonts() {
   const { ready } = useApp();
-  const [state, setState] = useState<FontsState | null>(null);
+  const [state, setLocal] = useState<FontsState | null>(fontsCache);
   useEffect(() => {
-    if (ready) api.fonts().then(setState, () => undefined);
+    if (ready && !fontsCache) api.fonts().then((s) => setLocal((fontsCache = s)), () => undefined);
   }, [ready]);
+  const setState = (s: FontsState) => setLocal((fontsCache = s));
   return { state, setState };
 }
 
