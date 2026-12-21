@@ -276,8 +276,14 @@ export function Canvas(props: CanvasProps) {
     };
   }, []);
   const sliceIndex = selectedRegion ? sliceAt(layout, (boxOf(selectedRegion)[1] + boxOf(selectedRegion)[3]) / 2) : -1;
+  // A new selection starts without handles; a re-render of the same one keeps the old frame until
+  // the new one arrives (a drag in progress must not lose its handles).
+  const letterFor = useRef<string | null>(null);
   useEffect(() => {
-    setLetter(null);
+    if (letterFor.current !== selected) {
+      letterFor.current = selected;
+      setLetter(null);
+    }
     if (!selectedRegion || !views.includes("translated")) return;
     let alive = true;
     post<LetteringState>("/chapters/lettering", { path: props.path, index: sliceIndex })
@@ -328,7 +334,9 @@ export function Canvas(props: CanvasProps) {
       const top = centre - reach;
       const bottom = centre + reach;
       const touched = layout.slices.filter((x) => x.offsetY < bottom && x.offsetY + x.stripHeight > top);
-      const edited = regions.map((r) => (r.id === selectedRegion.id ? { ...r, ...change } : r));
+      // Words typed and not saved yet are part of what is shown.
+      const typing = props.liveEdit && !props.liveEdit.cancel && props.liveEdit.id === selectedRegion.id ? props.liveEdit.fields : {};
+      const edited = regions.map((r) => (r.id === selectedRegion.id ? { ...r, ...typing, ...change } : r));
       Promise.all(
         touched.map(async (x) => {
           const r0 = Math.max(0, Math.floor((Math.max(top, x.offsetY) - x.offsetY) / x.scale));
@@ -352,7 +360,7 @@ export function Canvas(props: CanvasProps) {
           if (next) renderBand(next);
         });
     },
-    [selectedRegion, letter, sliceIndex, layout, regions, props.path, translated, key],
+    [selectedRegion, letter, sliceIndex, layout, regions, props.path, props.liveEdit, translated, key],
   );
   const live: Live = {
     letter,
@@ -402,7 +410,15 @@ export function Canvas(props: CanvasProps) {
   const viewH = Math.min(1, size.height / scale / layout.height);
 
   return (
-    <div className="canvas">
+    <div
+      className="canvas"
+      onPointerDownCapture={() => {
+        // Text being typed in the inspector is saved before anything on the page starts (a drag
+        // prevents the field from losing focus by itself, and would show the saved text).
+        const active = document.activeElement;
+        if (active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement) active.blur();
+      }}
+    >
       {props.tools}
       <div className={props.tool === "hand" ? "scroller panning" : "scroller"} ref={scroller} onScroll={(e) => setScroll(e.currentTarget.scrollTop)} onWheel={onWheel} onPointerDown={pan}>
         <div className="columns" style={{ padding: MARGIN, gap: GAP }}>

@@ -198,6 +198,8 @@ export function Editor() {
   const [tool, setTool] = useState<Tool>("select");
   const [finding, setFinding] = useState(false);
   const [liveEdit, setLiveEdit] = useState<LiveEdit | null>(null);
+  // Once saved, typed words are the region's own: forget them (they would mask a later change).
+  useEffect(() => setLiveEdit(null), [doc?.revision]);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [brush, setBrush] = useState<BrushSettings>({ mode: "smart", radius: 20, color: "#FFFFFF" });
   const [strokes, setStrokes] = useState<Stroke[]>([]);
