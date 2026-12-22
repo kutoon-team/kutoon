@@ -1,7 +1,7 @@
 // What the whole interface shares: the settings, the engine's status, and where the user is.
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
-import { shell, type EngineStatus, type Settings } from "./api";
+import { exportPrefs, shell, type EngineStatus, type Settings } from "./api";
 
 const GUIDE = new LogicalSize(980, 640);
 const MAIN = new LogicalSize(1280, 820);
@@ -117,6 +117,13 @@ export function AppProvider({ settings: initial, status, children }: { settings:
   useEffect(() => {
     shapeWindow(settings.onboarded);
   }, [settings.onboarded]);
+
+  // Exports anywhere in the app use the user's export settings.
+  useEffect(() => {
+    exportPrefs.format = settings.exportFormat;
+    exportPrefs.quality = settings.exportQuality;
+    exportPrefs.watermark = settings.exportWatermark ?? true;
+  }, [settings.exportFormat, settings.exportQuality, settings.exportWatermark]);
 
   // Appearance: follow the system unless the user picked one.
   useEffect(() => {

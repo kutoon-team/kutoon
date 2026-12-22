@@ -247,3 +247,18 @@ def test_text_is_centred_in_a_box_filled_with_a_gradient() -> None:
     left, right = mask.interval(180, 220, 250)
     assert left < 130 and right > 470, "the whole inside, grey end included"
     assert abs(mask.centroid_x - 300) < 15
+
+
+def test_export_without_the_mark(tmp_path) -> None:
+    import numpy as np
+    from PIL import Image
+
+    from kutoon_engine.strip import build_layout
+    from kutoon_engine.typeset.export import export_chapter
+
+    raw = tmp_path / "作品" / "1화"
+    (raw / ".comic_translate" / "clean").mkdir(parents=True)
+    Image.new("RGB", (400, 600), "white").save(raw / "1.png")
+    Image.new("RGB", (400, 600), "white").save(raw / ".comic_translate" / "clean" / "1.png")
+    _out, files = export_chapter(build_layout(raw), [], ".comic_translate/clean", "zh-Hans", watermark=None)
+    assert (np.asarray(Image.open(files[0]).convert("L")) > 250).all()  # nothing drawn: no regions, no mark

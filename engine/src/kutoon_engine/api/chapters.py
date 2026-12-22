@@ -293,7 +293,7 @@ def chapter_router(service: ChapterService) -> APIRouter:
         """Queue the export: every page with its translations and the product mark, into 译图."""
         try:
             job, output = await run_in_threadpool(
-                service.start_export, body.path, body.format, body.quality, body.fonts
+                service.start_export, body.path, body.format, body.quality, body.fonts, body.watermark
             )
         except JobBusy as exc:
             raise ApiError(409, ErrorCode.BUSY, f"job {exc} is already running for this chapter") from None

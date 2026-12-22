@@ -61,7 +61,7 @@ export function stepsFor(c: ChapterSummary, pass: "detect" | "translate", skipDr
   return steps;
 }
 
-export async function startBatch(items: { path: string; title: string; steps: BatchStep[] }[], onChapterDone?: () => void, format = "jpg", quality = 92) {
+export async function startBatch(items: { path: string; title: string; steps: BatchStep[] }[], onChapterDone?: () => void) {
   if (batch.running) return;
   set({ items: items.map((x) => ({ ...x, state: "queued" })), running: true, cancelled: false });
   for (let i = 0; i < batch.items.length; i++) {
@@ -73,7 +73,7 @@ export async function startBatch(items: { path: string; title: string; steps: Ba
       if (batch.cancelled) break;
       setItem(i, { step, job: null });
       try {
-        const job = step === "export" ? (await api.exportChapter(item.path, format, quality)).job : await post<JobStatus>(`/chapters/${step}`, { path: item.path });
+        const job = step === "export" ? (await api.exportChapter(item.path)).job : await post<JobStatus>(`/chapters/${step}`, { path: item.path });
         const done = await follow(job, (j) => setItem(i, { job: j }));
         if (done.state === "failed") failed = done.error?.message ?? "failed";
       } catch (e) {

@@ -38,6 +38,8 @@ pub struct Settings {
     /// "jpg" | "png" | "webp"
     pub export_format: String,
     pub export_quality: u8,
+    /// Draw the 咕咚汉化 mark on exported pages.
+    pub export_watermark: bool,
     /// Works opened lately (folders), most recent first.
     pub recent: Vec<String>,
     /// Where imported models are copied; "" = the default folder.
@@ -67,6 +69,7 @@ impl Default for Settings {
             tier: String::new(),
             export_format: "jpg".into(),
             export_quality: 92,
+            export_watermark: true,
             recent: Vec::new(),
             models_dir: String::new(),
             sfx_provider: String::new(),

@@ -340,6 +340,9 @@ function General() {
             onChange={(v) => update({ exportFormat: v })}
           />
         </Row>
+        <Row title={t("导出时加水印", "Mark exported pages")} hint={t("每张图底部叠加半透明的「咕咚汉化」；编辑预览里从不显示", "A translucent 咕咚汉化 over the bottom of each page; never in the editor")}>
+          <input type="checkbox" checked={settings.exportWatermark ?? true} onChange={(e) => update({ exportWatermark: e.target.checked })} />
+        </Row>
         <Row title={t("JPG / WebP 质量", "JPG / WebP quality")}>
           <input type="range" min={60} max={100} value={settings.exportQuality} onChange={(e) => update({ exportQuality: Number(e.target.value) })} />
           <span style={{ width: 28 }}>{settings.exportQuality}</span>
@@ -362,7 +365,7 @@ function General() {
 
 function About() {
   const t = useT();
-  const { status } = useApp();
+  const { status, settings } = useApp();
   const [version, setVersion] = useState("");
   useEffect(() => {
     getVersion().then(setVersion);
@@ -389,8 +392,8 @@ function About() {
       </div>
       <h2>{t("导出水印", "Export watermark")}</h2>
       <div className="group">
-        <Row title={t("导出图片底部叠加半透明的「咕咚汉化」", "A translucent 咕咚汉化 over the bottom of exported pages")} hint={t("编辑预览里不显示。授权版可去除（即将推出）。", "Not shown while editing. A licence removes it (coming).")}>
-          <span className="pill">{t("未授权", "Unlicensed")}</span>
+        <Row title={t("导出图片底部叠加半透明的「咕咚汉化」", "A translucent 咕咚汉化 over the bottom of exported pages")} hint={t("在「通用与导出」里可以关掉；以后改为授权后才能关。", "Can be turned off in General & export; later, with a licence only.")}>
+          <span className="pill">{settings.exportWatermark ?? true ? t("开", "On") : t("关", "Off")}</span>
         </Row>
       </div>
     </section>

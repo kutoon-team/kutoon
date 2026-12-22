@@ -71,6 +71,9 @@ export async function renderSlice(path: string, index: number, extra?: { rows?: 
   return response.blob();
 }
 
+/** The export settings, kept in step with the user's settings by the app. */
+export const exportPrefs = { format: "jpg", quality: 92, watermark: true };
+
 export const api = {
   hardware: () => get<HardwareState>("/system/hardware"),
   models: () => get<ModelsState>("/models"),
@@ -81,7 +84,8 @@ export const api = {
   importFonts: (paths: string[]) => post<FontsState>("/fonts/import", { paths }),
   removeFont: (name: string) => post<FontsState>("/fonts/remove", { name }),
   series: (path: string) => post<SeriesState>("/series/chapters", { path }),
-  exportChapter: (path: string, format = "jpg", quality = 92) => post<ExportStarted>("/chapters/export", { path, format, quality }),
+  /** Exports with the user's export settings (format, quality, mark). */
+  exportChapter: (path: string) => post<ExportStarted>("/chapters/export", { path, ...exportPrefs }),
   /** URL of one slice's original or clean image (an <img> source). */
   imageUrl: (path: string, index: number, kind: "original" | "clean" = "original", version = 0) =>
     `${ENGINE}/chapters/image?path=${encodeURIComponent(path)}&index=${index}&kind=${kind}&v=${version}`,
@@ -107,6 +111,7 @@ export interface Settings {
   tier: "" | "high" | "standard" | "light";
   exportFormat: "jpg" | "png" | "webp";
   exportQuality: number;
+  exportWatermark: boolean;
   recent: string[];
   modelsDir: string;
   sfxProvider: "" | "gemini" | "qwen";

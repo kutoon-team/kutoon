@@ -823,6 +823,7 @@ class ExportRequest(ChapterRequest):
     format: Literal["jpg", "png", "webp"] = "jpg"
     quality: int = Field(92, ge=50, le=100, description="JPEG/WebP quality.")
     fonts: LetteringFonts = Field(default_factory=LetteringFonts)
+    watermark: bool = Field(True, description="Draw the 咕咚汉化 mark over the bottom of each page.")
 
 
 class ExportStarted(WireModel):

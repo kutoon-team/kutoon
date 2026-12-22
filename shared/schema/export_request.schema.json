@@ -55,6 +55,12 @@
       "minimum": 50,
       "title": "Quality",
       "type": "integer"
+    },
+    "watermark": {
+      "default": true,
+      "description": "Draw the 咕咚汉化 mark over the bottom of each page.",
+      "title": "Watermark",
+      "type": "boolean"
     }
   },
   "required": [

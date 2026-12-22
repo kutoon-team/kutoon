@@ -86,7 +86,7 @@ function BatchDialog({ chapters, onClose, onChanged, manual }: { chapters: Chapt
             <button
               className="btn primary"
               disabled={!todo.length}
-              onClick={() => startBatch(todo.map((p) => ({ path: p.c.path, title: p.c.title, steps: p.steps })), onChanged, settings.exportFormat, settings.exportQuality)}
+              onClick={() => startBatch(todo.map((p) => ({ path: p.c.path, title: p.c.title, steps: p.steps })), onChanged)}
             >
               {pass === "detect" ? t("开始检测", "Start detecting") : t("开始翻译", "Start translating")}
             </button>
@@ -203,7 +203,7 @@ function BatchDialog({ chapters, onClose, onChanged, manual }: { chapters: Chapt
 function Row({ index, chapter, onChanged, manual }: { index: number; chapter: ChapterSummary; onChanged: () => void; manual: boolean }) {
   const t = useT();
   const toast = useToast();
-  const { openChapter, settings, work } = useApp();
+  const { openChapter, work } = useApp();
   const [exporting, setExporting] = useState<number | null | undefined>(undefined);
   const queued = useBatch().items.find((x) => x.path === chapter.path && (x.state === "running" || x.state === "queued"));
   const at = progressOf(chapter, manual);
@@ -211,7 +211,7 @@ function Row({ index, chapter, onChanged, manual }: { index: number; chapter: Ch
   const exportIt = async () => {
     setExporting(null);
     try {
-      const started = await api.exportChapter(chapter.path, settings.exportFormat, settings.exportQuality);
+      const started = await api.exportChapter(chapter.path);
       const done = await follow(started.job, (j) => setExporting(percent(j)));
       if (done.state === "failed") toast({ text: t(`${chapter.title} 导出失败`, `${chapter.title}: export failed`), detail: done.error?.message, error: true });
       else

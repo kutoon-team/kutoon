@@ -922,7 +922,7 @@ class ChapterService:
         return LetteringState(items=items)
 
     def start_export(
-        self, path: str, image_format: str = "jpg", quality: int = 92, fonts=None
+        self, path: str, image_format: str = "jpg", quality: int = 92, fonts=None, watermark: bool = True
     ) -> tuple[JobStatus, str]:
         """Render every page with its translations into `<series>/译图/<chapter>/` (engine lettering)."""
         from kutoon_engine.typeset.export import ExportError, export_chapter, output_folder
@@ -950,6 +950,7 @@ class ChapterService:
                     image_format=image_format,
                     quality=quality,
                     progress=lambda done, total: ctx.progress("export", done, total),
+                    **({} if watermark else {"watermark": None}),
                 )
             except ExportError as exc:
                 raise JobFailure(ErrorCode.NOT_FOUND, str(exc)) from exc

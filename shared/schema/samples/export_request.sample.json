@@ -6,5 +6,6 @@
     "dialogue": "PingFangSC-Regular",
     "sfx": "STKaitiSC-Black",
     "sfxSoft": "HanziPenSC-W5"
-  }
+  },
+  "watermark": true
 }

@@ -22,6 +22,7 @@ export function installPreview(): boolean {
     tier: "",
     exportFormat: "jpg",
     exportQuality: 92,
+    exportWatermark: true,
     recent: q.get("work") ? [q.get("work")] : [],
     modelsDir: "",
     sfxProvider: "",
