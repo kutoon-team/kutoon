@@ -22,7 +22,16 @@ import certifi
 from PIL import Image
 
 from kutoon_engine.llm.client import LLMRejected, LLMUnavailable
-from kutoon_engine.llm.gemini import ERASE_PROMPT, LOOK_PROMPT, PROMPT, SCENE_WIDTH, SfxAnswer, parse
+from kutoon_engine.llm.gemini import (
+    ERASE_PROMPT,
+    SCENE_WIDTH,
+    SfxAnswer,
+    look_prompt,
+    parse,
+    read_answer,
+    read_prompt,
+    sfx_prompt,
+)
 
 log = logging.getLogger(__name__)
 
@@ -79,12 +88,34 @@ class QwenClient:
 
     # -- sound effects (Qwen3-VL) ------------------------------------------------------------------
 
-    def sfx(self, close_up: Image.Image, scene: Image.Image) -> SfxAnswer:
+    def sfx(self, close_up: Image.Image, scene: Image.Image, language: str = "ko") -> SfxAnswer:
         """Read and translate one sound effect. Raises LLMUnavailable or LLMRejected."""
-        return parse(self._ask(close_up, scene, PROMPT))
+        return parse(self._ask(close_up, scene, sfx_prompt(language)))
 
-    def look(self, close_up: Image.Image, scene: Image.Image) -> SfxAnswer:
-        return parse(self._ask(close_up, scene, LOOK_PROMPT))
+    def look(self, close_up: Image.Image, scene: Image.Image, language: str = "ko") -> SfxAnswer:
+        return parse(self._ask(close_up, scene, look_prompt(language)))
+
+    def read_crop(self, image: Image.Image, language: str = "ko") -> str:
+        """The text of one crop, as written (lines joined by newlines; empty when there is none)."""
+        body = {
+            "model": self.model,
+            "temperature": 0,
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "image_url", "image_url": {"url": _data_uri(image, fmt="PNG")}},
+                        {"type": "text", "text": read_prompt(language)},
+                    ],
+                }
+            ],
+        }
+        data = self._post("/compatible-mode/v1/chat/completions", body)
+        choices = data.get("choices") or []
+        text = ((choices[0].get("message") or {}).get("content") if choices else None) or ""
+        if isinstance(text, list):
+            text = "".join(p.get("text", "") for p in text if isinstance(p, dict))
+        return read_answer(text)
 
     def _ask(self, close_up: Image.Image, scene: Image.Image, prompt: str) -> str:
         body = {

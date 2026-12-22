@@ -10,16 +10,16 @@ The result is only a suggestion; the reviewer accepts or dismisses it in the app
 
 from __future__ import annotations
 
-from kutoon_engine.ocr.text import hangul_count
 from kutoon_engine.schemas import RegionKind
+from kutoon_engine.script import letter_count
 
 MAX_SFX_SYLLABLES = 4
 
 
-def sfx_hint_reason(kind: RegionKind, text: str | None) -> str | None:
+def sfx_hint_reason(kind: RegionKind, text: str | None, language: str = "ko") -> str | None:
     """Why a region may be a sound effect ("short" / "unread"), or None."""
     if kind is RegionKind.TEXT:
-        return "short" if hangul_count(text) <= MAX_SFX_SYLLABLES else None
+        return "short" if letter_count(language, text) <= MAX_SFX_SYLLABLES else None
     if kind is RegionKind.BUBBLE:
         # Short dialogue ("하아…") stays dialogue; only a bubble with nothing readable is suspect
         # (on the sample: stylized "항", "아야—!" detected as bubbles).
@@ -47,8 +47,10 @@ def settle_hints(regions: list, names: set[str], in_dictionary) -> list:
 
 
 def letters(text: str | None) -> str:
-    """Only the Hangul and CJK letters of a text (spaces, dots and marks dropped)."""
-    return "".join(c for c in (text or "") if "\uac00" <= c <= "\ud7a3" or "\u4e00" <= c <= "\u9fff")
+    """Only the Hangul, kana and CJK letters of a text (spaces, dots and marks dropped)."""
+    return "".join(
+        c for c in (text or "") if "\uac00" <= c <= "\ud7a3" or "\u4e00" <= c <= "\u9fff" or "\u3041" <= c <= "\u30fa"
+    )
 
 
 def glossary_names(glossary) -> set[str]:

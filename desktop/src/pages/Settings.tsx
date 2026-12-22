@@ -94,8 +94,8 @@ function Translation() {
       <div className="muted small">{t("密钥保存在系统钥匙串（Windows：凭据管理器），不写入任何文件。改动后引擎会自动重启。", "Keys are kept in the system keychain, never in a file. The engine restarts by itself after a change.")}</div>
       <div className="group">
         <KeyRow name="deepseek-api-key" title="DeepSeek API Key" hint={t("术语提取、内容检查、润色", "Terms, content check, polishing")} required />
-        <KeyRow name="gemini-api-key" title="Gemini API Key" hint={t("拟声词看图翻译、Nano Banana 去字（可选）", "SFX from the picture, Nano Banana cleaning (optional)")} />
-        <KeyRow name="dashscope-api-key" title={t("阿里云百炼 API Key", "Alibaba Model Studio API Key")} hint={t("千问看图翻译拟声词、千问图像编辑去字（可选，国内直连）", "Qwen reads SFX and erases lettering (optional)")} />
+        <KeyRow name="gemini-api-key" title="Gemini API Key" hint={t("拟声词看图翻译、日漫拟声词和手写字识别、Nano Banana 去字（可选）", "SFX from the picture, Japanese SFX and handwriting, Nano Banana cleaning (optional)")} />
+        <KeyRow name="dashscope-api-key" title={t("阿里云百炼 API Key", "Alibaba Model Studio API Key")} hint={t("千问看图翻译拟声词、日漫拟声词和手写字识别、千问图像编辑去字（可选，国内直连）", "Qwen reads SFX and Japanese handwriting, erases lettering (optional)")} />
       </div>
       <div className="group">
         <Row title={t("拟声词看图", "Reading SFX from the picture")} hint={t("「自动」= 有哪个的密钥就用哪个，两个都有时用 Gemini", "Auto: whichever has a key, Gemini first")}>

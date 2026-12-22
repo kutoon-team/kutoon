@@ -368,9 +368,12 @@ def test_the_workflow_is_a_work_setting(tmp_path) -> None:
     assert kept.settings.workflow == "manual" and kept.settings.target_language == "zh-Hant"
 
 
-def test_japanese_is_read_right_to_left_and_translated_by_hand(tmp_path) -> None:
+def test_japanese_is_read_right_to_left_with_ai_or_by_hand(tmp_path, monkeypatch) -> None:
+    from dataclasses import replace
+
     from PIL import Image
 
+    from kutoon_engine import language
     from kutoon_engine.review.geometry import reading_order
     from kutoon_engine.review.service import ChapterService
     from kutoon_engine.runtime.jobs import JobFailure
@@ -385,12 +388,15 @@ def test_japanese_is_read_right_to_left_and_translated_by_hand(tmp_path) -> None
     Image.new("RGB", (40, 60), "white").save(chapter / "1.png")
     service = ChapterService(ModelRegistry())
     state = service.work_state(str(chapter))
-    assert {o.code: o.ai for o in state.sources}["ja"] is False
+    assert {o.code: o.ai for o in state.sources}["ja"] is True
     saved = service.save_work(str(chapter), state.settings.revision, "ja", "zh-Hans", "ai")
-    assert saved.settings.source_language == "ja" and saved.settings.workflow == "manual"
+    assert saved.settings.source_language == "ja" and saved.settings.workflow == "ai"
+
+    # A language the AI steps do not know yet is translated by hand: they refuse it.
+    monkeypatch.setitem(language.SOURCES, "ja", replace(language.SOURCES["ja"], ai=False))
     try:
         service.start_ocr(str(chapter))
     except JobFailure as exc:
         assert "人工翻译" in exc.message
     else:
-        raise AssertionError("OCR must refuse Japanese for now")
+        raise AssertionError("OCR must refuse a language without AI support")

@@ -73,6 +73,57 @@
     }
    }
   },
+  "manga-ocr-base": {
+   "title": "日文文字识别（manga-ocr）",
+   "optional": true,
+   "description": "manga-ocr (ViT + Japanese BERT) for Japanese manga bubbles, vertical text included, read locally with transformers. 13/16 exact on 笑面夜叉 第4话 (2026-12-22), 0.2 s per bubble on the CPU; Apple Vision read nothing from 11 of them.",
+   "license": "Apache-2.0",
+   "source": "https://huggingface.co/kha-white/manga-ocr-base",
+   "files": {
+    "config.json": {
+     "urls": [
+      "https://huggingface.co/kha-white/manga-ocr-base/resolve/aa6573bd10b0d446cbf622e29c3e084914df9741/config.json"
+     ],
+     "sha256": "8c0e395de8fa699daaac21aee33a4ba9bd1309cfbff03147813d2a025f39f349",
+     "size": 77546
+    },
+    "preprocessor_config.json": {
+     "urls": [
+      "https://huggingface.co/kha-white/manga-ocr-base/resolve/aa6573bd10b0d446cbf622e29c3e084914df9741/preprocessor_config.json"
+     ],
+     "sha256": "af4eb4d79cf61b47010fc0bc9352ee967579c417423b4917188d809b7e048948",
+     "size": 228
+    },
+    "pytorch_model.bin": {
+     "urls": [
+      "https://huggingface.co/kha-white/manga-ocr-base/resolve/aa6573bd10b0d446cbf622e29c3e084914df9741/pytorch_model.bin"
+     ],
+     "sha256": "c63e0bb5b3ff798c5991de18a8e0956c7ee6d1563aca6729029815eda6f5c2eb",
+     "size": 444135475
+    },
+    "special_tokens_map.json": {
+     "urls": [
+      "https://huggingface.co/kha-white/manga-ocr-base/resolve/aa6573bd10b0d446cbf622e29c3e084914df9741/special_tokens_map.json"
+     ],
+     "sha256": "303df45a03609e4ead04bc3dc1536d0ab19b5358db685b6f3da123d05ec200e3",
+     "size": 112
+    },
+    "tokenizer_config.json": {
+     "urls": [
+      "https://huggingface.co/kha-white/manga-ocr-base/resolve/aa6573bd10b0d446cbf622e29c3e084914df9741/tokenizer_config.json"
+     ],
+     "sha256": "d775ad1deac162dc56b84e9b8638f95ed8a1f263d0f56f4f40834e26e205e266",
+     "size": 486
+    },
+    "vocab.txt": {
+     "urls": [
+      "https://huggingface.co/kha-white/manga-ocr-base/resolve/aa6573bd10b0d446cbf622e29c3e084914df9741/vocab.txt"
+     ],
+     "sha256": "344fbb6b8bf18c57839e924e2c9365434697e0227fac00b88bb4899b78aa594d",
+     "size": 24072
+    }
+   }
+  },
   "flux2-klein-4b-4bit": {
    "title": "生成式重画（FLUX.2 Klein）",
    "optional": true,

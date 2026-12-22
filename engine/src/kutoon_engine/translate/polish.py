@@ -23,6 +23,7 @@ import numpy as np
 from kutoon_engine.llm import ChatClient
 from kutoon_engine.llm.client import is_reasoning
 from kutoon_engine.schemas import Glossary, RegionKind, ReviewRegion, SfxEntry
+from kutoon_engine.script import language_name, untranslated
 from kutoon_engine.strip.reader import StripReader
 from kutoon_engine.translate import prompts
 from kutoon_engine.translate.draft import glossary_hits
@@ -31,7 +32,6 @@ UNREADABLE_SFX_NOTE = "看图没有读出文字，可能是误检（灯、花纹
 BATCH = 40  # items per DeepSeek call (novel_translate used up to 40 paragraphs)
 CARRY = 6  # polished lines of the previous batch shown for continuity
 
-_HANGUL = re.compile(r"[가-힣]")
 _GENDER_ZH = {"m": "男", "f": "女"}
 
 
@@ -226,6 +226,7 @@ def polish_batch(
     chapter: str = "",
     sfx_lookup: Callable[[str], list[SfxEntry]] | None = None,
     on_items: Callable[[int], None] | None = None,
+    language: str = "ko",
 ) -> dict[str, Polished]:
     """`on_items(n)` reports how many items of this batch have been answered so far (streamed)."""
     items = build_items(regions, numbers, reader, sfx_lookup)
@@ -244,7 +245,9 @@ def polish_batch(
                 # Each answered item carries one "translation" key; the thinking phase emits none.
                 on_items(min(len(items), already + text.count('"translation"')))
 
-        result, _usage = client.chat_json(prompts.POLISH_SYSTEM, message, on_text=progress, **call_params(client.model))
+        result, _usage = client.chat_json(
+            prompts.polish_system(language), message, on_text=progress, **call_params(client.model)
+        )
         answers.update(parse(result, pending))
         if on_items is not None:
             on_items(len(answers))
@@ -260,13 +263,13 @@ def polish_batch(
             continue
         text = _clean(entry.get("translation"))
         meaning = _clean(entry.get("meaning")) or None
-        if _HANGUL.search(text):
-            out[region.id] = Polished(translation=None, note="润色结果仍含韩文")
+        if untranslated(language, text):
+            out[region.id] = Polished(translation=None, note=f"润色结果仍含{language_name(language)}")
             continue
         if is_sfx(region):
             out[region.id] = Polished(
                 translation=text or None,
-                sfx_reading=_clean(entry.get("ko")) or None,
+                sfx_reading=_clean(entry.get(prompts.source_key(language))) or None,
                 sfx_guessed=entry.get("certain") is not True,
                 note=None if text else "润色没有给出拟声词",
                 meaning=meaning,

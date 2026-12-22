@@ -44,7 +44,7 @@ export function WorkSetup({ work, title, onDone }: { work: Work; title: string; 
             </button>
           ))}
         </div>
-        {source === "ja" && <div className="muted small">{t("日漫按从右往左的顺序编号；识别、AI 翻译以后支持，目前由你对照原图翻译。", "Manga is numbered right to left; AI translation comes later, you translate for now.")}</div>}
+        {source === "ja" && <div className="muted small">{t("日漫按从右往左的顺序编号，高气泡自动竖排。AI 识别对白用 manga-ocr（在「设置 → 模型」导入），拟声词和手写字交给 Gemini / 千问。", "Manga is numbered right to left and tall bubbles are lettered vertically. Dialogue is read by manga-ocr (Settings → Models), SFX and handwriting by Gemini / Qwen.")}</div>}
       </div>
       <div className="field">
         <div className="lab">{t("译成", "Into")}</div>

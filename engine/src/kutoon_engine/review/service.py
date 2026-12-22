@@ -26,7 +26,7 @@ from kutoon_engine.inpaint.patch import HISTORY_DIR
 from kutoon_engine.language import SOURCES, convert, convert_any
 from kutoon_engine.llm import ChatClient, LLMRejected, LLMUnavailable, deepseek_client, polish_client
 from kutoon_engine.llm.gemini import SfxAnswer
-from kutoon_engine.llm.online import online_client
+from kutoon_engine.llm.online import OnlineReader, online_client
 from kutoon_engine.ocr import recognize_region, system_recognizer
 from kutoon_engine.ocr.sfx import glossary_names, settle_hints, sfx_hint_reason
 from kutoon_engine.ocr.vision import ENGINE_NAME as OCR_ENGINE
@@ -64,6 +64,7 @@ from kutoon_engine.schemas import (
     WorkSettings,
     WorkSettingsState,
 )
+from kutoon_engine.script import JAPANESE
 from kutoon_engine.sfx import SfxDictionaryStore
 from kutoon_engine.strip import StripReader, build_layout
 from kutoon_engine.translate import draft_region, installed_draft_model
@@ -96,7 +97,6 @@ DETECTOR_MODEL = "ctbd-rtdetr-v2"
 DETECTOR_NORMALIZATION = "imagenet"
 
 
-
 def lettering_defaults(settings: WorkSettings) -> TypesetDefaults:
     """A work's lettering defaults with its writing resolved: unset, manga (Japanese) letters 竖排 in
     tall boxes by itself; other comics horizontally."""
@@ -105,16 +105,41 @@ def lettering_defaults(settings: WorkSettings) -> TypesetDefaults:
         return d
     return d.model_copy(update={"writing": "auto" if settings.source_language == "ja" else "horizontal"})
 
+
 class SfxReader(Protocol):
     def read(self, image: Image.Image) -> str | None: ...
     def close(self) -> None: ...
 
 
-def looks_like_sentence(reading: str | None) -> bool:
+class _Tolerant:
+    """An SFX reader whose failures (a refused crop, the service down) leave that crop unread."""
+
+    def __init__(self, reader) -> None:
+        self.reader = reader
+        self.name = getattr(reader, "name", "online")
+
+    def read(self, image: Image.Image) -> str | None:
+        try:
+            return self.reader.read(image)
+        except (LLMUnavailable, LLMRejected) as exc:
+            log.warning("crop not read online: %s", exc)
+            return None
+
+    def close(self) -> None:
+        self.reader.close()
+
+
+def looks_like_sentence(reading: str | None, language: str = "ko") -> bool:
     """A handwriting reading that is a line of dialogue rather than a sound effect: several words,
-    or five syllables and more ("그러니까 잠도 잘 오고…" next to a bubble, 1_1화 #70)."""
+    or five syllables and more ("그러니까 잠도 잘 오고…" next to a bubble, 1_1화 #70). Japanese
+    SFX repeat a few kana (ドドドドド, ふしゅるるる): a line needs six letters, four different
+    ones, none of them making up more than 40%."""
     if not reading:
         return False
+    if language == "ja":
+        letters = [c for c in reading if JAPANESE.match(c)]
+        most = max((letters.count(c) for c in set(letters)), default=0)
+        return len(letters) >= 6 and len(set(letters)) >= 4 and most <= len(letters) * 0.4
     syllables = sum(1 for ch in reading if "가" <= ch <= "힣")
     return syllables >= 5 or (" " in reading.strip() and syllables >= 3)
 
@@ -359,6 +384,54 @@ class ChapterService:
             server.__exit__(None, None, None)
             log.info("%s: %d crops read by the system OCR instead", MODEL, recognizer.fallbacks)
 
+    def _manga_ocr_installed(self) -> bool:
+        from kutoon_engine.ocr.manga import MODEL
+
+        spec = self.assets.specs.get(MODEL)
+        return spec is not None and spec.supported and self.assets.is_installed(MODEL)
+
+    @contextlib.contextmanager
+    def _source_ocr(self, source, online, ctx: JobContext):
+        """The recognizer for the work's language: Korean as before (PaddleOCR-VL or the system
+        OCR); Japanese with manga-ocr, else Gemini / Qwen."""
+        if source.code != "ja":
+            with self._accurate_ocr(source, self._get_recognizer(source.vision), ctx) as recognizer:
+                yield recognizer
+            return
+        if self._manga_ocr_installed():
+            ctx.progress("ocrModel", 0, 0)
+            yield self._manga_ocr()
+        else:
+            yield OnlineReader(online, source.code)
+
+    def _manga_ocr(self):
+        """manga-ocr, loaded once (its files may be linked from different folders: gathered)."""
+        from kutoon_engine.ocr.manga import MODEL, MangaOcrRecognizer
+
+        with self._detector_lock:
+            key = (MODEL,)
+            if key not in self._recognizers:
+                self._recognizers[key] = MangaOcrRecognizer(self._model_folder(MODEL))
+            return self._recognizers[key]
+
+    def _model_folder(self, model: str) -> Path:
+        """One folder holding all of a model's files (a link folder when they live apart)."""
+        files = [self.assets.path(model, f.name) for f in self.assets.spec(model).files]
+        parents = {p.parent for p in files}
+        if len(parents) == 1:
+            return parents.pop()
+        folder = self.assets.root / ".gathered" / model
+        folder.mkdir(parents=True, exist_ok=True)
+        for source in files:
+            target = folder / source.name
+            if target.is_symlink() or target.exists():
+                target.unlink()
+            try:
+                target.symlink_to(source)
+            except OSError:  # Windows without the right to make links
+                shutil.copyfile(source, target)
+        return folder
+
     def _get_recognizer(self, languages: tuple[str, ...]) -> Recognizer:
         with self._detector_lock:
             if languages not in self._recognizers:
@@ -435,23 +508,43 @@ class ChapterService:
 
         settings = self.settings_for(layout)
         source = SOURCES[settings.source_language]
+        # Japanese: manga-ocr reads the bubbles; Gemini / Qwen read what it cannot (hand-drawn SFX
+        # and handwriting), and everything when it is not installed. Apple Vision cannot read
+        # vertical Japanese (11 of 16 bubbles empty on 笑面夜叉 第4话).
+        online = online_client() if source.code == "ja" else None
+        if online is not None and not online.can_see:
+            online = None
+        if source.code == "ja" and online is None and not self._manga_ocr_installed():
+            raise JobFailure(
+                ErrorCode.NOT_CONFIGURED,
+                "识别日文需要先在「设置 → 模型」导入 manga-ocr，或在设置里填写 Gemini / 阿里云百炼的 API Key",
+            )
 
         def run(ctx: JobContext) -> None:
             reader = StripReader(layout)
             snapshot = self.store.load(layout)
             todo = [r for r in snapshot.regions if r.kind is not RegionKind.SFX and not r.text_edited]
             results: dict[str, tuple[str | None, float | None, str | None]] = {}  # text, confidence, hint
-            with self._accurate_ocr(source, self._get_recognizer(source.vision), ctx) as recognizer:
+            with self._source_ocr(source, online, ctx) as recognizer:
                 for i, region in enumerate(todo, 1):
                     ctx.progress("ocr", i - 1, len(todo))
-                    text, confidence = recognize_region(recognizer, reader, region)
-                    results[region.id] = (text, confidence, sfx_hint_reason(region.kind, text))
+                    try:
+                        text, confidence = recognize_region(recognizer, reader, region)
+                    except (LLMUnavailable, LLMRejected) as exc:
+                        log.warning("region %s not read online: %s", region.id, exc)
+                        text, confidence = None, None
+                    results[region.id] = (text, confidence, sfx_hint_reason(region.kind, text, source.code))
 
             # Hand-drawn SFX: Vision misses them, the handwriting model reads them (as a hint).
             sfx = [
                 r
                 for r in snapshot.regions
-                if r.kind is RegionKind.SFX or (r.id in results and results[r.id][2]) or (r.sfx_hint and r.text_edited)
+                if r.kind is RegionKind.SFX
+                or (r.id in results and results[r.id][2])
+                or (r.sfx_hint and r.text_edited)
+                # Manga: text outside bubbles is hand-lettered (SFX, asides), which manga-ocr turns
+                # into a fluent wrong sentence (ごろん → こうしてるんでしょう…): read online too.
+                or (source.code == "ja" and r.kind is RegionKind.TEXT and r.id in results)
             ]
             # Handwritten lines Vision reads nothing from (dialogue written beside a bubble, 1_1화
             # #70): the handwriting model reads them as their source text.
@@ -459,20 +552,52 @@ class ChapterService:
             blank = [r for r in todo if r.id not in sfx_ids and not (results[r.id][0] or "").strip()]
             readings: dict[str, str | None] = {}
             handwritten: dict[str, str] = {}
-            # The handwriting model reads Hangul only.
-            handwriting = self._handwriting_factory() if (sfx or blank) and source.code == "ko" else None
+            sounds: set[str] = set()  # free text read as a sound effect: suggested as one
+            # The handwriting model reads Hangul only; a Japanese work's are read online.
+            handwriting = None
+            if sfx or blank:
+                if source.code == "ko":
+                    handwriting = self._handwriting_factory()
+                elif online is not None:
+                    handwriting = _Tolerant(OnlineReader(online, source.code))
             if handwriting is not None:
+                # Online reads wait on the network: several crops at once (the local model reads
+                # one at a time anyway).
+                ahead: dict[str, str | None] = {}
+                if isinstance(handwriting, _Tolerant):
+                    with ThreadPoolExecutor(GEMINI_PARALLEL) as pool:
+                        futures = {pool.submit(handwriting.read, sfx_crop(reader, r)): r.id for r in [*sfx, *blank]}
+                        for done, future in enumerate(as_completed(futures), 1):
+                            ahead[futures[future]] = future.result()
+                            ctx.progress("sfxRead", done, len(futures))
+
+                def read(region) -> str | None:
+                    if region.id in ahead:
+                        return ahead[region.id]
+                    return handwriting.read(sfx_crop(reader, region))
+
                 try:
                     for i, region in enumerate(sfx, 1):
                         ctx.progress("sfxRead", i - 1, len(sfx) + len(blank))
-                        reading = handwriting.read(sfx_crop(reader, region))
-                        if region.kind is RegionKind.TEXT and region.id in results and looks_like_sentence(reading):
+                        reading = read(region)
+                        if (
+                            region.kind is RegionKind.TEXT
+                            and region.id in results
+                            and looks_like_sentence(reading, source.code)
+                        ):
                             handwritten[region.id] = reading.strip()  # handwritten dialogue, not an SFX
+                        elif source.code == "ja":
+                            # A vertical SFX comes back one kana per line: one word.
+                            word = "".join((reading or "").split()) or None
+                            readings[region.id] = word
+                            if word and region.kind is RegionKind.TEXT and region.id in results:
+                                handwritten[region.id] = word
+                                sounds.add(region.id)
                         else:
                             readings[region.id] = reading
                     for i, region in enumerate(blank, len(sfx) + 1):
                         ctx.progress("sfxRead", i - 1, len(sfx) + len(blank))
-                        text = handwriting.read(sfx_crop(reader, region))
+                        text = read(region)
                         if text and len(text.strip()) >= 2:
                             handwritten[region.id] = text.strip()
                 finally:
@@ -487,7 +612,7 @@ class ChapterService:
                         text, confidence, reason = results[r.id]
                         if r.id in handwritten:
                             text, confidence = handwritten[r.id], None
-                            reason = sfx_hint_reason(r.kind, text)
+                            reason = "short" if r.id in sounds else sfx_hint_reason(r.kind, text, source.code)
                         r = r.model_copy(
                             update={
                                 "source_text": text,
@@ -504,7 +629,7 @@ class ChapterService:
                 regions = self._settle_hints(layout, regions, source.code)
                 info = OcrInfo(
                     engine=recognizer.name,
-                    language="ko",
+                    language=source.code,
                     ran_at=datetime.now(UTC),
                     sfx_reader=getattr(handwriting, "name", "handwriting") if handwriting is not None else None,
                 )
@@ -555,13 +680,14 @@ class ChapterService:
         if client is None:
             raise JobFailure(ErrorCode.NOT_CONFIGURED, "未设置 DeepSeek API Key（在 App 设置里填写）")
         root, key = series_root(layout.root), chapter_key(layout.root)
+        language = self.settings_for(layout).source_language
 
         def run(ctx: JobContext) -> None:
             ctx.progress("glossary")
             regions = self.store.load(layout).regions
             current = self.glossaries.load(root)
             try:
-                merged, usage = extract_glossary(client, current, regions, key)
+                merged, usage = extract_glossary(client, current, regions, key, language)
             except LLMRejected as exc:
                 raise JobFailure(ErrorCode.UPSTREAM, str(exc)) from None
             except LLMUnavailable as exc:
@@ -585,7 +711,6 @@ class ChapterService:
 
             self.glossaries.update(root, change)
             # New names: a suggested SFX that is one of them is not a sound effect.
-            language = self.settings_for(layout).source_language
             self.store.update(
                 layout, lambda d: d.model_copy(update={"regions": self._settle_hints(layout, d.regions, language)})
             )
@@ -652,6 +777,7 @@ class ChapterService:
         layout = self.layout(path)
         self._ai_gate(layout)
         root, _key = self._translation_gate(layout)
+        language = self.settings_for(layout).source_language
         # Without the local model the dialogue is left to polish (DeepSeek translates it directly);
         # the draft step then only has Gemini read the sound effects.
         local = local_draft_enabled()
@@ -703,12 +829,12 @@ class ChapterService:
             def work(index: int):
                 region = regions[index]
                 previous = [r for r in regions[max(0, index - 3) : index] if r.source_text and not r.sfx_hint]
-                return region, draft_region(client_ref[0], region, previous, glossary)
+                return region, draft_region(client_ref[0], region, previous, glossary, language=language)
 
             def ask_gemini(region):
                 close, scene = gemini_views(reader, region)
                 try:
-                    answer = gemini.sfx(close, scene)
+                    answer = gemini.sfx(close, scene, language)
                     log.info("Gemini SFX %s: %s", region.id, answer.full.replace("\n", " ")[:300])
                     # "Not lettering" is not trusted: it also said so of a faint 두근 and of the
                     # small SFX the user had to report as missed (1화 #58, #115). Left as before.
@@ -850,6 +976,7 @@ class ChapterService:
                     chapter,
                     sfx_lookup,
                     on_items=lambda n: report(index, n),
+                    language=settings.source_language,
                 )
 
             with ThreadPoolExecutor(parallel) as pool:
@@ -1231,6 +1358,7 @@ class ChapterService:
         translations are left as they are."""
         layout = self.layout(path)
         self._ai_gate(layout)
+        language = self.settings_for(layout).source_language
         gemini = self._seeing()
         if gemini is None:
             raise JobFailure(
@@ -1257,7 +1385,7 @@ class ChapterService:
             def ask(region):
                 close, scene = gemini_views(reader, region)
                 try:
-                    answer = gemini.look(close, scene)
+                    answer = gemini.look(close, scene, language)
                     log.info("Gemini look %s: %s", region.id, answer.full.replace("\n", " ")[:200])
                     return region.id, answer
                 except (LLMUnavailable, LLMRejected) as exc:

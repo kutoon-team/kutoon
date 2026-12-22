@@ -78,7 +78,7 @@ class FakeGemini:
         self.sizes: list[tuple[tuple[int, int], tuple[int, int]]] = []
         self.failing_width, self.artwork_width = failing_width, artwork_width
 
-    def sfx(self, close_up, scene):
+    def sfx(self, close_up, scene, language="ko"):
         self.sizes.append((close_up.size, scene.size))
         if close_up.width == self.failing_width:
             raise LLMUnavailable("quota")
@@ -86,7 +86,7 @@ class FakeGemini:
             return parse("韩文：无\n含义：这是一盏灯\n译文：无")
         return parse(ANSWER)
 
-    def look(self, close_up, scene):
+    def look(self, close_up, scene, language="ko"):
         self.sizes.append((close_up.size, scene.size))
         return parse("排列：斜排\n字体：sign-pen（最像）")
 

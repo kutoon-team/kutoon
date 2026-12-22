@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 from kutoon_engine.llm import ChatClient, LLMUnavailable
 from kutoon_engine.schemas import Gender, Glossary, GlossaryCharacter, RegionKind, ReviewRegion
+from kutoon_engine.script import untranslated
 from kutoon_engine.translate import prompts
 
 #: Draft models (Settings → 可选组件), best first: Q8 for the high tier, Q4 for the standard one.
@@ -23,7 +24,6 @@ SAMPLING = {"temperature": 0.7, "top_p": 0.6, "top_k": 20, "repetition_penalty":
 CONTEXT_REGIONS = 3
 MIN_ALIAS_LEN = 2  # a one-syllable alias would match inside unrelated words
 
-_HANGUL = re.compile(r"[가-힣]")
 _PREFIX = re.compile(r"^\s*(?:译文|翻译|译|中文|Translation)\s*[:：]\s*")
 _SAME_CHAR_RUN = re.compile(r"(.)\1{19,}")
 _GENDER_ZH = {Gender.MALE: "男", Gender.FEMALE: "女"}
@@ -78,7 +78,7 @@ def glossary_hits(glossary: Glossary, text: str) -> Hits:
     return Hits(terms=[(ko, zh, common) for ko, (zh, common) in ordered], people=people)
 
 
-def build_prompt(region: ReviewRegion, previous: list[ReviewRegion], glossary: Glossary) -> str:
+def build_prompt(region: ReviewRegion, previous: list[ReviewRegion], glossary: Glossary, language: str = "ko") -> str:
     text = (region.source_text or "").strip()
     hits = glossary_hits(glossary, text + "\n" + "\n".join(p.source_text or "" for p in previous))
     parts: list[str] = []
@@ -99,9 +99,9 @@ def build_prompt(region: ReviewRegion, previous: list[ReviewRegion], glossary: G
             context.append(f"前文（{_KIND_LABEL[p.kind]}）：" + p.source_text.replace("\n", " "))
     if context:
         parts.append(prompts.CONTEXT.format(context="\n".join(context)))
-        parts.append(prompts.INSTRUCTION_WITH_CONTEXT.format(style=prompts.STYLE, text=text))
+        parts.append(prompts.INSTRUCTION_WITH_CONTEXT.format(style=prompts.style(language), text=text))
     else:
-        parts.append(prompts.INSTRUCTION.format(style=prompts.STYLE, text=text))
+        parts.append(prompts.INSTRUCTION.format(style=prompts.style(language), text=text))
     return "\n\n".join(parts)
 
 
@@ -113,12 +113,12 @@ def clean_output(text: str) -> str:
     return "\n".join(line.strip() for line in text.splitlines() if line.strip())
 
 
-def problem(draft: str) -> str | None:
+def problem(draft: str, language: str = "ko") -> str | None:
     """Why a draft must be retried, or None if it is acceptable."""
     if not draft:
         return "empty"
-    if _HANGUL.search(draft):
-        return "untranslated Korean"
+    if untranslated(language, draft):
+        return "untranslated " + {"ja": "Japanese"}.get(language, "Korean")
     if _SAME_CHAR_RUN.search(draft):
         return "repetition"
     pieces = [p for p in re.split(r"[\s，。！？…,.!?]+", draft) if len(p) >= 2]
@@ -135,9 +135,14 @@ class DraftResult:
 
 
 def draft_region(
-    client: ChatClient, region: ReviewRegion, previous: list[ReviewRegion], glossary: Glossary, retries: int = 3
+    client: ChatClient,
+    region: ReviewRegion,
+    previous: list[ReviewRegion],
+    glossary: Glossary,
+    retries: int = 3,
+    language: str = "ko",
 ) -> DraftResult:
-    prompt = build_prompt(region, previous, glossary)
+    prompt = build_prompt(region, previous, glossary, language)
     lines = max(1, (region.source_text or "").count("\n") + 1)
     reason = None
     for attempt in range(1, retries + 1):
@@ -152,7 +157,7 @@ def draft_region(
             reason = str(exc)
             continue
         draft = clean_output(raw)
-        reason = problem(draft)
+        reason = problem(draft, language)
         if reason is None:
             return DraftResult(text=draft, attempts=attempt)
     return DraftResult(text=None, attempts=retries, error=reason)

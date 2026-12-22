@@ -99,6 +99,16 @@ def core(text: str) -> str:
     return _PUNCT.sub("", text or "")
 
 
+def key(language: str, text: str) -> str:
+    """What two spellings of one SFX share: its letters (`core`); in Japanese also the same in
+    hiragana and katakana (どきどき = ドキドキ) and without a final small tsu or long mark (ドンッ)."""
+    letters = core(text)
+    if language != "ja":
+        return letters
+    letters = "".join(chr(ord(c) + 0x60) if "ぁ" <= c <= "ゖ" else c for c in letters)
+    return letters.rstrip("ッー") or letters
+
+
 def builtin_entries(language: str) -> list[SfxEntry]:
     try:
         raw = resources.files(__package__).joinpath(f"{language}.tsv").read_text(encoding="utf-8")
@@ -189,12 +199,12 @@ class SfxDictionaryStore:
         """ko -> its renderings (the user's most recent first), ignoring trailing dots and marks."""
         table: dict[str, list[SfxEntry]] = {}
         for e in self.state(language).entries:
-            table.setdefault(core(e.ko), []).append(e)
-        return lambda text: table.get(core(text), [])
+            table.setdefault(key(language, e.ko), []).append(e)
+        return lambda text: table.get(key(language, text), [])
 
     def snap(self, language: str, reading: str | None) -> str | None:
         """The dictionary spelling closest to `reading` when it is clearly the one meant."""
-        if not reading:
+        if not reading or language != "ko":  # spelling distance is measured on Hangul letters
             return reading
         letters = core(reading)
         entries = self.state(language).entries

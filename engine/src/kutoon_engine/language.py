@@ -26,7 +26,7 @@ class Language:
 SOURCES: dict[str, Language] = {
     "ko": Language("ko", "韩语", True, ("ko-KR",)),
     # Japanese manga: read right to left; translated by hand for now (the AI steps come with M7).
-    "ja": Language("ja", "日语", True, ("ja-JP",), ai=False),
+    "ja": Language("ja", "日语", True, ("ja-JP",)),
     "en": Language("en", "英语", False, ("en-US",)),
 }
 

@@ -31,6 +31,8 @@ dependencies = [
     "winrt-Windows.Foundation.Collections>=3.2; sys_platform == 'win32'",
     # The text segmentation model (TorchScript); on macOS it comes with mflux.
     "torch>=2.6; sys_platform == 'win32'",
+    # manga-ocr (Japanese bubbles); on macOS transformers comes with mflux.
+    "transformers>=5.0; sys_platform == 'win32'",
     "uvicorn[standard]>=0.54.0",
     "skia-python>=144.1",
     "jieba>=0.42.1",

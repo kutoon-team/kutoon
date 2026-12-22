@@ -7,11 +7,10 @@ report only what is new, JSON out), adapted to Korean webtoons translated into C
 from __future__ import annotations
 
 import json
-import re
 import uuid
 from datetime import UTC, datetime
 
-from kutoon_engine.glossary.prompts import SYSTEM
+from kutoon_engine.glossary.prompts import system
 from kutoon_engine.llm import ChatClient
 from kutoon_engine.schemas import (
     ChapterCheck,
@@ -26,6 +25,8 @@ from kutoon_engine.schemas import (
     ReviewRegion,
     TermType,
 )
+from kutoon_engine.script import letters_of
+from kutoon_engine.translate.prompts import source_key
 
 # Forms of address and kinship/job titles are not names: attached as an alias they would turn
 # every 오빠 / 사장님 in the series into one person (novel_translate's 嫂子 incident).
@@ -70,22 +71,31 @@ GENERIC_ADDRESSES = {
 
 _KIND_LABEL = {RegionKind.BUBBLE: "对白", RegionKind.TEXT: "文字", RegionKind.SFX: "拟声"}
 _GENDER = {"男": Gender.MALE, "女": Gender.FEMALE}
-_HANGUL = re.compile(r"[가-힣]")
 
 
-def chapter_lines(regions: list[ReviewRegion]) -> list[str]:
+def _rekey(value, old: str, new: str):
+    """`value` with every `old` key renamed `new` (the Japanese prompt says "ja" where the
+    glossary stores a source spelling as "ko")."""
+    if isinstance(value, dict):
+        return {(new if k == old else k): _rekey(v, old, new) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_rekey(v, old, new) for v in value]
+    return value
+
+
+def chapter_lines(regions: list[ReviewRegion], language: str = "ko") -> list[str]:
     """Numbered source lines in reading order (sound effects carry no names and are left out; a
     suggested one may be a name, as a caller's on a phone screen, so it is kept)."""
     lines = []
     for number, region in enumerate(regions, 1):
         text = (region.source_text or "").strip()
-        if not text or region.kind is RegionKind.SFX or not _HANGUL.search(text):
+        if not text or region.kind is RegionKind.SFX or not letters_of(language).search(text):
             continue
         lines.append(f"[{number}]（{_KIND_LABEL[region.kind]}）" + text.replace("\n", " "))
     return lines
 
 
-def known_tables(glossary: Glossary) -> str:
+def known_tables(glossary: Glossary, language: str = "ko") -> str:
     by_id = {c.id: c for c in glossary.characters}
     people = [
         {
@@ -103,12 +113,13 @@ def known_tables(glossary: Glossary) -> str:
         for a in glossary.addresses
         if a.from_id in by_id and a.to_id in by_id
     ]
-    dump = lambda v: json.dumps(v, ensure_ascii=False)  # noqa: E731
+    key = source_key(language)
+    dump = lambda v: json.dumps(_rekey(v, "ko", key), ensure_ascii=False)  # noqa: E731
     return f"【已知人物】{dump(people)}\n【已知术语】{dump(terms)}\n【已知称呼】{dump(addresses)}"
 
 
-def build_user_message(glossary: Glossary, regions: list[ReviewRegion]) -> str:
-    return known_tables(glossary) + "\n\n【本话原文】\n" + "\n".join(chapter_lines(regions))
+def build_user_message(glossary: Glossary, regions: list[ReviewRegion], language: str = "ko") -> str:
+    return known_tables(glossary, language) + "\n\n【本话原文】\n" + "\n".join(chapter_lines(regions, language))
 
 
 def _new_id(prefix: str) -> str:
@@ -211,6 +222,11 @@ def merge(glossary: Glossary, result: dict, chapter: str) -> Glossary:
     return g
 
 
-def extract(client: ChatClient, glossary: Glossary, regions: list[ReviewRegion], chapter: str) -> tuple[Glossary, dict]:
-    result, usage = client.chat_json(SYSTEM, build_user_message(glossary, regions), temperature=0.1, total=300)
+def extract(
+    client: ChatClient, glossary: Glossary, regions: list[ReviewRegion], chapter: str, language: str = "ko"
+) -> tuple[Glossary, dict]:
+    message = build_user_message(glossary, regions, language)
+    result, usage = client.chat_json(system(language), message, temperature=0.1, total=300)
+    if source_key(language) != "ko":
+        result = _rekey(result, source_key(language), "ko")
     return merge(glossary, result, chapter), usage

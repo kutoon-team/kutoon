@@ -99,6 +99,29 @@ GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta"
 SCENE_WIDTH = 700  # px: the scene is context, the close-up carries the detail
 RETRIES = 3
 
+#: Where the comic comes from and what its lettering is written in, by the work's language.
+_ORIGIN = {"ko": ("一部韩国条漫", "韩文"), "ja": ("一部日本漫画", "日文")}
+
+
+def sfx_prompt(language: str = "ko") -> str:
+    comic, script = _ORIGIN.get(language, _ORIGIN["ko"])
+    return PROMPT.replace("一部韩国条漫", comic).replace("韩文", script)
+
+
+def look_prompt(language: str = "ko") -> str:
+    return LOOK_PROMPT.replace("一部韩国条漫", _ORIGIN.get(language, _ORIGIN["ko"])[0])
+
+
+def read_prompt(language: str = "ko") -> str:
+    """Plain reading of a crop (dialogue, handwriting, an SFX): the text only, as written."""
+    comic, script = _ORIGIN.get(language, _ORIGIN["ko"])
+    vertical = "（可能是竖排，从右往左读）" if language == "ja" else ""
+    return (
+        f"这是{comic}里的一个气泡、一段文字或一个手写拟声词{vertical}。按阅读顺序逐字抄出图中的{script}原文，"
+        "每列（或每行）一行；不要翻译，不要解释，不要抄注音假名（汉字旁的小字）。图里没有文字就只输出：无"
+    )
+
+
 PROMPT = (
     "图1是一部韩国条漫里一个韩文拟声词或拟态词的特写，图2是它所在的画面。"
     "请先认出图1里写的韩文是什么（看不清就说明你的判断依据），说明它在这个画面里表示什么声音、动作或情绪，"
@@ -158,7 +181,7 @@ def parse(text: str) -> SfxAnswer:
         translation = _ASIDE.sub("", translation).strip().strip("*「」\"'“”").strip() or None
     if translation in NOT_TEXT:
         translation = None
-    reading = _line(text, "韩文")
+    reading = _line(text, "韩文") or _line(text, "日文")
     if reading is not None:
         reading = _ASIDE.sub("", reading).strip() or None
         if reading in NOT_TEXT:
@@ -167,6 +190,12 @@ def parse(text: str) -> SfxAnswer:
     hits = sorted((arranged.find(word), d) for word, d in _DIRECTIONS if word in arranged)
     direction = hits[0][1] if hits else None
     return SfxAnswer(reading, _line(text, "含义"), translation, text.strip(), direction, _style(text))
+
+
+def read_answer(text: str) -> str:
+    """A reading answer as text: code fences and a "nothing here" answer dropped."""
+    text = text.strip().strip("`").strip()
+    return "" if text in NOT_TEXT else text
 
 
 def _style(text: str) -> str | None:
@@ -185,10 +214,30 @@ class GeminiClient:
         self.image_model = os.environ.get(GEMINI_IMAGE_MODEL_ENV, "").strip() or GEMINI_IMAGE_MODEL
         self._ssl = ssl.create_default_context(cafile=certifi.where())
 
-    def sfx(self, close_up: Image.Image, scene: Image.Image) -> SfxAnswer:
+    def sfx(self, close_up: Image.Image, scene: Image.Image, language: str = "ko") -> SfxAnswer:
         """Read and translate one sound effect. Raises LLMUnavailable (retry later, or another
         model) or LLMRejected (the request itself is wrong: key, quota)."""
-        return parse(self._ask([close_up, scene], PROMPT))
+        return parse(self._ask([close_up, scene], sfx_prompt(language)))
+
+    def read_crop(self, image: Image.Image, language: str = "ko") -> str:
+        """The text of one crop, as written (lines joined by newlines; empty when there is none)."""
+        buf = io.BytesIO()
+        image.convert("RGB").save(buf, format="PNG")
+        body = {
+            "contents": [
+                {
+                    "role": "user",
+                    "parts": [
+                        {"inline_data": {"mime_type": "image/png", "data": base64.b64encode(buf.getvalue()).decode()}},
+                        {"text": read_prompt(language)},
+                    ],
+                }
+            ],
+            "generationConfig": {"temperature": 0},
+        }
+        data = self._post(f"/models/{self.model}:generateContent", body)
+        parts = (((data.get("candidates") or [{}])[0]).get("content") or {}).get("parts") or []
+        return read_answer("".join(p.get("text", "") for p in parts if not p.get("thought")))
 
     def _ask(self, images: list[Image.Image], prompt: str) -> str:
         close_up, scene = images
@@ -219,9 +268,9 @@ class GeminiClient:
             raise LLMUnavailable(f"Gemini 没有回答（{candidate.get('finishReason', 'empty')}）")
         return text
 
-    def look(self, close_up: Image.Image, scene: Image.Image) -> SfxAnswer:
+    def look(self, close_up: Image.Image, scene: Image.Image, language: str = "ko") -> SfxAnswer:
         """How an already translated SFX is drawn: arrangement and closest art style only."""
-        return parse(self._ask([close_up, scene], LOOK_PROMPT))
+        return parse(self._ask([close_up, scene], look_prompt(language)))
 
     def erase_text(self, image: Image.Image, model: str | None = None, prompt: str | None = None) -> Image.Image:
         """The image with its lettering removed by the image model (Nano Banana), at the model's

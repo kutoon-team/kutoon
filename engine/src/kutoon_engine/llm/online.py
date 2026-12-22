@@ -38,15 +38,21 @@ class OnlineClient:
     def can_erase(self) -> bool:
         return self.image is not None
 
-    def sfx(self, close_up: Image.Image, scene: Image.Image) -> SfxAnswer:
+    def sfx(self, close_up: Image.Image, scene: Image.Image, language: str = "ko") -> SfxAnswer:
         if self.vision is None:
             raise LLMRejected("没有可用的看图服务：请在 App 设置里填写 Gemini 或阿里云百炼的 API Key")
-        return self.vision.sfx(close_up, scene)
+        return self.vision.sfx(close_up, scene, language)
 
-    def look(self, close_up: Image.Image, scene: Image.Image) -> SfxAnswer:
+    def look(self, close_up: Image.Image, scene: Image.Image, language: str = "ko") -> SfxAnswer:
         if self.vision is None:
             raise LLMRejected("没有可用的看图服务：请在 App 设置里填写 Gemini 或阿里云百炼的 API Key")
-        return self.vision.look(close_up, scene)
+        return self.vision.look(close_up, scene, language)
+
+    def read_crop(self, image: Image.Image, language: str = "ko") -> str:
+        """One crop's text read from the picture (handwriting, SFX, or what the local OCR missed)."""
+        if self.vision is None:
+            raise LLMRejected("没有可用的看图服务：请在 App 设置里填写 Gemini 或阿里云百炼的 API Key")
+        return self.vision.read_crop(image, language)
 
     def erase_text(self, image: Image.Image, model: str | None = None, prompt: str | None = None) -> Image.Image:
         if self.image is None:
@@ -71,3 +77,29 @@ def online_client() -> OnlineClient | None:
     if vision is None and image is None:
         return None
     return OnlineClient(vision, vision_name, image, image_name)
+
+
+class OnlineReader:
+    """Gemini / Qwen reading crops: the OCR of what the local models cannot read (a Japanese work's
+    hand-drawn SFX and handwriting; its dialogue too when manga-ocr is not installed). Used as the
+    OCR job's recognizer (`reads_plain`) and as its SFX reader."""
+
+    reads_plain = True
+    CONFIDENCE = 0.9  # no confidence given: as reliable as a local read
+
+    def __init__(self, client: OnlineClient, language: str) -> None:
+        self.client, self.language = client, language
+        self.name = client.vision_name or "online"
+
+    def read(self, image: Image.Image) -> str | None:
+        return self.client.read_crop(image, self.language).strip() or None
+
+    def recognize(self, image: Image.Image) -> list:
+        from kutoon_engine.ocr.text import OcrLine
+
+        text = self.read(image) or ""
+        lines = [line for line in text.splitlines() if line.strip()]
+        return [OcrLine(line, self.CONFIDENCE, i / 10, 0.0) for i, line in enumerate(lines)]  # in reading order
+
+    def close(self) -> None:
+        pass

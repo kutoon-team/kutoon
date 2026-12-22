@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 
 HANGUL = re.compile(r"[가-힣]")
-_MEANINGFUL = re.compile(r"[가-힣ㄱ-ㆎA-Za-z0-9]")
+_MEANINGFUL = re.compile(r"[가-힣ㄱ-ㆎA-Za-z0-9ぁ-ゖァ-ヺ一-鿿々]")
 # Runs of dots / bullets / middle dots (Vision reads webtoon ellipses as "• • •", "..", "…..").
 _DOTS = re.compile(r"(?:\s*[.•·∙‥…]){2,}")
 # Windows OCR reads a webtoon ellipsis as one bullet ("후으•"); a bullet is never dialogue.
