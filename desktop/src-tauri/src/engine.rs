@@ -228,6 +228,19 @@ impl EngineManager {
 
     /// Forwards one interface request to the engine (`engine://localhost/<path>`).
     pub async fn proxy(&self, request: tauri::http::Request<Vec<u8>>) -> tauri::http::Response<Vec<u8>> {
+        // On Windows the scheme is http://engine.localhost, another origin than the page: WebView2
+        // sends a CORS preflight before every JSON POST. Answered here (the engine has no CORS and
+        // would refuse it with 405, failing every request); macOS's engine:// never preflights.
+        if request.method() == tauri::http::Method::OPTIONS {
+            return tauri::http::Response::builder()
+                .status(204)
+                .header("access-control-allow-origin", "*")
+                .header("access-control-allow-methods", "GET, POST, OPTIONS")
+                .header("access-control-allow-headers", "content-type")
+                .header("access-control-max-age", "86400")
+                .body(Vec::new())
+                .unwrap();
+        }
         let port = match self.running.lock().await.as_ref() {
             Some(r) => r.port,
             None => return error_response(503, "引擎没有运行"),

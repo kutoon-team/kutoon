@@ -95,27 +95,30 @@ export function Modal({
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
-  onClose: () => void;
+  /** Omitted: the dialog cannot be dismissed (a decision is required). */
+  onClose?: () => void;
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
 }) {
   useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose?.();
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [onClose]);
   return (
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
       <div className={wide ? "modal wide" : "modal"} role="dialog">
         <div className="modal-head">
           <div className="grow">
             <h2>{title}</h2>
             {subtitle && <div className="muted small">{subtitle}</div>}
           </div>
-          <button className="btn ghost icon" onClick={onClose}>
-            <Icon name="close" />
-          </button>
+          {onClose && (
+            <button className="btn ghost icon" onClick={onClose}>
+              <Icon name="close" />
+            </button>
+          )}
         </div>
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-foot">{footer}</div>}

@@ -11,6 +11,10 @@ import type { ComponentInfo, ModelsState } from "./contract/models_state";
 import type { SeriesState } from "./contract/series_state";
 
 export const WINDOWS = navigator.userAgent.includes("Windows");
+
+/** Shortcut labels written the Mac way (⌘ ⇧ ⌥), as this system names the keys. */
+export const keys = (label: string): string =>
+  WINDOWS ? label.replace(/⇧⌘/g, "Ctrl+Shift+").replace(/⌘/g, "Ctrl+").replace(/⇧/g, "Shift+").replace(/⌥/g, "Alt+") : label;
 export const ENGINE: string =
   (import.meta.env.DEV ? (window as unknown as { __KUTOON_ENGINE__?: string }).__KUTOON_ENGINE__ : undefined) ??
   (WINDOWS ? "http://engine.localhost" : "engine://localhost");

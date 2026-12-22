@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { post } from "../api";
+import { keys, post } from "../api";
 import type { JobStatus } from "../contract/job_status";
 import { applyStrokes, BrushBar, BrushLayer, type BrushSettings, type Stroke } from "../editor/Brush";
 import { Canvas, type LiveEdit, type Tool, type View } from "../editor/Canvas";
@@ -408,7 +408,7 @@ export function Editor() {
           <button className="btn primary" disabled={!!chapter.running || blocked || !layout} onClick={() => run(now)}>
             <Icon name={steps[now] === "export" || now >= steps.length ? "download" : steps[now] === "review" ? "check" : "play"} />
             {blocked ? t("不可翻译", "Blocked") : primaryLabel(steps[now], t)}
-            <span className="kbd">⌘↩</span>
+            <span className="kbd">{keys("⌘↩")}</span>
           </button>
           <div className="sep" />
           <div className="seg">
@@ -422,10 +422,10 @@ export function Editor() {
           <span className="muted small nowrap">
             {t("按住", "Hold")} <span className="kbd">{t("空格", "Space")}</span> {t("看原图", "for the original")}
           </span>
-          <button className="btn ghost icon" title={t("撤销 ⌘Z", "Undo ⌘Z")} disabled={!chapter.canUndo} onClick={chapter.undo}>
+          <button className="btn ghost icon" title={keys(t("撤销 ⌘Z", "Undo ⌘Z"))} disabled={!chapter.canUndo} onClick={chapter.undo}>
             <Icon name="undo" />
           </button>
-          <button className="btn ghost icon" title={t("重做 ⇧⌘Z", "Redo ⇧⌘Z")} disabled={!chapter.canRedo} onClick={chapter.redo}>
+          <button className="btn ghost icon" title={keys(t("重做 ⇧⌘Z", "Redo ⇧⌘Z"))} disabled={!chapter.canRedo} onClick={chapter.redo}>
             <Icon name="redo" />
           </button>
           <button className="btn" disabled={!doc?.detection} onClick={() => setFinding(true)}>

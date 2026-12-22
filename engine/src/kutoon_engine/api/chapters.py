@@ -311,6 +311,12 @@ def chapter_router(service: ChapterService) -> APIRouter:
         except JobFailure as exc:
             raise ApiError(409, exc.code, exc.message) from None
 
+    @router.post("/chapters/job", response_model=JobStatus | None, response_model_by_alias=True)
+    async def chapter_job(body: ChapterRequest) -> JobStatus | None:
+        """The job running on this chapter, if any: the editor follows it again when reopened."""
+        layout = await run_in_threadpool(service.layout, body.path)
+        return service.jobs.active(layout.root)
+
     @router.get("/jobs/{job_id}", response_model=JobStatus, response_model_by_alias=True)
     def job(job_id: str) -> JobStatus:
         status = service.jobs.get(job_id)

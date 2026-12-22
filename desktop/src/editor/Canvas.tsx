@@ -224,7 +224,9 @@ export function Canvas(props: CanvasProps) {
   const [scroll, setScroll] = useState(0);
   const columns = views.length;
   // Fit the width, but no wider than a comfortable reading column.
-  const fit = Math.max(0.05, Math.min(MAX_COLUMN, (size.width - 2 * MARGIN - (columns - 1) * GAP) / columns) / layout.width);
+  // 2 px to spare: a fit to the exact pixel overflows by a fraction on a scaled display, and
+  // Windows then shows a horizontal scroll bar (macOS hides it).
+  const fit = Math.max(0.05, Math.min(MAX_COLUMN, (size.width - 2 * MARGIN - (columns - 1) * GAP - 2) / columns) / layout.width);
   const scale = zoom === "fit" ? Math.min(fit, 1) : zoom;
 
   useLayoutEffect(() => {

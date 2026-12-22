@@ -242,6 +242,22 @@ export function useChapter(path: string) {
     [path, runJob, loadSummary],
   );
 
+  // A job started before this chapter was (re)opened (left the editor, or the page reloaded): show
+  // it running again, and reload when it ends, instead of offering to start it a second time.
+  useEffect(() => {
+    let alive = true;
+    post<JobStatus | null>("/chapters/job", { path })
+      .then((job) => {
+        if (!alive || !job) return;
+        const step = (STEPS as string[]).includes(job.kind) ? (job.kind as Step) : "other";
+        runJob(step, async () => job);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [path]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return {
     path,
     state,

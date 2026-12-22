@@ -2,7 +2,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { open } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useEffect, useState, type ReactNode } from "react";
-import { api, shell, WINDOWS, type EngineError, type Settings } from "../api";
+import { keys, api, shell, WINDOWS, type EngineError, type Settings } from "../api";
 import type { FontsState } from "../contract/fonts_state";
 import type { HardwareState } from "../contract/hardware_state";
 import { useT } from "../i18n";
@@ -297,7 +297,7 @@ function General() {
   const { settings, update, go } = useApp();
   const { state: license } = useLicense();
   const free = !!license?.watermarkFree;
-  const keys: [string, string][] = [
+  const shortcuts: [string, string][] = [
     [t("下一步", "Next step"), "⌘↩"],
     [t("上一个 / 下一个区域", "Previous / next region"), "↑ ↓"],
     [t("改类型", "Change kind"), "1 / 2 / 3"],
@@ -305,7 +305,6 @@ function General() {
     [t("撤销 / 重做", "Undo / redo"), "⌘Z / ⇧⌘Z"],
     [t("查找替换", "Find & replace"), "⌘F"],
   ];
-  const mod = WINDOWS ? "Ctrl+" : "⌘";
   return (
     <section>
       <h2>{t("通用", "General")}</h2>
@@ -368,7 +367,7 @@ function General() {
       <div className="group">
         <div className="gr">
           <div className="kv" style={{ gridTemplateColumns: "180px 1fr" }}>
-            {keys.map(([k, v]) => [<span key={k}>{k}</span>, <span key={k + "v"}>{v.replace(/⌘/g, mod)}</span>])}
+            {shortcuts.map(([k, v]) => [<span key={k}>{k}</span>, <span key={k + "v"}>{keys(v)}</span>])}
           </div>
         </div>
       </div>

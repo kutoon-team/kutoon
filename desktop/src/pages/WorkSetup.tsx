@@ -28,7 +28,6 @@ export function WorkSetup({ work, title, onDone }: { work: Work; title: string; 
     <Modal
       title={t(`先设定这部作品：${title}`, `Set up this work: ${title}`)}
       subtitle={t("设定好之后才开始检测和翻译；以后可以在「术语 → 语言」里改。", "Detection and translation start once this is set; it can be changed later.")}
-      onClose={() => undefined}
       footer={
         <button className="btn primary" disabled={busy} onClick={save}>
           {t("确定，开始", "Start")}

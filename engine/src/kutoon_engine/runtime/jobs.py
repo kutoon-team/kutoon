@@ -98,6 +98,14 @@ class JobManager:
             job.version += 1
             job.changed.notify_all()
 
+    def active(self, path: str) -> JobStatus | None:
+        """The job queued or running for `path` (a chapter), if any."""
+        with self._lock:
+            for job in self._jobs.values():
+                if job.status.path == path and job.status.state in (JobState.QUEUED, JobState.RUNNING):
+                    return job.status
+        return None
+
     def get(self, job_id: str) -> JobStatus | None:
         job = self._jobs.get(job_id)
         return job.status if job else None

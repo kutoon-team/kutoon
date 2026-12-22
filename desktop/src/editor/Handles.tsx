@@ -4,6 +4,7 @@
 //    double-click: level). The page re-renders as you drag; the release is one undoable edit.
 //  - BoxEditor (原图/去字, review): move, resize, turn or distort the region's box.
 //  - BoxDrawer: draw a new box.
+import { keys } from "../api";
 import { useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import type { LetteringBox } from "../contract/lettering_state";
 import { useT } from "../i18n";
@@ -163,7 +164,7 @@ export function TextLayer({
         const turn = b.vertical ? deg + 90 : deg;
         return <i key={side} className="tl-side" style={{ left: p.left, top: p.top, transform: `translate(-50%, -50%) rotate(${turn}deg)`, cursor: b.vertical ? "ns-resize" : undefined }} onPointerDown={onSide(side)} />;
       })}
-      <i className="tl-knob" style={{ left: knob.left, top: knob.top }} onPointerDown={onKnob} onDoubleClick={() => onCommit({ ...style, rotation: 0 })} title="⇧ 15° · ⌥" />
+      <i className="tl-knob" style={{ left: knob.left, top: knob.top }} onPointerDown={onKnob} onDoubleClick={() => onCommit({ ...style, rotation: 0 })} title={keys("⇧ 15° · ⌥")} />
       {live && (
         <span className="tl-readout" style={{ left: cx, top: cy + h / 2 + 10 }}>
           {live.kind === "rotate" ? `${deg.toFixed(1)}°` : live.kind === "scale" ? `${Math.round(b.fontSize * live.f)} px` : live.kind === "stretch" ? `${Math.round(Math.max(b.fontSize, (b.vertical ? b.height : b.width) + live.d / scale))} px` : `${Math.round(live.dx / scale)}, ${Math.round(live.dy / scale)}`}
@@ -313,8 +314,8 @@ export function BoxEditor({
           key={`c${i}`}
           className={shaped ? "be-handle free" : "be-handle"}
           style={{ left: x, top: y, cursor: shaped ? "crosshair" : i % 2 === 0 ? "nwse-resize" : "nesw-resize" }}
-          onPointerDown={(e) => (shaped || e.metaKey ? onCorner(i)(e) : onResize(cornerEdges[i])(e))}
-          title={shaped ? t("拖动这个角（变形）", "Drag this corner (distort)") : t("⌘ 拖动：只移这个角（变形）", "⌘-drag: this corner alone (distort)")}
+          onPointerDown={(e) => (shaped || e.metaKey || e.ctrlKey ? onCorner(i)(e) : onResize(cornerEdges[i])(e))}
+          title={shaped ? t("拖动这个角（变形）", "Drag this corner (distort)") : keys(t("⌘ 拖动：只移这个角（变形）", "⌘-drag: this corner alone (distort)"))}
         />
       ))}
       {upright
@@ -323,7 +324,7 @@ export function BoxEditor({
             const [x, y] = mid(i);
             return <i key={`s${i}`} className="be-handle" style={{ left: x, top: y, cursor: "move" }} onPointerDown={onSide(i)} />;
           })}
-      <i className="tl-knob" style={{ left: knob[0], top: knob[1] }} onPointerDown={onKnob} onDoubleClick={() => shaped && onShape(null, box)} title={t("拖动旋转 · ⇧ 15° · 双击摆正", "Drag to turn · ⇧ 15° · double-click: upright")} />
+      <i className="tl-knob" style={{ left: knob[0], top: knob[1] }} onPointerDown={onKnob} onDoubleClick={() => shaped && onShape(null, box)} title={keys(t("拖动旋转 · ⇧ 15° · 双击摆正", "Drag to turn · ⇧ 15° · double-click: upright"))} />
       {readout && (
         <span className="tl-readout" style={{ left: centre(s)[0], top: Math.max(...s.map((p) => p[1])) + 10 }}>
           {readout}
