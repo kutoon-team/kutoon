@@ -35,9 +35,10 @@ export function useLicense() {
 export const LICENSE_EMAIL = "kutoon.team@gmail.com";
 
 const TIERS: Record<string, [string, string]> = {
-  personal: ["个人版", "Personal"],
-  commercial: ["商用版", "Commercial"],
-  oem: ["集成 / SaaS", "OEM / SaaS"],
+  // Display names only: the codes (personal / commercial / oem) are what issued codes carry.
+  personal: ["个人授权", "Personal"],
+  commercial: ["团队授权", "Team"],
+  oem: ["集成授权", "Integration"],
 };
 
 export function LicenseSection() {
