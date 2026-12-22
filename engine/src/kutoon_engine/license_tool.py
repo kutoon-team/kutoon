@@ -46,6 +46,7 @@ def main(argv: list[str] | None = None) -> int:
     make.add_argument("--until", type=date.fromisoformat, help="or: the last valid day (YYYY-MM-DD)")
     make.add_argument("--forever", action="store_true", help="or: no end date")
     make.add_argument("--major", type=int, help="last major version covered (default: any)")
+    make.add_argument("--issued", type=date.fromisoformat, help="issue date (default: today, UTC); for cross-checks")
     args = parser.parse_args(argv)
 
     if args.command == "keygen":
@@ -61,7 +62,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"private key: {args.out} (keep it secret)\npublic key:  {public_key(private)}")
         return 0
 
-    today = datetime.now(UTC).date()
+    today = args.issued or datetime.now(UTC).date()
     if sum(x is not None and x is not False for x in (args.days, args.until, args.forever or None)) != 1:
         print("give exactly one of --days, --until, --forever", file=sys.stderr)
         return 2
