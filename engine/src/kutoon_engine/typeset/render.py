@@ -12,6 +12,7 @@ import math
 import numpy as np
 import skia
 
+from kutoon_engine.review.geometry import apply_homography, rect_corners
 from kutoon_engine.schemas import ReviewRegion, TypesetDefaults
 from kutoon_engine.typeset.fonts import FONTS
 from kutoon_engine.typeset.layout import Layout, Typesetter, text_frame
@@ -95,6 +96,8 @@ def draw(canvas: skia.Canvas, layout: Layout) -> None:
     baseline = layout.area.mid_y - total / 2
     ink_middle = _ink_middle(FONTS.font(layout.style.font_name, size))
     canvas.save()
+    if layout.warp is not None:
+        canvas.concat(skia.Matrix.MakeAll(*(float(v) for v in layout.warp.reshape(-1))))
     if layout.rotation:
         canvas.translate(layout.area.mid_x, layout.area.mid_y)
         canvas.rotate(math.degrees(layout.rotation))
@@ -124,6 +127,17 @@ def draw(canvas: skia.Canvas, layout: Layout) -> None:
         canvas.restore()
         baseline += layout.line_height
     canvas.restore()
+
+
+def reach(drawn: Layout) -> tuple[float, float]:
+    """Strip rows a layout may draw on (margin for rotation, outlines and offsets)."""
+    top = drawn.area.y - 2 * drawn.font_size
+    bottom = drawn.area.max_y + 2 * drawn.font_size + len(drawn.lines) * drawn.line_height
+    if drawn.warp is None:
+        return top, bottom
+    pad = 2 * drawn.font_size
+    corners = apply_homography(drawn.warp, rect_corners(drawn.area.x - pad, top, drawn.area.max_x + pad, bottom))
+    return min(y for _, y in corners), max(y for _, y in corners)
 
 
 def render_slice(
@@ -162,8 +176,7 @@ def render_slice(
             if drawn is None:
                 continue
             # Skip what cannot reach this band (margin for rotation, outlines and offsets).
-            reach_top = drawn.area.y - 2 * drawn.font_size
-            reach_bottom = drawn.area.max_y + 2 * drawn.font_size + len(drawn.lines) * drawn.line_height
+            reach_top, reach_bottom = reach(drawn)
             if reach_bottom <= band_top or reach_top >= band_bottom:
                 continue
             draw(canvas, drawn)

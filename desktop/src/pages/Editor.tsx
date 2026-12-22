@@ -52,6 +52,7 @@ function RegionMenu({
   styles,
   currentStyle,
   onStyle,
+  onUpright,
   onClose,
 }: {
   x: number;
@@ -67,6 +68,7 @@ function RegionMenu({
   styles: LetterStyle[];
   currentStyle: string;
   onStyle: (id: string) => void;
+  onUpright: () => void;
   onClose: () => void;
 }) {
   const t = useT();
@@ -128,6 +130,11 @@ function RegionMenu({
           </div>
         )}
       </div>
+      {region.quad && (
+        <button onClick={act(onUpright)}>
+          <span>{t("摆正选框", "Make the box upright")}</span>
+        </button>
+      )}
       <button disabled={!canErase} onClick={act(() => onErase("auto"))}>
         <span>{t("只去字（默认方式）", "Erase only (default)")}</span>
       </button>
@@ -475,6 +482,12 @@ export function Editor() {
                 if (!r) return;
                 chapter.send([r.kind === "bubble" && r.bubbleBox ? { op: "update", id, bubbleBox: box } : { op: "update", id, textBox: box }]);
               }}
+              onShape={(id, quad, box) => {
+                const r = regions.find((x) => x.id === id);
+                if (!r) return;
+                if (quad) chapter.send([{ op: "update", id, quad }]);
+                else chapter.send([{ op: "update", id, clearQuad: true, ...(r.kind === "bubble" && r.bubbleBox ? { bubbleBox: box } : { textBox: box }) }]);
+              }}
               onDraw={draw}
               brush={(scale, stripEl) => (
                 <BrushLayer scale={scale} stripEl={stripEl} settings={brush} pending={strokes} onStroke={(points) => setStrokes((s) => [...s, { points, radius: brush.radius }])} />
@@ -541,6 +554,7 @@ export function Editor() {
               const kindDefault = styleIdOf(sheetWork.defaults, { ...r, style: null });
               chapter.send([id === kindDefault ? { op: "update", id: menu.id, clearStyle: true } : { op: "update", id: menu.id, style: id }]);
             }}
+            onUpright={() => chapter.send([{ op: "update", id: menu.id, clearQuad: true }])}
             canErase={!chapter.running}
             erased={hasClean}
             onClose={() => setMenu(null)}

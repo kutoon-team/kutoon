@@ -119,6 +119,10 @@ class StripLayout(WireModel):
 #: (x0, y0, x1, y1) in strip pixels, end-exclusive.
 Box = Annotated[list[float], Field(min_length=4, max_length=4)]
 
+#: A region's box turned or distorted: its corners top-left, top-right, bottom-right, bottom-left as
+#: [x, y] in strip pixels.
+Quad = Annotated[list[Annotated[list[float], Field(min_length=2, max_length=2)]], Field(min_length=4, max_length=4)]
+
 
 class RegionKind(StrEnum):
     BUBBLE = "bubble"  # speech bubble: dialogue
@@ -226,6 +230,11 @@ class ReviewRegion(WireModel):
     style: str | None = Field(None, max_length=40, description="Lettering style id; null: its kind's default.")
     polish_change: str | None = Field(
         None, description="Why the polish changed the draft (None: the draft was kept as is)."
+    )
+    quad: Quad | None = Field(
+        None,
+        description="The region's box (the bubble's for a bubble) turned or distorted by hand; that box is "
+        "its bounding rectangle. Text is lettered along it and only its inside is erased.",
     )
 
 
@@ -543,6 +552,8 @@ class RegionUpdate(WireModel):
     clear_typeset: bool = Field(False, description="Back to fully automatic lettering.")
     style: str | None = Field(None, max_length=40, description="Lettering style id.")
     clear_style: bool = Field(False, description="Back to its kind's default style.")
+    quad: Quad | None = Field(None, description="The box turned or distorted (its bounding box becomes the box).")
+    clear_quad: bool = Field(False, description="Back to an upright rectangle (the bounding box).")
 
 
 # -- SFX dictionary (per language) ---------------------------------------------------
@@ -801,6 +812,9 @@ class LetteringBox(WireModel):
     stroke_color: str | None = Field(None, description="Outline colour drawn (#RRGGBB), or null for none.")
     stroke_width: float = Field(0.0, description="Outline width drawn, as a fraction of the size.")
     line_spacing: float = Field(0.0, description="Line height drawn, as a multiple of the size.")
+    frame_angle: float = Field(
+        0.0, description="Degrees the region's box is turned (a turned or distorted box); included in rotation."
+    )
 
 
 class LetteringState(WireModel):

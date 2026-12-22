@@ -7,6 +7,7 @@ import { useT } from "../i18n";
 import { Icon } from "../ui";
 import { boxOf, sliceAt, type Box, type Layout, type Region, type Style } from "./chapter";
 import { BoxDrawer, BoxEditor, TextLayer } from "./Handles";
+import { matrix3d, sizeOf, type Quad } from "./quad";
 
 export type View = "original" | "clean" | "translated";
 export type Tool = "select" | "box" | "brush" | "hand";
@@ -53,6 +54,8 @@ export interface CanvasProps {
   onTypeset: (id: string, style: Style) => void;
   /** A region's box moved or resized. */
   onBox: (id: string, box: Box) => void;
+  /** A region's box turned or distorted (null: upright again, as `box`). */
+  onShape: (id: string, quad: Quad | null, box: Box) => void;
   /** A new box drawn. */
   onDraw: (box: Box) => void;
   /** A text being typed in the inspector, previewed before it is saved. */
@@ -160,12 +163,19 @@ function Column({
           const [x0, y0, x1, y1] = boxOf(r);
           const isSel = r.id === selected;
           const cls = ["rbox", `k-${r.kind}`, r.review !== "confirmed" ? "pending" : "", isSel ? "sel" : ""].join(" ");
+          // A turned or distorted box: the outline mapped onto its corners.
+          const q = r.quad ? (r.quad.map(([x, y]) => [x * scale, y * scale]) as Quad) : null;
+          const [qw, qh] = q ? sizeOf(q) : [0, 0];
           return (
             <div
               key={r.id}
               data-rid={r.id}
               className={cls}
-              style={{ left: x0 * scale, top: y0 * scale, width: (x1 - x0) * scale, height: (y1 - y0) * scale }}
+              style={
+                q
+                  ? { left: 0, top: 0, width: qw, height: qh, transformOrigin: "0 0", transform: matrix3d(qw, qh, q) }
+                  : { left: x0 * scale, top: y0 * scale, width: (x1 - x0) * scale, height: (y1 - y0) * scale }
+              }
               onMouseDown={(e) => {
                 e.stopPropagation();
                 onSelect(r.id);
@@ -180,7 +190,7 @@ function Column({
       )}
       {/* The box itself: on the original or cleaned page; on the translated page when no text is
           drawn yet (an untranslated SFX) or while ⌥ is held. */}
-      {editing && (shown !== "translated" || !live.letter || live.boxMode) && <BoxEditor key={region.id} region={region} box={boxOf(region)} scale={scale} stripEl={stripEl} onCommit={(b) => props.onBox(region.id, b)} />}
+      {editing && (shown !== "translated" || !live.letter || live.boxMode) && <BoxEditor key={region.id} region={region} box={boxOf(region)} scale={scale} stripEl={stripEl} onCommit={(b) => props.onBox(region.id, b)} onShape={(q, b) => props.onShape(region.id, q, b)} />}
       {tool === "box" && !props.peek && <BoxDrawer scale={scale} stripEl={stripEl} onDraw={props.onDraw} />}
       {/* The brush repairs the cleaned page whatever is shown: paint over the original letters, or
           see the result in place on the translated page; the marks show in both columns. */}

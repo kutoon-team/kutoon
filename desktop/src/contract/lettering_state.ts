@@ -12,6 +12,10 @@ export type Color = string;
 export type Font = string;
 export type Fontsize = number;
 /**
+ * Degrees the region's box is turned (a turned or distorted box); included in rotation.
+ */
+export type Frameangle = number;
+/**
  * Height of the block of lines (before turning).
  */
 export type Height = number;
@@ -55,6 +59,7 @@ export interface LetteringBox {
   color: Color;
   font: Font;
   fontSize: Fontsize;
+  frameAngle: Frameangle;
   height: Height;
   id: Id;
   lineSpacing: Linespacing;

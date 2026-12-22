@@ -17,7 +17,8 @@
       "opacity": 1.0,
       "strokeColor": null,
       "strokeWidth": 0.0,
-      "lineSpacing": 1.22
+      "lineSpacing": 1.22,
+      "frameAngle": 0.0
     }
   ]
 }

@@ -2,11 +2,13 @@
 //  - TextLayer (译图): the selected text as a layer. Drag inside to move it, a corner to scale it (its
 //    line breaks stay), a side to re-wrap it at its size, the knob above to turn it (⇧ snaps to 15°,
 //    double-click: level). The page re-renders as you drag; the release is one undoable edit.
-//  - BoxEditor (原图/去字, review): move or resize the region's box.
+//  - BoxEditor (原图/去字, review): move, resize, turn or distort the region's box.
 //  - BoxDrawer: draw a new box.
 import { useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import type { LetteringBox } from "../contract/lettering_state";
+import { useT } from "../i18n";
 import type { Box, Region, Style } from "./chapter";
+import { angleOf, bounds, centre, corners, isUpright, matrix3d, moved, quadOf, rotated, rounded, sizeOf, type Point, type Quad } from "./quad";
 
 const PAD = 6; // screen px around the text block
 const KNOB = 26; // knob distance above the block
@@ -25,9 +27,12 @@ function rotate(x: number, y: number, deg: number): [number, number] {
 /** The style a gesture leads to (strip pixels; mirrors the Mac app's rules). */
 export function styled(origin: Style, base: LetteringBox, g: Gesture, scale: number): Style {
   const next: Style = { ...origin };
+  // In a turned box the text is set in the box's own frame: screen moves and angles turned back.
+  const frame = base.frameAngle ?? 0;
   if (g.kind === "move") {
-    next.offsetX = Math.round((origin.offsetX ?? 0) + g.dx / scale);
-    next.offsetY = Math.round((origin.offsetY ?? 0) + g.dy / scale);
+    const [dx, dy] = rotate(g.dx / scale, g.dy / scale, -frame);
+    next.offsetX = Math.round((origin.offsetX ?? 0) + dx);
+    next.offsetY = Math.round((origin.offsetY ?? 0) + dy);
   } else if (g.kind === "scale") {
     next.size = Math.max(4, Math.round(base.fontSize * g.f));
     if (!next.lines && base.lines.length) next.lines = base.lines; // scaling must not re-wrap
@@ -37,7 +42,7 @@ export function styled(origin: Style, base: LetteringBox, g: Gesture, scale: num
     next.lines = null;
     next.width = Math.round(Math.max(base.fontSize, base.width + g.d / scale));
   } else {
-    next.rotation = Math.round(g.deg * 10) / 10;
+    next.rotation = Math.round((((g.deg - frame + 540) % 360) - 180) * 10) / 10;
   }
   for (const k of Object.keys(next) as (keyof Style)[]) if (next[k] === null || next[k] === undefined) delete next[k];
   return next;
@@ -169,61 +174,158 @@ export function TextLayer({
 
 const MIN = 8; // strip px
 
-export function BoxEditor({ region, box, scale, stripEl, onCommit }: { region: Region; box: Box; scale: number; stripEl: () => HTMLElement | null; onCommit: (b: Box) => void }) {
-  const [live, setLive] = useState<Box | null>(null);
-  const b = live ?? box;
-  const start = (e: RPointerEvent, edges: { l?: boolean; r?: boolean; t?: boolean; b?: boolean; move?: boolean }) => {
+type Edges = { l?: boolean; r?: boolean; t?: boolean; b?: boolean };
+
+/** The region's box: drag inside to move it; the handles resize it, ⌘ on a corner pulls that corner
+ *  alone (distorts it), the knob above turns it (⇧ snaps to 15°, double-click: upright again). A
+ *  turned or distorted box: its corners move freely, its sides move along their normal. */
+export function BoxEditor({
+  region,
+  box,
+  scale,
+  stripEl,
+  onCommit,
+  onShape,
+}: {
+  region: Region;
+  box: Box;
+  scale: number;
+  stripEl: () => HTMLElement | null;
+  onCommit: (b: Box) => void;
+  /** A turned or distorted box (null: back to the upright `box`). */
+  onShape: (q: Quad | null, box: Box) => void;
+}) {
+  const t = useT();
+  const [live, setLive] = useState<Quad | null>(null);
+  const [readout, setReadout] = useState<string | null>(null);
+  const shaped = !!region.quad;
+  const q0 = quadOf(region, box);
+  const q = live ?? q0;
+
+  const finish = (next: Quad, asQuad: boolean) => {
+    if (!asQuad || isUpright(next)) {
+      const b = bounds(next).map(Math.round) as Box;
+      if (shaped) onShape(null, b);
+      else onCommit(b);
+    } else onShape(rounded(next), bounds(next));
+  };
+
+  const drag = (e: RPointerEvent, make: (dx: number, dy: number, ev: PointerEvent, at: Point) => Quad, asQuad: boolean) => {
     e.stopPropagation();
     e.preventDefault();
     const rect = stripEl()!.getBoundingClientRect();
     const x0 = e.clientX;
     const y0 = e.clientY;
-    let last: Box | null = null;
+    let last: Quad | null = null;
     const move = (ev: PointerEvent) => {
-      const dx = (ev.clientX - x0) / scale;
-      const dy = (ev.clientY - y0) / scale;
-      let [a, c, d, f] = box;
-      if (edges.move) {
-        a += dx;
-        d += dx;
-        c += dy;
-        f += dy;
-      } else {
-        if (edges.l) a = Math.min(d - MIN, a + dx);
-        if (edges.r) d = Math.max(a + MIN, d + dx);
-        if (edges.t) c = Math.min(f - MIN, c + dy);
-        if (edges.b) f = Math.max(c + MIN, f + dy);
-      }
-      last = [Math.round(a), Math.round(c), Math.round(d), Math.round(f)];
+      last = make((ev.clientX - x0) / scale, (ev.clientY - y0) / scale, ev, [(ev.clientX - rect.left) / scale, (ev.clientY - rect.top) / scale]);
       setLive(last);
     };
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
-      if (last) onCommit(last);
+      if (last) finish(last, asQuad);
       setLive(null);
+      setReadout(null);
     };
-    void rect;
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
   };
-  const [x0, y0, x1, y1] = b.map((v) => v * scale);
-  const handles: [string, { l?: boolean; r?: boolean; t?: boolean; b?: boolean }, number, number][] = [
-    ["nwse-resize", { l: true, t: true }, x0, y0],
+
+  const onMove = (e: RPointerEvent) => drag(e, (dx, dy) => moved(q0, dx, dy), shaped);
+  // An upright box resizes by its edges, as before.
+  const onResize = (edges: Edges) => (e: RPointerEvent) =>
+    drag(
+      e,
+      (dx, dy) => {
+        let [a, c, d, f] = box;
+        if (edges.l) a = Math.min(d - MIN, a + dx);
+        if (edges.r) d = Math.max(a + MIN, d + dx);
+        if (edges.t) c = Math.min(f - MIN, c + dy);
+        if (edges.b) f = Math.max(c + MIN, f + dy);
+        return corners([a, c, d, f]);
+      },
+      false,
+    );
+  const onCorner = (i: number) => (e: RPointerEvent) =>
+    drag(e, (dx, dy) => q0.map((p, j) => (j === i ? [p[0] + dx, p[1] + dy] : p)) as Quad, true);
+  // A side of a turned box moves along its normal (the box stays a turned rectangle).
+  const onSide = (i: number) => (e: RPointerEvent) => {
+    const a = q0[i];
+    const b = q0[(i + 1) % 4];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const nx = (b[1] - a[1]) / len;
+    const ny = -(b[0] - a[0]) / len;
+    drag(
+      e,
+      (dx, dy) => {
+        const t = dx * nx + dy * ny;
+        return q0.map((p, j) => (j === i || j === (i + 1) % 4 ? [p[0] + nx * t, p[1] + ny * t] : p)) as Quad;
+      },
+      true,
+    );
+  };
+  const onKnob = (e: RPointerEvent) => {
+    const [cx, cy] = centre(q0);
+    const rect = stripEl()!.getBoundingClientRect();
+    const from = Math.atan2((e.clientY - rect.top) / scale - cy, (e.clientX - rect.left) / scale - cx);
+    const base = angleOf(q0);
+    drag(
+      e,
+      (_dx, _dy, ev, [x, y]) => {
+        let deg = base + ((Math.atan2(y - cy, x - cx) - from) * 180) / Math.PI;
+        deg = ((deg + 540) % 360) - 180;
+        if (ev.shiftKey) deg = Math.round(deg / 15) * 15;
+        setReadout(`${deg.toFixed(1)}°`);
+        return rotated(q0, deg - base, [cx, cy]);
+      },
+      true,
+    );
+  };
+
+  const s = q.map(([x, y]) => [x * scale, y * scale]) as Quad;
+  const [w, h] = sizeOf(s);
+  const mid = (i: number): Point => [(s[i][0] + s[(i + 1) % 4][0]) / 2, (s[i][1] + s[(i + 1) % 4][1]) / 2];
+  // The knob: out from the top side's middle, along its outward normal.
+  const top = mid(0);
+  const tl = Math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]) || 1;
+  const knob: Point = [top[0] + ((s[1][1] - s[0][1]) / tl) * KNOB, top[1] - ((s[1][0] - s[0][0]) / tl) * KNOB];
+  const upright = !shaped && !live;
+  const [x0, y0, x1, y1] = box.map((v) => v * scale);
+  const resize: [string, Edges, number, number][] = [
     ["ns-resize", { t: true }, (x0 + x1) / 2, y0],
-    ["nesw-resize", { r: true, t: true }, x1, y0],
     ["ew-resize", { r: true }, x1, (y0 + y1) / 2],
-    ["nwse-resize", { r: true, b: true }, x1, y1],
     ["ns-resize", { b: true }, (x0 + x1) / 2, y1],
-    ["nesw-resize", { l: true, b: true }, x0, y1],
     ["ew-resize", { l: true }, x0, (y0 + y1) / 2],
   ];
+  const cornerEdges: Edges[] = [{ l: true, t: true }, { r: true, t: true }, { r: true, b: true }, { l: true, b: true }];
   return (
     <div className="box-editor">
-      <div className={`be-frame k-${region.kind}`} style={{ left: x0, top: y0, width: x1 - x0, height: y1 - y0 }} onPointerDown={(e) => start(e, { move: true })} />
-      {handles.map(([cursor, edges, x, y], i) => (
-        <i key={i} className="be-handle" style={{ left: x, top: y, cursor }} onPointerDown={(e) => start(e, edges)} />
+      <div className={`be-frame k-${region.kind}`} style={{ left: 0, top: 0, width: w, height: h, transformOrigin: "0 0", transform: matrix3d(w, h, s) }} onPointerDown={onMove} />
+      <svg className="tl-stem">
+        <line x1={top[0]} y1={top[1]} x2={knob[0]} y2={knob[1]} />
+      </svg>
+      {s.map(([x, y], i) => (
+        <i
+          key={`c${i}`}
+          className={shaped ? "be-handle free" : "be-handle"}
+          style={{ left: x, top: y, cursor: shaped ? "crosshair" : i % 2 === 0 ? "nwse-resize" : "nesw-resize" }}
+          onPointerDown={(e) => (shaped || e.metaKey ? onCorner(i)(e) : onResize(cornerEdges[i])(e))}
+          title={shaped ? t("拖动这个角（变形）", "Drag this corner (distort)") : t("⌘ 拖动：只移这个角（变形）", "⌘-drag: this corner alone (distort)")}
+        />
       ))}
+      {upright
+        ? resize.map(([cursor, edges, x, y], i) => <i key={`s${i}`} className="be-handle" style={{ left: x, top: y, cursor }} onPointerDown={onResize(edges)} />)
+        : [0, 1, 2, 3].map((i) => {
+            const [x, y] = mid(i);
+            return <i key={`s${i}`} className="be-handle" style={{ left: x, top: y, cursor: "move" }} onPointerDown={onSide(i)} />;
+          })}
+      <i className="tl-knob" style={{ left: knob[0], top: knob[1] }} onPointerDown={onKnob} onDoubleClick={() => shaped && onShape(null, box)} title={t("拖动旋转 · ⇧ 15° · 双击摆正", "Drag to turn · ⇧ 15° · double-click: upright")} />
+      {readout && (
+        <span className="tl-readout" style={{ left: centre(s)[0], top: Math.max(...s.map((p) => p[1])) + 10 }}>
+          {readout}
+        </span>
+      )}
     </div>
   );
 }

@@ -29,6 +29,7 @@ from kutoon_engine.typeset.layout import (
     text_frame,
 )
 from kutoon_engine.typeset.styles import custom_punctuation, punctuate, sheet, style_of
+from kutoon_engine.typeset.warp import straightened, warp_of
 
 BLACK = (0.08, 0.08, 0.08, 1.0)
 WHITE = (1.0, 1.0, 1.0, 1.0)
@@ -199,8 +200,10 @@ def automatic(
     defaults: TypesetDefaults,
     strip_width: float,
     fonts: Fonts,
+    plain: bool = False,
 ) -> Layout | None:
-    """The automatic layout of a dialogue or caption region (SFX: see `typeset.sfx`)."""
+    """The automatic layout of a dialogue or caption region (SFX: see `typeset.sfx`). `plain`: the
+    box is a straightened frame, not where the page's bubble is, so the bubble is not traced."""
     st = style_of(defaults, region)
     if manual.size is None and st.size_mode == "fixed" and st.size_fixed is not None:
         manual = manual.model_copy(update={"size": round(strip_width * st.size_fixed, 1)})
@@ -215,7 +218,7 @@ def automatic(
     if manual.line_spacing is not None:
         setter = setter.with_spacing(manual.line_spacing)
     top, bottom = s.offset_y, s.offset_y + s.strip_height
-    if region.kind.value == "bubble" and not is_sfx(region) and region.bubble_box is not None:
+    if not plain and region.kind.value == "bubble" and not is_sfx(region) and region.bubble_box is not None:
         bubble = Rect.from_box(region.bubble_box)
         if bubble.y >= top and bubble.max_y <= bottom:
             seed_box = Rect.from_box(region.text_box) if region.text_box is not None else bubble
@@ -442,7 +445,28 @@ def letter(
     cache: LetteringCache | None = None,
 ) -> Layout | None:
     """The lettering drawn for `region` in slice `s` (every slice of the strip in `slices`, for an
-    SFX that crosses a seam), or None when there is nothing to draw."""
+    SFX that crosses a seam), or None when there is nothing to draw. A turned or distorted box is
+    lettered straightened, then mapped onto it (`typeset.warp`)."""
+    if region.quad is not None:
+        flat = straightened(region)
+        result = _letter(flat, s, strip_width, defaults, fonts, setter, slices, cache, plain=True)
+        if result is not None:
+            result.warp = warp_of(region)
+        return result
+    return _letter(region, s, strip_width, defaults, fonts, setter, slices, cache)
+
+
+def _letter(
+    region: ReviewRegion,
+    s: SliceImages,
+    strip_width: float,
+    defaults: TypesetDefaults | None,
+    fonts: Fonts | None,
+    setter: Typesetter | None,
+    slices: list[SliceImages] | None,
+    cache: LetteringCache | None,
+    plain: bool = False,
+) -> Layout | None:
     shown = region.translation if region.translation is not None else region.draft_text
     defaults = defaults or TypesetDefaults()
     text = punctuate((shown or "").strip(), defaults.rules)
@@ -453,13 +477,13 @@ def letter(
     base = setter or Typesetter()
     base = replace(base, verbatim=region.translation_edited, punctuated=custom_punctuation(defaults.rules))
     work = base if manual.line_spacing is None else base.with_spacing(manual.line_spacing)
-    key = _auto_key(region, text, s, manual, strip_width, fonts, defaults) if cache is not None else None
+    key = (*_auto_key(region, text, s, manual, strip_width, fonts, defaults), plain) if cache is not None else None
     result = cache.get(key) if cache is not None else None
     if result is None:
         if is_sfx(region):
             result = _sfx_automatic(region, text, s, slices or [s], manual, base, fonts, defaults, strip_width)
         if result is None:
-            result = automatic(region, text, s, manual, base, defaults, strip_width, fonts)
+            result = automatic(region, text, s, manual, base, defaults, strip_width, fonts, plain)
         if result is None:
             return None
         if cache is not None:

@@ -357,6 +357,9 @@ class _RegionErase:
             if fx1 > fx0 and fy1 > fy0:
                 self.foreign[fy0:fy1, fx0:fx1] = True
         self.local = (x0 - self.cx0, y0 - self.cy0, x1 - self.cx0, y1 - self.cy0)
+        if region.quad is not None:
+            # Outside a turned box is not this region's: left out of the checks like other text.
+            self.foreign |= ~_quad_mask(region.quad, self.cx0, self.cy0, self.crop.shape[:2])
         lx0, ly0, lx1, ly1 = self.local
 
         self.in_bubble = region.kind is RegionKind.BUBBLE and not is_sfx(region)
@@ -369,6 +372,12 @@ class _RegionErase:
         self.letters, self.mode = (
             (self.glyphs, "fill") if self.in_bubble else lettering_mask_info(self.crop, self.local)
         )
+        if region.quad is not None:
+            # Only the letters inside the turned box are this region's to erase.
+            inside = ~self.foreign
+            self.glyphs = np.where(inside, self.glyphs, 0).astype(self.glyphs.dtype)
+            if self.letters is not None:
+                self.letters = np.where(inside, self.letters, 0).astype(self.letters.dtype)
         self.generated: Generated | None = None
 
     def order(self, generative: bool) -> list[str]:
@@ -684,6 +693,27 @@ def _why(attempt: Attempt) -> str:
     return ", ".join([*v.problems(), *(["text_added"] if v.text_added else [])]) or "?"
 
 
+QUAD_GROW = 4  # px around a turned or distorted box still erased (antialiased letter edges)
+
+
+def _quad_mask(quad, x0: int, y0: int, shape: tuple[int, int]) -> np.ndarray:
+    """The inside of a region's turned or distorted box on a crop starting at (x0, y0)."""
+    inside = np.zeros(shape, np.uint8)
+    points = np.array([[round(x - x0), round(y - y0)] for x, y in quad], np.int32)
+    cv2.fillPoly(inside, [points], 255)
+    return cv2.dilate(inside, np.ones((2 * QUAD_GROW + 1,) * 2, np.uint8)) > 0
+
+
+def _paste(canvas: SliceCanvas, region: ReviewRegion, patch: StripPatch) -> None:
+    """An erase written back; a turned or distorted box only changes what lies inside it (the
+    neighbouring text its bounding rectangle reaches over stays)."""
+    ox, oy = patch.origin
+    mask = patch.mask
+    if region.quad is not None:
+        mask = np.where(_quad_mask(region.quad, ox, oy, mask.shape[:2]), mask, 0).astype(mask.dtype)
+    canvas.paste(oy, ox, patch.image, mask)
+
+
 def _keep_out(region: ReviewRegion, others: list[ReviewRegion]) -> list:
     """Text of other regions inside a sound effect's box (a bubble the SFX box was drawn over):
     the checks of the SFX erase leave it out, it is that bubble's own job."""
@@ -730,8 +760,7 @@ def clean_chapter(
             # the box holds none.
             attempt = _glow_attempt(job, tools, region)
             if attempt is not None:
-                ox, oy = attempt.patch.origin
-                canvas.paste(oy, ox, attempt.patch.image, attempt.patch.mask)
+                _paste(canvas, region, attempt.patch)
                 report.inpainted += 1
                 if progress:
                     progress(done, len(todo))
@@ -751,8 +780,7 @@ def clean_chapter(
                     log.info("region %s: Nano Banana result rejected (%s); retrying", region.id, _why(attempt))
                     attempt = _nano_attempt(job, nano, region, strict=True)
                 if attempt is not None and attempt.passed():
-                    ox, oy = attempt.patch.origin
-                    canvas.paste(oy, ox, attempt.patch.image, attempt.patch.mask)
+                    _paste(canvas, region, attempt.patch)
                     report.inpainted += 1
                     report.generated += 1
                     if progress:
@@ -779,13 +807,11 @@ def clean_chapter(
                     canvas, tools, region, (x0, py0, x1, py1), _keep_out(region, others or regions), (ly0, ly1)
                 )
                 chosen = _leftover_strokes(part, _cascade(part, eraser_factory, report, region))
-                ox, oy = chosen.patch.origin
-                canvas.paste(oy, ox, chosen.patch.image, chosen.patch.mask)
+                _paste(canvas, region, chosen.patch)
             redraw_borders(canvas, (x0, y0, x1, y1), borders)
         else:
             chosen = _cascade(job, eraser_factory, report, region)
-            ox, oy = chosen.patch.origin
-            canvas.paste(oy, ox, chosen.patch.image, chosen.patch.mask)
+            _paste(canvas, region, chosen.patch)
         if progress:
             progress(done, len(todo))
     return canvas, report

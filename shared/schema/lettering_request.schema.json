@@ -184,6 +184,29 @@
           "description": "Automatic check remark (e.g. a glossary name went missing).",
           "title": "Polishnote"
         },
+        "quad": {
+          "anyOf": [
+            {
+              "items": {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "maxItems": 4,
+              "minItems": 4,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The region's box (the bubble's for a bubble) turned or distorted by hand; that box is its bounding rectangle. Text is lettered along it and only its inside is erased.",
+          "title": "Quad"
+        },
         "review": {
           "$ref": "#/$defs/ReviewState",
           "default": "pending"

@@ -42,7 +42,9 @@
       },
       "clearTypeset": false,
       "style": null,
-      "clearStyle": false
+      "clearStyle": false,
+      "quad": null,
+      "clearQuad": false
     },
     {
       "op": "create",
@@ -82,7 +84,8 @@
         "sfxReadRaw": null,
         "typeset": null,
         "style": null,
-        "polishChange": null
+        "polishChange": null,
+        "quad": null
       }
     },
     {

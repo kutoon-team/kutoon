@@ -132,6 +132,10 @@ export type Polishmeaning = string | null;
  * Automatic check remark (e.g. a glossary name went missing).
  */
 export type Polishnote = string | null;
+/**
+ * The region's box (the bubble's for a bubble) turned or distorted by hand; that box is its bounding rectangle. Text is lettered along it and only its inside is erased.
+ */
+export type Quad = [[number, number], [number, number], [number, number], [number, number]] | null;
 export type ReviewState = "pending" | "confirmed";
 /**
  * Detector confidence; null for manual regions.
@@ -364,6 +368,7 @@ export interface ReviewRegion {
   polishChange: Polishchange;
   polishMeaning: Polishmeaning;
   polishNote: Polishnote;
+  quad: Quad;
   review: ReviewState;
   score: Score;
   sfxDirection: Sfxdirection;

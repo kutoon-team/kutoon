@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field, replace
+from typing import Any
 
 from kutoon_engine.typeset import text as tx
 from kutoon_engine.typeset.fonts import FONTS
@@ -76,6 +77,7 @@ class Layout:
     stagger: float = 0.0  # successive lines shifted sideways
     line_centers: list[float] | None = None  # per-line centres (strip x) in an irregular bubble
     align: str = "center"  # "left" / "right": lines flush with the area's edge (a style's choice)
+    warp: Any = None  # 3×3 projective map (numpy) onto a turned or distorted box; None: upright
 
 
 RECT, ELLIPSE = "rect", "ellipse"

@@ -9,12 +9,23 @@ Rules:
 - turning a region into SFX clears its `sfx_hint` (the suggestion was accepted);
 - deleting an auto region remembers its box in `suppressed` so re-detection does not bring it back;
   re-creating it (undo) forgets that suppression again;
-- the region list is re-sorted into reading order after every batch.
+- the region list is re-sorted into reading order after every batch;
+- a turned or distorted box (`quad`) belongs to the region's outer box (the bubble's for a bubble),
+  which is kept its bounding rectangle: moving or resizing that box carries the quad along, and a
+  kind change that switches to the other box drops it.
 """
 
 from __future__ import annotations
 
-from kutoon_engine.review.geometry import normalize_box, outer_box, reading_order
+from kutoon_engine.review.geometry import (
+    map_quad,
+    normalize_box,
+    normalize_quad,
+    outer_box,
+    outer_key,
+    quad_bounds,
+    reading_order,
+)
 from kutoon_engine.schemas import (
     ChapterRegions,
     RegionCreate,
@@ -43,11 +54,15 @@ def _normalized(region: ReviewRegion, width: float, height: float) -> ReviewRegi
     try:
         bubble = normalize_box(region.bubble_box, width, height) if region.bubble_box else None
         text = normalize_box(region.text_box, width, height) if region.text_box else None
+        quad = normalize_quad(region.quad, width, height) if region.quad else None
     except ValueError as exc:
         raise EditError(str(exc)) from None
     if region.kind is not RegionKind.BUBBLE:
         bubble = None
-    return region.model_copy(update={"bubble_box": bubble, "text_box": text})
+    out = region.model_copy(update={"bubble_box": bubble, "text_box": text, "quad": quad})
+    if quad is not None:
+        out = out.model_copy(update={outer_key(out): [round(v, 1) for v in quad_bounds(quad)]})
+    return out
 
 
 def _same_box(a: list[float], b: list[float]) -> bool:
@@ -95,6 +110,20 @@ def _update(region: ReviewRegion, op: RegionUpdate) -> ReviewRegion:
     if changes.get("kind") is RegionKind.SFX:
         changes["sfx_hint"] = False  # the suggestion was accepted
         changes["sfx_hint_reason"] = None
+    updated = region.model_copy(update=changes)
+    key = outer_key(updated)
+    if op.clear_quad:
+        changes["quad"] = None
+        geometry_changed = True
+    elif op.quad is not None:
+        changes["quad"] = op.quad
+        changes[key] = quad_bounds(op.quad)
+        geometry_changed = True
+    elif region.quad is not None:
+        if key != outer_key(region) or getattr(updated, key) is None:
+            changes["quad"] = None  # the shape was the other box's
+        elif getattr(updated, key) != getattr(region, key):
+            changes["quad"] = map_quad(region.quad, getattr(region, key), getattr(updated, key))
     if geometry_changed and region.origin is RegionOrigin.AUTO:
         changes["edited"] = True
     return region.model_copy(update=changes)

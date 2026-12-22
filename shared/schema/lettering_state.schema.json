@@ -28,6 +28,12 @@
           "title": "Fontsize",
           "type": "number"
         },
+        "frameAngle": {
+          "default": 0.0,
+          "description": "Degrees the region's box is turned (a turned or distorted box); included in rotation.",
+          "title": "Frameangle",
+          "type": "number"
+        },
         "height": {
           "description": "Height of the block of lines (before turning).",
           "title": "Height",
@@ -100,7 +106,8 @@
         "opacity",
         "strokeColor",
         "strokeWidth",
-        "lineSpacing"
+        "lineSpacing",
+        "frameAngle"
       ],
       "title": "LetteringBox",
       "type": "object"

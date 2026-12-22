@@ -16,10 +16,12 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from kutoon_engine.review.geometry import apply_homography
 from kutoon_engine.schemas import LetteringBox, ReviewRegion, StripLayout, TypesetDefaults
 from kutoon_engine.typeset.layout import Typesetter, text_frame
 from kutoon_engine.typeset.lettering import Fonts, LetteringCache, SliceImages, hex_color, letter
 from kutoon_engine.typeset.render import render_slice
+from kutoon_engine.typeset.warp import frame_angle
 
 #: Chapters kept warm (decoded slices are large: ~50 MB per 1000×16000 slice pair).
 MAX_CHAPTERS = 2
@@ -126,16 +128,21 @@ class ChapterPreview:
                 spread = max(drawn.line_centers) - min(drawn.line_centers)
                 center_x = (max(drawn.line_centers) + min(drawn.line_centers)) / 2
             width = max(widths) + abs(drawn.stagger) * (n - 1) + spread
+            center_y = drawn.area.mid_y
+            turned = frame_angle(region)
+            if drawn.warp is not None:  # a turned or distorted box: where the centre lands on it
+                ((center_x, center_y),) = apply_homography(drawn.warp, [(center_x, center_y)])
             out.append(
                 LetteringBox(
                     id=region.id,
                     center_x=center_x,
-                    center_y=drawn.area.mid_y,
+                    center_y=center_y,
                     width=width,
                     height=n * drawn.line_height,
                     font_size=drawn.font_size,
                     lines=list(drawn.lines),
-                    rotation=math.degrees(drawn.rotation),
+                    rotation=math.degrees(drawn.rotation) + turned,
+                    frame_angle=turned,
                     font=drawn.style.font_name,
                     color=hex_color(drawn.style.fill),
                     opacity=round(drawn.style.fill[3], 3),

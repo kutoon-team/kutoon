@@ -53,6 +53,10 @@ export type Polishmeaning = string | null;
  * Automatic check remark (e.g. a glossary name went missing).
  */
 export type Polishnote = string | null;
+/**
+ * The region's box (the bubble's for a bubble) turned or distorted by hand; that box is its bounding rectangle. Text is lettered along it and only its inside is erased.
+ */
+export type Quad = [[number, number], [number, number], [number, number], [number, number]] | null;
 export type ReviewState = "pending" | "confirmed";
 /**
  * Detector confidence; null for manual regions.
@@ -177,6 +181,10 @@ export type Width = number | null;
 export type Bubblebox1 = [number, number, number, number] | null;
 export type Clearbubblebox = boolean;
 /**
+ * Back to an upright rectangle (the bounding box).
+ */
+export type Clearquad = boolean;
+/**
  * Back to its kind's default style.
  */
 export type Clearstyle = boolean;
@@ -191,6 +199,10 @@ export type Cleartypeset = boolean;
 export type Drafttext1 = string | null;
 export type Id1 = string;
 export type Op1 = "update";
+/**
+ * The box turned or distorted (its bounding box becomes the box).
+ */
+export type Quad1 = [[number, number], [number, number], [number, number], [number, number]] | null;
 export type ReviewState1 = "pending" | "confirmed";
 /**
  * False dismisses an SFX suggestion.
@@ -240,6 +252,7 @@ export interface ReviewRegion {
   polishChange?: Polishchange;
   polishMeaning?: Polishmeaning;
   polishNote?: Polishnote;
+  quad?: Quad;
   review?: ReviewState;
   score: Score;
   sfxDirection?: Sfxdirection;
@@ -287,6 +300,7 @@ export interface TypesetStyle {
 export interface RegionUpdate {
   bubbleBox?: Bubblebox1;
   clearBubbleBox?: Clearbubblebox;
+  clearQuad?: Clearquad;
   clearStyle?: Clearstyle;
   clearTextBox?: Cleartextbox;
   clearTypeset?: Cleartypeset;
@@ -294,6 +308,7 @@ export interface RegionUpdate {
   id: Id1;
   kind?: RegionKind | null;
   op?: Op1;
+  quad?: Quad1;
   review?: ReviewState1 | null;
   sfxHint?: Sfxhint1;
   sfxReading?: Sfxreading1;
