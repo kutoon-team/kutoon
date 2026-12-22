@@ -389,7 +389,7 @@ function About() {
       </div>
       <h2>{t("导出水印", "Export watermark")}</h2>
       <div className="group">
-        <Row title={t("导出图片下方加「咕咚汉化」水印带", "A 咕咚汉化 band under exported pages")} hint={t("编辑预览里不显示。授权版可去除（即将推出）。", "Not shown while editing. A licence removes it (coming).")}>
+        <Row title={t("导出图片底部叠加半透明的「咕咚汉化」", "A translucent 咕咚汉化 over the bottom of exported pages")} hint={t("编辑预览里不显示。授权版可去除（即将推出）。", "Not shown while editing. A licence removes it (coming).")}>
           <span className="pill">{t("未授权", "Unlicensed")}</span>
         </Row>
       </div>

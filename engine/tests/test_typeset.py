@@ -170,9 +170,12 @@ def test_export_writes_every_page_with_the_mark_and_replaces_the_old_output(tmp_
     assert out == tmp_path / "作品" / "译图" / "第1话"
     assert [f.name for f in files] == ["1.jpg", "2.jpg"] and not stale.exists()
     first = np.asarray(Image.open(files[0]).convert("L"))
-    assert first.shape == (600 + STANDARD_WATERMARK.band_height(400), 400)
-    assert (first[:600] < 100).sum() > 200  # the translation is drawn on the first page
-    assert (first[600:] < 200).sum() > 20  # and the product mark below it
+    assert first.shape == (600, 400), "the page keeps its size: the mark is over the picture"
+    assert (first[:500] < 100).sum() > 200  # the translation is drawn on the first page
+    # The mark, translucent, at the bottom centre: the white page there is a little darker, not black.
+    mark = first[560:600, 150:250]
+    assert (mark < 250).sum() > 30 and mark.min() > 60
+    assert STANDARD_WATERMARK.opacity < 1
 
 
 def test_moving_a_text_reuses_its_automatic_layout(monkeypatch) -> None:

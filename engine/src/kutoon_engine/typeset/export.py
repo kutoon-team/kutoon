@@ -34,34 +34,44 @@ class ExportError(RuntimeError):
 
 @dataclass(frozen=True)
 class Watermark:
-    """The product mark under every exported page: a band below the image, the art untouched."""
+    """The product mark on every exported page: the four characters laid over the bottom of the
+    picture, translucent (white with a faint dark outline, readable on light and dark art), the page
+    keeping its size."""
 
     text: str = "咕咚汉化"
-    height_ratio: float = 0.045  # band height / page width
-    min_height: int = 28
+    size_ratio: float = 0.028  # font size / page width
+    min_size: int = 14
+    margin_ratio: float = 0.018  # gap below the text / page width
+    opacity: float = 0.45
     font_name: str = "PingFangSC-Semibold"
 
-    def band_height(self, width: int) -> int:
-        return max(self.min_height, round(width * self.height_ratio))
-
     def apply(self, page: np.ndarray) -> np.ndarray:
-        """`page` (RGB) with the band added below it."""
+        """`page` (RGB) with the mark drawn over its bottom centre."""
         h, w = page.shape[:2]
-        band = self.band_height(w)
-        out = np.full((h + band, w, 4), 255, np.uint8)
-        out[:h, :, :3] = page[..., :3]
-        out[h, :, :3] = round(0.85 * 255)  # a hairline between page and band
+        out = np.full((h, w, 4), 255, np.uint8)
+        out[:, :, :3] = page[..., :3]
         surface = skia.Surface(out, colorType=skia.kRGBA_8888_ColorType)
+        size = max(self.min_size, w * self.size_ratio)
         with surface as canvas:
-            font = FONTS.font(self.font_name, band * 0.5)
+            font = FONTS.font(self.font_name, size)
             glyphs = font.textToGlyphs(self.text)
             bounds = skia.Rect.MakeEmpty()
             for r, x in zip(font.getBounds(glyphs), font.getXPos(glyphs), strict=True):
                 bounds.join(r.makeOffset(x, 0))
-            paint = skia.Paint(AntiAlias=True, Color=skia.Color(115, 115, 115))
             x = (w - bounds.width()) / 2 - bounds.left()
-            y = h + (band - bounds.height()) / 2 - bounds.top()
-            canvas.drawString(self.text, x, y, font, paint)
+            y = h - max(4.0, w * self.margin_ratio) - bounds.bottom()
+            alpha = round(255 * self.opacity)
+            canvas.saveLayerAlpha(None, alpha)  # outline and fill fade together, no double edge
+            outline = skia.Paint(
+                AntiAlias=True,
+                Color=skia.Color(0, 0, 0, 150),
+                Style=skia.Paint.kStroke_Style,
+                StrokeWidth=size * 0.12,
+                StrokeJoin=skia.Paint.kRound_Join,
+            )
+            canvas.drawString(self.text, x, y, font, outline)
+            canvas.drawString(self.text, x, y, font, skia.Paint(AntiAlias=True, Color=skia.Color(255, 255, 255)))
+            canvas.restore()
         snapshot = surface.makeImageSnapshot().toarray(colorType=skia.kRGBA_8888_ColorType)
         return np.asarray(snapshot)[..., :3].copy()
 
