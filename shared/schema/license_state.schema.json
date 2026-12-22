@@ -1,0 +1,141 @@
+{
+  "additionalProperties": false,
+  "description": "The licence on this computer, as the engine verified it (offline, against the embedded key).",
+  "properties": {
+    "expiresAt": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Null: does not expire (for its major version).",
+      "title": "Expiresat"
+    },
+    "features": {
+      "description": "What it unlocks, e.g. no-watermark.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Features",
+      "type": "array"
+    },
+    "holder": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Who the licence is for (name or email).",
+      "title": "Holder"
+    },
+    "issuedAt": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Issuedat"
+    },
+    "licenseId": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Licenseid"
+    },
+    "machine": {
+      "description": "This computer's id (what an activation binds to).",
+      "title": "Machine",
+      "type": "string"
+    },
+    "maxMajor": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The last major version it covers; null: any.",
+      "title": "Maxmajor"
+    },
+    "message": {
+      "description": "One line for the user (Chinese).",
+      "title": "Message",
+      "type": "string"
+    },
+    "server": {
+      "description": "The activation server.",
+      "title": "Server",
+      "type": "string"
+    },
+    "status": {
+      "description": "none: no licence; valid; expired; other_machine: activated on another computer; old_version: for an earlier major version; invalid: not signed by us or damaged.",
+      "enum": [
+        "none",
+        "valid",
+        "expired",
+        "other_machine",
+        "old_version",
+        "invalid"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "tier": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "personal / commercial / oem.",
+      "title": "Tier"
+    },
+    "watermarkFree": {
+      "description": "Exports may leave the mark off.",
+      "title": "Watermarkfree",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "status",
+    "message",
+    "licenseId",
+    "holder",
+    "tier",
+    "features",
+    "issuedAt",
+    "expiresAt",
+    "maxMajor",
+    "machine",
+    "watermarkFree",
+    "server"
+  ],
+  "title": "LicenseState",
+  "type": "object"
+}

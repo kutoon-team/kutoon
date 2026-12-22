@@ -6,7 +6,7 @@ description = "Kutoon local ML engine (detection, OCR, translation, inpainting)"
 authors = [
     { name = "Kutoon" }
 ]
-requires-python = ">=3.12"
+requires-python = ">=3.12,<3.15"
 dependencies = [
     "certifi>=2026.10.23",
     "fastapi>=0.162.0",
@@ -36,6 +36,7 @@ dependencies = [
     "uvicorn[standard]>=0.54.0",
     "skia-python>=144.1",
     "jieba>=0.42.1",
+    "cryptography>=44",
 ]
 
 [project.scripts]

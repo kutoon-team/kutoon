@@ -24,6 +24,7 @@ from kutoon_engine.glossary.edits import apply_glossary_ops
 from kutoon_engine.glossary.extract import extract as extract_glossary
 from kutoon_engine.inpaint.patch import HISTORY_DIR
 from kutoon_engine.language import SOURCES, convert, convert_any
+from kutoon_engine.license import LicenseStore
 from kutoon_engine.llm import ChatClient, LLMRejected, LLMUnavailable, deepseek_client, polish_client
 from kutoon_engine.llm.gemini import SfxAnswer
 from kutoon_engine.llm.online import OnlineReader, online_client
@@ -211,6 +212,7 @@ class ChapterService:
         generative_factory: Callable[[], object] | None = None,
         segmenter_factory: Callable[[], object] | None = None,
         gemini_factory: Callable[[], object | None] | None = None,
+        licenses: LicenseStore | None = None,
     ) -> None:
         self.models = models
         self.jobs = jobs or JobManager()
@@ -236,6 +238,7 @@ class ChapterService:
         self._text_segmenter_factory = segmenter_factory
         self.rules = RulesStore()
         self.work = WorkStore()
+        self.licenses = licenses or LicenseStore()
         models.register(DETECTOR_MODEL, "cpu", resident=False)
         models.register(OCR_ENGINE, "ane", resident=False)
 
@@ -1093,6 +1096,8 @@ class ChapterService:
         doc = self.store.load(layout)
         if doc.clean is None:
             raise JobFailure(ErrorCode.REVIEW_REQUIRED, "请先去字，再导出")
+        # The mark comes off only with a licence that allows it (M6); asked for anyway, it stays.
+        watermark = watermark or not self.licenses.watermark_free()
         settings = self.settings_for(layout)
         target = settings.target_language
         faces = Fonts(fonts.dialogue, fonts.sfx, fonts.sfx_soft) if fonts is not None else Fonts()

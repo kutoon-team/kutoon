@@ -3,6 +3,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { ExportStarted } from "./contract/export_started";
+import type { LicenseState } from "./contract/license_state";
 import type { FontsState } from "./contract/fonts_state";
 import type { HardwareState } from "./contract/hardware_state";
 import type { JobStatus } from "./contract/job_status";
@@ -82,6 +83,12 @@ export const api = {
   removeModel: (id: string) => post<ModelsState>("/models/remove", { id }),
   fonts: () => get<FontsState>("/fonts"),
   importFonts: (paths: string[]) => post<FontsState>("/fonts/import", { paths }),
+  license: () => get<LicenseState>("/license"),
+  activateLicense: (code: string) => post<LicenseState>("/license/activate", { code }),
+  importLicense: (path: string) => post<LicenseState>("/license/import", { path }),
+  refreshLicense: () => post<LicenseState>("/license/refresh", {}),
+  deactivateLicense: () => post<LicenseState>("/license/deactivate", {}),
+  removeLicense: () => post<LicenseState>("/license/remove", {}),
   removeFont: (name: string) => post<FontsState>("/fonts/remove", { name }),
   series: (path: string) => post<SeriesState>("/series/chapters", { path }),
   /** Exports with the user's export settings (format, quality, mark). */

@@ -37,7 +37,7 @@ export type Route =
   | { page: "sfx" }
   | { page: "settings"; section?: SettingsSection };
 
-export type SettingsSection = "translation" | "models" | "fonts" | "general" | "about";
+export type SettingsSection = "translation" | "models" | "fonts" | "general" | "license" | "about";
 
 interface AppState {
   settings: Settings;

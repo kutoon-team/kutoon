@@ -8,6 +8,7 @@ import type { HardwareState } from "../contract/hardware_state";
 import { useT } from "../i18n";
 import { useApp, type SettingsSection } from "../state";
 import { Topbar, useToast } from "../ui";
+import { LicenseSection, useLicense } from "./License";
 import { ModelList, ScanButton, tierNames, useModels, type Tier } from "./Models";
 
 function Row({ title, hint, children, top }: { title: ReactNode; hint?: ReactNode; children?: ReactNode; top?: boolean }) {
@@ -293,7 +294,9 @@ function Fonts() {
 
 function General() {
   const t = useT();
-  const { settings, update } = useApp();
+  const { settings, update, go } = useApp();
+  const { state: license } = useLicense();
+  const free = !!license?.watermarkFree;
   const keys: [string, string][] = [
     [t("下一步", "Next step"), "⌘↩"],
     [t("上一个 / 下一个区域", "Previous / next region"), "↑ ↓"],
@@ -340,8 +343,20 @@ function General() {
             onChange={(v) => update({ exportFormat: v })}
           />
         </Row>
-        <Row title={t("导出时加水印", "Mark exported pages")} hint={t("每张图底部叠加半透明的「咕咚汉化」；编辑预览里从不显示", "A translucent 咕咚汉化 over the bottom of each page; never in the editor")}>
-          <input type="checkbox" checked={settings.exportWatermark ?? true} onChange={(e) => update({ exportWatermark: e.target.checked })} />
+        <Row
+          title={t("导出时加水印", "Mark exported pages")}
+          hint={
+            free ? (
+              t("每张图底部叠加半透明的「咕咚汉化」；编辑预览里从不显示", "A translucent 咕咚汉化 over the bottom of each page; never in the editor")
+            ) : (
+              <>
+                {t("未授权时导出总会带水印。", "Without a licence exports always carry it. ")}
+                <a onClick={() => go({ page: "settings", section: "license" })}>{t("去授权", "Get a licence")}</a>
+              </>
+            )
+          }
+        >
+          <input type="checkbox" disabled={!free} checked={free ? (settings.exportWatermark ?? true) : true} onChange={(e) => update({ exportWatermark: e.target.checked })} />
         </Row>
         <Row title={t("JPG / WebP 质量", "JPG / WebP quality")}>
           <input type="range" min={60} max={100} value={settings.exportQuality} onChange={(e) => update({ exportQuality: Number(e.target.value) })} />
@@ -366,6 +381,7 @@ function General() {
 function About() {
   const t = useT();
   const { status, settings } = useApp();
+  const { state: license } = useLicense();
   const [version, setVersion] = useState("");
   useEffect(() => {
     getVersion().then(setVersion);
@@ -392,8 +408,8 @@ function About() {
       </div>
       <h2>{t("导出水印", "Export watermark")}</h2>
       <div className="group">
-        <Row title={t("导出图片底部叠加半透明的「咕咚汉化」", "A translucent 咕咚汉化 over the bottom of exported pages")} hint={t("在「通用与导出」里可以关掉；以后改为授权后才能关。", "Can be turned off in General & export; later, with a licence only.")}>
-          <span className="pill">{settings.exportWatermark ?? true ? t("开", "On") : t("关", "Off")}</span>
+        <Row title={t("导出图片底部叠加半透明的「咕咚汉化」", "A translucent 咕咚汉化 over the bottom of exported pages")} hint={t("授权后可以在「通用与导出」里关掉。", "With a licence it can be turned off in General & export.")}>
+          <span className="pill">{license?.watermarkFree && settings.exportWatermark === false ? t("关", "Off") : t("开", "On")}</span>
         </Row>
       </div>
     </section>
@@ -408,6 +424,7 @@ export function SettingsPage({ section }: { section: SettingsSection }) {
     ["models", t("本机与模型", "Computer & models")],
     ["fonts", t("字体", "Fonts")],
     ["general", t("通用与导出", "General & export")],
+    ["license", t("授权", "Licence")],
     ["about", t("关于", "About")],
   ];
   return (
@@ -429,6 +446,7 @@ export function SettingsPage({ section }: { section: SettingsSection }) {
             {section === "models" && <ModelsSection />}
             {section === "fonts" && <Fonts />}
             {section === "general" && <General />}
+            {section === "license" && <LicenseSection />}
             {section === "about" && <About />}
           </div>
         </div>
