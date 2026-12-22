@@ -41,7 +41,6 @@ export function WorkSetup({ work, title, onDone }: { work: Work; title: string; 
           {state.sources.map((o) => (
             <button key={o.code} disabled={!o.supported} className={o.code === source ? "on" : ""} onClick={() => setSource(o.code)} title={o.supported ? undefined : t("即将支持", "Coming")}>
               {o.name}
-              {o.supported && !o.ai ? t("（人工翻译）", " (by hand)") : ""}
             </button>
           ))}
         </div>

@@ -433,7 +433,6 @@ function WorkSection({ state, anchor, onSaved }: { state: WorkSettingsState; anc
             {state.sources.map((o) => (
               <button key={o.code} disabled={!o.supported} className={o.code === s.sourceLanguage ? "on" : ""} onClick={() => call("/series/settings/edit", { sourceLanguage: o.code, targetLanguage: s.targetLanguage })}>
                 {o.name}
-                {o.supported && !o.ai ? t("（人工翻译）", " (by hand)") : ""}
               </button>
             ))}
           </div>
