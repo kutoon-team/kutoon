@@ -178,10 +178,21 @@ function Column({
               }
               onMouseDown={(e) => {
                 e.stopPropagation();
-                onSelect(r.id);
+                // Where bubbles overlap, a click on one's text picks that one (its outline reaches
+                // over the other's letters).
+                const strip = ref.current!.getBoundingClientRect();
+                const px = (e.clientX - strip.left) / scale;
+                const py = (e.clientY - strip.top) / scale;
+                const inside = (b: number[] | null | undefined) => !!b && px >= b[0] && px <= b[2] && py >= b[1] && py <= b[3];
+                const owner = inside(r.textBox) ? null : regions.find((o) => o.id !== r.id && inside(o.textBox));
+                onSelect(owner ? owner.id : r.id);
               }}
             >
               <span className="lbl">{numbers.get(r.id)}</span>
+              {/* A bubble's own text (what is erased): its outline may reach over a neighbour's. */}
+              {!q && r.kind === "bubble" && r.bubbleBox && r.textBox && (
+                <i className="rtext" style={{ left: (r.textBox[0] - x0) * scale, top: (r.textBox[1] - y0) * scale, width: (r.textBox[2] - r.textBox[0]) * scale, height: (r.textBox[3] - r.textBox[1]) * scale }} />
+              )}
             </div>
           );
         })}

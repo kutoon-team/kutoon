@@ -135,6 +135,7 @@ class Typesetter:
     preferred_lines_min_ratio: float = 0.7
     block_aspect_bias: float = 0.8
     bubble_shrink_limit: float = 0.85
+    run_margin: float = 0.12  # room at both ends of a line in a bubble, as a fraction of the size
     _widths: dict = field(default_factory=dict, repr=False, compare=False)
 
     # -- measurement ------------------------------------------------------------------------

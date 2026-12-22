@@ -184,7 +184,7 @@ def layout_in_bubble(
             run = mask.interval(y0, y0 + size, axis)
             if run is None:
                 return None
-            m = margin(size)
+            m = max(margin(size), math.ceil(size * setter.run_margin))
             if run[1] - run[0] - 2 * m <= size:
                 return None
             limits.append((run[0] + m, run[1] - m))
@@ -234,6 +234,9 @@ def layout_in_bubble(
             mended = tx.destub(option, width, limit)
             if mended != option and fits_limits(mended):
                 options.append(mended)
+        # Only as many lines as were measured: fewer would be re-centred onto rows whose width was
+        # never checked (a line ran out of the bubble, 笑面夜叉 4话 #102); that count is tried itself.
+        options = [o for o in options if len(o) == count]
         if not options:
             return None
 

@@ -22,6 +22,7 @@ CORNER = frozenset("。，、．,.")
 _CELLS = re.compile(r"[!?！？]{2}|.", re.DOTALL)
 NARROW_ADVANCE = 0.7  # Latin letters and digits stand upright, closer together
 SPACE_ADVANCE = 0.5
+COLUMN_END_MARGIN = 0.45  # a column keeps clear of the bubble's top and bottom (they often meet a panel border)
 
 
 def cells(text: str) -> list[str]:
@@ -50,6 +51,7 @@ class VerticalSetter(Typesetter):
 
 def vertical_setter(setter: Typesetter) -> VerticalSetter:
     out = VerticalSetter(**{f.name: getattr(setter, f.name) for f in fields(setter) if f.init and f.name != "_widths"})
+    out.run_margin = COLUMN_END_MARGIN
     return out
 
 
