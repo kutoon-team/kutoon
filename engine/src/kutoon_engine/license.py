@@ -48,11 +48,11 @@ LICENSE_FILE = "license.json"
 SERVER_ENV = "KUTOON_LICENSE_SERVER"
 KEYS_ENV = "KUTOON_LICENSE_KEYS"  # extra trusted public keys (base64, comma separated): development
 DEFAULT_SERVER = "https://www.kutoon.com"
-#: The server's client endpoints (docs/license-api.md).
+#: The client endpoints (docs/license-api.md): the website forwards /api/... to the console.
 ACTIVATE, REFRESH, DEACTIVATE = (
-    "/app/kutoonlicense/activate",
-    "/app/kutoonlicense/refresh",
-    "/app/kutoonlicense/deactivate",
+    "/api/kutoonlicense/activate",
+    "/api/kutoonlicense/refresh",
+    "/api/kutoonlicense/deactivate",
 )
 #: The server's Ed25519 public keys (raw 32 bytes, base64). Several: a key can be rotated.
 PUBLIC_KEYS: tuple[str, ...] = ()
@@ -295,12 +295,15 @@ class LicenseStore:
             raise LicenseError(_message(answer) or f"授权服务器拒绝了请求（HTTP {exc.code}）") from None
         except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
             raise LicenseError(f"连不上授权服务器：{exc}。也可以向我们索取授权文件后离线导入") from None
-        # The server's usual envelope ({"code": 0, "data": {...}}) or the bare answer.
-        if isinstance(answer, dict) and "code" in answer and answer.get("code") not in (0, 200, "0", "200"):
+        # The console's envelope ({"result": "success", "code": 0, "msg": null, "model": {...}}).
+        if not isinstance(answer, dict):
+            return {}
+        if answer.get("result") == "fail" or ("code" in answer and answer.get("code") not in (0, "0")):
             raise LicenseError(_message(answer) or "授权服务器拒绝了请求")
-        if isinstance(answer, dict) and isinstance(answer.get("data"), dict):
-            return answer["data"]
-        return answer if isinstance(answer, dict) else {}
+        for key in ("model", "data"):
+            if isinstance(answer.get(key), dict):
+                return answer[key]
+        return answer
 
 
 def _message(answer) -> str | None:

@@ -104,9 +104,19 @@ class _Server(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         _Server.calls.append((self.path, body))
         if self.path.endswith("/activate") and body["code"] == "ENVELOPE":  # the server's usual wrapping
-            self._answer(200, {"code": 0, "data": {"license": sign({**PERSONAL, "machine": body["machine"]})}})
+            self._answer(
+                200,
+                {
+                    "result": "success",
+                    "code": 0,
+                    "msg": None,
+                    "model": {"license": sign({**PERSONAL, "machine": body["machine"]})},
+                },
+            )
         elif self.path.endswith("/activate") and body["code"] == "USED":
-            self._answer(200, {"code": 40902, "msg": "这个授权码已经激活在另一台电脑上"})
+            self._answer(
+                200, {"result": "fail", "code": 40901, "msg": "这个授权码已经激活在另一台电脑上", "model": None}
+            )
         elif self.path.endswith("/activate") and body["code"] != "GOOD-CODE":
             self._answer(404, {"error": {"code": "not_found", "message": "授权码不存在"}})
         elif self.path.endswith(("/activate", "/refresh")):
@@ -138,13 +148,13 @@ def test_activation_refresh_and_release_with_the_server(tmp_path: Path) -> None:
         state = s.activate(" GOOD-CODE ")
         assert state.status == "valid" and state.expires_at is None
         path, body = _Server.calls[-1]
-        assert path == "/app/kutoonlicense/activate" and body["code"] == "GOOD-CODE" and body["machine"] == MACHINE
+        assert path == "/api/kutoonlicense/activate" and body["code"] == "GOOD-CODE" and body["machine"] == MACHINE
 
         assert s.refresh().expires_at.year == 2099
-        assert _Server.calls[-1][0] == "/app/kutoonlicense/refresh"
+        assert _Server.calls[-1][0] == "/api/kutoonlicense/refresh"
 
         assert s.deactivate().status == "none" and not s.path.exists()
-        assert _Server.calls[-1][0] == "/app/kutoonlicense/deactivate"
+        assert _Server.calls[-1][0] == "/api/kutoonlicense/deactivate"
     finally:
         server.shutdown()
 

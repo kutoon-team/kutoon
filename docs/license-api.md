@@ -1,6 +1,6 @@
 # 咕咚汉化授权：接口与数据约定
 
-服务器（fav_pro 的 console，www.kutoon.com）负责签发授权，桌面软件（Kutoon 引擎）负责离线验证。本文是两边的约定；软件端已按此实现（`engine/src/kutoon_engine/license.py`）。
+服务器（fav_pro 的 console，经网站 www.kutoon.com 转发）负责签发授权，桌面软件（Kutoon 引擎）负责离线验证。本文是两边的约定；软件端已按此实现（`engine/src/kutoon_engine/license.py`）。
 
 ## 1. 原则
 
@@ -67,7 +67,7 @@ macOS 取 `IOPlatformUUID`，Windows 取注册表 `HKLM\SOFTWARE\Microsoft\Crypt
 
 ## 6. 客户端接口（不需要登录）
 
-基址 `https://www.kutoon.com`，POST，`Content-Type: application/json`。三个接口的请求都带：
+基址 `https://www.kutoon.com`，路径 `/api/kutoonlicense/...`，由网站（web）转发到 console 的 `/app/kutoonlicense/...`（网关的公开域名要求 App 的加密协议，桌面软件不走网关）。POST，`Content-Type: application/json`。三个接口的请求都带：
 
 | 字段 | 说明 |
 |---|---|
@@ -75,13 +75,13 @@ macOS 取 `IOPlatformUUID`，Windows 取注册表 `HKLM\SOFTWARE\Microsoft\Crypt
 | `app_version` | 软件版本，如 `1.2.0` |
 | `platform` | `darwin` / `win32` |
 
-**响应外壳**：沿用 console 的约定 `{"code": 0, "data": {...}}`；失败时 `code` 非 0，`msg` 写**给用户看的中文**（软件原样显示）。HTTP 状态码 200 或 4xx 都可以，软件两种都认。
+**响应外壳**：console 的约定 `{"result": "success", "code": 0, "msg": null, "model": {...}}`；失败时 `result` 为 `"fail"`，`code` 用下表的错误码，`msg` 写**给用户看的中文**（软件原样显示）。HTTP 状态码 200 或 4xx 都可以，软件两种都认。
 
-### 6.1 激活 `POST /app/kutoonlicense/activate`
+### 6.1 激活 `POST /api/kutoonlicense/activate`
 
 请求：`{"code": "KUTOON-…", "machine": "…", "app_version": "…", "platform": "…"}`
 
-成功：`{"code": 0, "data": {"license": "<授权文件全文>"}}`，`machine` 字段写入本机指纹。
+成功：`{"result": "success", "code": 0, "msg": null, "model": {"license": "<授权文件全文>"}}`，`machine` 字段写入本机指纹。
 
 规则：
 - 授权码存在且有效；同一设备重复激活**幂等**（返回新签的文件，不多占名额）。
@@ -89,17 +89,17 @@ macOS 取 `IOPlatformUUID`，Windows 取注册表 `HKLM\SOFTWARE\Microsoft\Crypt
 - 订阅已到期：仍然返回文件（软件显示「已到期」），方便用户续费后刷新。
 - `max_major` 写授权买的大版本；`app_version` 的大版本更高时照常返回（软件显示「版本不符」）。
 
-### 6.2 刷新 `POST /app/kutoonlicense/refresh`
+### 6.2 刷新 `POST /api/kutoonlicense/refresh`
 
 请求：`{"license": "<当前授权文件全文>", "machine", "app_version", "platform"}`
 
 服务器先验签（必须是我们签的），取出 `license_id`，查库返回**当前最新**的授权（续期后的 `expires_at`、升级后的 `max_major`、吊销状态），重新签发。设备必须是该授权已登记的设备。
 
-### 6.3 释放 `POST /app/kutoonlicense/deactivate`
+### 6.3 释放 `POST /api/kutoonlicense/deactivate`
 
 请求：`{"license": "<当前授权文件全文>", "machine", "app_version", "platform"}`
 
-验签后释放该设备的名额，成功返回 `{"code": 0, "data": {}}`。软件随后删除本机的授权文件。建议限制释放频率（如每个授权 30 天内最多 3 次），防止一码多人轮流用。
+验签后释放该设备的名额，成功返回 `{"result": "success", "code": 0, "msg": null, "model": {}}`。软件随后删除本机的授权文件。建议限制释放频率（如每个授权 30 天内最多 3 次），防止一码多人轮流用。
 
 ### 错误码（`code`，`msg` 举例）
 
@@ -117,7 +117,7 @@ macOS 取 `IOPlatformUUID`，Windows 取注册表 `HKLM\SOFTWARE\Microsoft\Crypt
 ## 7. 限流
 
 - 激活接口：同一 IP 每分钟 10 次、每天 100 次；同一授权码每小时 20 次（Redis 计数）。
-- Cloudflare 再加一条针对 `/app/kutoonlicense/*` 的速率规则。
+- Cloudflare 再加一条针对 `/api/kutoonlicense/*` 的速率规则。
 - 失败的授权码尝试记日志，便于发现撞库。
 
 ## 8. 吊销
