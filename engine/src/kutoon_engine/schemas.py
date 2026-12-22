@@ -152,7 +152,11 @@ class TypesetStyle(WireModel):
     size: float | None = Field(None, ge=4, le=600, description="Font size in strip pixels.")
     color: str | None = Field(None, pattern=r"^#[0-9A-Fa-f]{6}$", description="Fill colour.")
     opacity: float | None = Field(None, ge=0.05, le=1, description="Fill opacity (translucent lettering).")
-    direction: SfxDirection | None = Field(None, description="SFX arrangement set by hand (overrides sfx_direction).")
+    direction: SfxDirection | None = Field(
+        None,
+        description="Set by hand: an SFX's arrangement (overrides sfx_direction); a dialogue or caption's "
+        "writing (horizontal 横排 / vertical 竖排, overriding the work's).",
+    )
     jitter: float | None = Field(None, ge=0, le=1, description="Hand-drawn feel: characters turned/scaled a little.")
     stroke_color: str | None = Field(None, pattern=r"^(#[0-9A-Fa-f]{6}|none)$", description="Outline colour or none.")
     stroke_width: float | None = Field(None, ge=0, le=0.5, description="Outline width as a fraction of the size.")
@@ -426,6 +430,11 @@ class TypesetDefaults(WireModel):
         default_factory=list, max_length=60, description="The style sheet; empty: the built-in styles."
     )
     rules: LetteringRules = Field(default_factory=LetteringRules)
+    writing: Literal["auto", "horizontal", "vertical"] | None = Field(
+        None,
+        description="Dialogue and captions: 横排, 竖排, or auto (竖排 in tall boxes); null: by the comic's "
+        "language (auto for Japanese, else horizontal).",
+    )
 
 
 class WorkSettings(WireModel):
@@ -815,6 +824,7 @@ class LetteringBox(WireModel):
     frame_angle: float = Field(
         0.0, description="Degrees the region's box is turned (a turned or distorted box); included in rotation."
     )
+    vertical: bool = Field(False, description="竖排: lines are columns (width: the columns, height: the longest).")
 
 
 class LetteringState(WireModel):

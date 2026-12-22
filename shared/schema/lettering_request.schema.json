@@ -470,7 +470,7 @@
             }
           ],
           "default": null,
-          "description": "SFX arrangement set by hand (overrides sfx_direction).",
+          "description": "Set by hand: an SFX's arrangement (overrides sfx_direction); a dialogue or caption's writing (horizontal 横排 / vertical 竖排, overriding the work's).",
           "title": "Direction"
         },
         "font": {

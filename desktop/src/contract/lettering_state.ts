@@ -42,6 +42,10 @@ export type Strokecolor = string | null;
  */
 export type Strokewidth = number;
 /**
+ * 竖排: lines are columns (width: the columns, height: the longest).
+ */
+export type Vertical = boolean;
+/**
  * Width of the block of lines (before turning).
  */
 export type Width = number;
@@ -68,5 +72,6 @@ export interface LetteringBox {
   rotation: Rotation;
   strokeColor: Strokecolor;
   strokeWidth: Strokewidth;
+  vertical: Vertical;
   width: Width;
 }

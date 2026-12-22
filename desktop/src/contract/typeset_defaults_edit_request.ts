@@ -81,6 +81,10 @@ export type Strokewidth1 = number | null;
  * @maxItems 60
  */
 export type Styles = LetterStyle[];
+/**
+ * Dialogue and captions: 横排, 竖排, or auto (竖排 in tall boxes); null: by the comic's language (auto for Japanese, else horizontal).
+ */
+export type Writing = ("auto" | "horizontal" | "vertical") | null;
 
 export interface TypesetDefaultsEditRequest {
   baseRevision: Baserevision;
@@ -97,6 +101,7 @@ export interface TypesetDefaults {
   rules?: LetteringRules;
   sfx?: CategoryDefaults;
   styles?: Styles;
+  writing?: Writing;
 }
 /**
  * Lettering defaults of one kind of text in a work; unset fields keep the built-in automatic values.

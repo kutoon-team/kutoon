@@ -91,6 +91,10 @@ export type Strokewidth1 = number | null;
  */
 export type Styles = LetterStyle[];
 /**
+ * Dialogue and captions: 横排, 竖排, or auto (竖排 in tall boxes); null: by the comic's language (auto for Japanese, else horizontal).
+ */
+export type Writing = ("auto" | "horizontal" | "vertical") | null;
+/**
  * ai: OCR, terms, draft and polish before the erase; manual: a person translates from the original, so only detection, review, the erase (every box) and the export.
  */
 export type Workflow = "ai" | "manual";
@@ -131,6 +135,7 @@ export interface TypesetDefaults {
   rules: LetteringRules;
   sfx: CategoryDefaults;
   styles: Styles;
+  writing: Writing;
 }
 /**
  * Lettering defaults of one kind of text in a work; unset fields keep the built-in automatic values.

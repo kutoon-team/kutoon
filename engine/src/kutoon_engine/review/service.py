@@ -96,6 +96,15 @@ DETECTOR_MODEL = "ctbd-rtdetr-v2"
 DETECTOR_NORMALIZATION = "imagenet"
 
 
+
+def lettering_defaults(settings: WorkSettings) -> TypesetDefaults:
+    """A work's lettering defaults with its writing resolved: unset, manga (Japanese) letters 竖排 in
+    tall boxes by itself; other comics horizontally."""
+    d = settings.typeset_defaults
+    if d.writing is not None:
+        return d
+    return d.model_copy(update={"writing": "auto" if settings.source_language == "ja" else "horizontal"})
+
 class SfxReader(Protocol):
     def read(self, image: Image.Image) -> str | None: ...
     def close(self) -> None: ...
@@ -365,6 +374,10 @@ class ChapterService:
 
     def settings_for(self, layout: StripLayout) -> WorkSettings:
         return self.work.load(series_root(layout.root))[0]
+
+    def defaults_for(self, layout: StripLayout) -> TypesetDefaults:
+        """The work's lettering defaults, its writing resolved (unset: 竖排 by itself for Japanese)."""
+        return lettering_defaults(self.settings_for(layout))
 
     def work_state(self, path: str) -> WorkSettingsState:
         return self.work.state(series_root(self.layout(path).root))
@@ -917,7 +930,7 @@ class ChapterService:
         image = self.previews.get(layout, self._clean_folder_name(doc)).render(
             index,
             regions if regions is not None else doc.regions,
-            self.settings_for(layout).typeset_defaults,
+            self.defaults_for(layout),
             faces,
             rows=(rows[0], rows[1]) if rows else None,
         )
@@ -936,7 +949,7 @@ class ChapterService:
         doc = self.store.load(layout)
         faces = Fonts(fonts.dialogue, fonts.sfx, fonts.sfx_soft) if fonts is not None else Fonts()
         items = self.previews.get(layout, self._clean_folder_name(doc)).lettering(
-            index, regions if regions is not None else doc.regions, self.settings_for(layout).typeset_defaults, faces
+            index, regions if regions is not None else doc.regions, self.defaults_for(layout), faces
         )
         if items is None:
             raise JobFailure(ErrorCode.NOT_FOUND, "缺少这一张的去字图")
@@ -966,7 +979,7 @@ class ChapterService:
                     current.regions,
                     current.clean.folder if current.clean else doc.clean.folder,
                     target,
-                    defaults=settings.typeset_defaults,
+                    defaults=lettering_defaults(settings),
                     fonts=faces,
                     image_format=image_format,
                     quality=quality,

@@ -78,6 +78,7 @@ class Layout:
     line_centers: list[float] | None = None  # per-line centres (strip x) in an irregular bubble
     align: str = "center"  # "left" / "right": lines flush with the area's edge (a style's choice)
     warp: Any = None  # 3×3 projective map (numpy) onto a turned or distorted box; None: upright
+    vertical: bool = False  # 竖排: lines are columns, right to left; line_centers their middles' y
 
 
 RECT, ELLIPSE = "rect", "ellipse"

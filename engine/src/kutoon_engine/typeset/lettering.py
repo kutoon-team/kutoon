@@ -16,6 +16,7 @@ from PIL import Image
 
 from kutoon_engine.schemas import CategoryDefaults, ReviewRegion, TypesetDefaults, TypesetStyle
 from kutoon_engine.typeset import bubble as bl
+from kutoon_engine.typeset import vertical as vt
 from kutoon_engine.typeset.layout import (
     BUBBLE_SIZE_RATIO,
     DIALOGUE_SIZE_RATIO,
@@ -210,6 +211,8 @@ def automatic(
     if st.size_min is not None:
         setter = replace(setter, min_font_size=strip_width * st.size_min)
     area, shape = text_frame(region)
+    if wants_vertical(region, defaults, manual):
+        return _automatic_vertical(region, text, s, manual, setter, defaults, strip_width, fonts, st, plain)
     lum = luminance(s, area)
     sfx_color = ink_color(s, area)
     style = style_for(region, lum, sfx_color, fonts)
@@ -238,6 +241,68 @@ def automatic(
     return setter.layout(text, area, style, shape=shape, ceiling=ceiling)
 
 
+VERTICAL_ASPECT = 1.1  # 竖排 by itself (writing "auto"): a box this much taller than wide
+
+
+def wants_vertical(region: ReviewRegion, defaults: TypesetDefaults, manual: TypesetStyle) -> bool:
+    """竖排 for this dialogue or caption: set by hand, else the work's writing (by itself: tall boxes)."""
+    if is_sfx(region):
+        return False
+    if manual.direction in ("vertical", "horizontal"):
+        return manual.direction == "vertical"
+    mode = defaults.writing or "horizontal"
+    if mode != "auto":
+        return mode == "vertical"
+    box = Rect.from_box(region.bubble_box if region.kind.value == "bubble" and region.bubble_box else region.text_box)
+    return box.h > box.w * VERTICAL_ASPECT
+
+
+def _automatic_vertical(
+    region: ReviewRegion,
+    text: str,
+    s: SliceImages,
+    manual: TypesetStyle,
+    setter: Typesetter,
+    defaults: TypesetDefaults,
+    strip_width: float,
+    fonts: Fonts,
+    st,
+    plain: bool,
+) -> Layout | None:
+    """The automatic 竖排 layout: the horizontal fitting in the turned frame (`typeset.vertical`)."""
+    area, shape = text_frame(region)
+    style = style_for(region, luminance(s, area), ink_color(s, area), fonts)
+    if manual.font:
+        style = replace(style, font_name=manual.font)
+    work = vt.vertical_setter(setter)
+    if manual.line_spacing is not None:
+        work = work.with_spacing(manual.line_spacing)
+    top, bottom = s.offset_y, s.offset_y + s.strip_height
+    if not plain and region.kind.value == "bubble" and region.bubble_box is not None:
+        bubble = Rect.from_box(region.bubble_box)
+        if bubble.y >= top and bubble.max_y <= bottom:
+            seed_box = Rect.from_box(region.text_box) if region.text_box is not None else bubble
+            mask = bl.detect_mask(s.clean, s.scale, s.offset_y, bubble, (seed_box.mid_x, seed_box.mid_y))
+            if mask is not None:
+                cap = manual.size if manual.size is not None else dialogue_cap(region, defaults, strip_width)
+                fitted = bl.layout_in_bubble(
+                    work, text, vt.turned_mask(mask), style, cap, exact_size=manual.size is not None
+                )
+                if fitted is not None:
+                    return vt.upright(fitted)
+    frame = vt.turned(area)
+    if manual.size is not None:
+        return vt.upright(work.layout_fixed(text, frame, style, manual.size, shape=shape))
+    ceiling = font_ceiling(region)
+    if region.kind.value != "bubble" and region.text_box is not None:
+        ceiling = Rect.from_box(region.text_box).w * 0.95  # one column at most as wide as the box
+    if shape == ELLIPSE:
+        ceiling = min(strip_width * DIALOGUE_SIZE_RATIO, ceiling)
+    if st.size_max is not None:
+        ceiling = min(ceiling, strip_width * st.size_max)
+    return vt.upright(work.layout(text, frame, style, shape=shape, ceiling=ceiling))
+
+
 def apply_manual(result: Layout, region: ReviewRegion, text: str, manual: TypesetStyle, setter: Typesetter) -> Layout:
     """The person's adjustments, applied exactly as set."""
     result = replace(result)
@@ -262,8 +327,12 @@ def apply_manual(result: Layout, region: ReviewRegion, text: str, manual: Typese
         spacing = (
             manual.line_spacing if manual.line_spacing is not None else result.line_height / max(result.font_size, 1)
         )
-        frame = Rect(result.area.mid_x - manual.width / 2, result.area.y, manual.width, 1e6)
-        wrapped = setter.layout_fixed(text, frame, result.style, size, line_spacing=spacing)
+        if result.vertical:  # the width set by hand is the columns' length
+            frame = Rect(result.area.mid_y - manual.width / 2, -result.area.max_x, manual.width, 1e6)
+            wrapped = vt.vertical_setter(setter).layout_fixed(text, frame, result.style, size, line_spacing=spacing)
+        else:
+            frame = Rect(result.area.mid_x - manual.width / 2, result.area.y, manual.width, 1e6)
+            wrapped = setter.layout_fixed(text, frame, result.style, size, line_spacing=spacing)
         result.lines, result.font_size, result.line_height = wrapped.lines, size, size * spacing
         result.line_centers = None
         result.stagger = result.stagger if len(result.lines) > 1 else 0.0
@@ -274,7 +343,10 @@ def apply_manual(result: Layout, region: ReviewRegion, text: str, manual: Typese
         result.line_height = manual.size * spacing
         if result.line_centers:
             mid = sum(result.line_centers) / len(result.line_centers)
-            result.area = result.area.offset(mid - result.area.mid_x, 0)
+            if result.vertical:
+                result.area = result.area.offset(0, mid - result.area.mid_y)
+            else:
+                result.area = result.area.offset(mid - result.area.mid_x, 0)
         result.line_centers = None
         result.stagger = result.stagger if len(lines) > 1 else 0.0
     if manual.jitter is not None:
@@ -283,8 +355,10 @@ def apply_manual(result: Layout, region: ReviewRegion, text: str, manual: Typese
         result.rotation = manual.rotation * math.pi / 180
     if manual.offset_x is not None or manual.offset_y is not None:
         result.area = result.area.offset(manual.offset_x or 0, manual.offset_y or 0)
-        if result.line_centers and manual.offset_x:  # per-line centres (irregular bubble) move with it
-            result.line_centers = [c + manual.offset_x for c in result.line_centers]
+        # Per-line centres (irregular bubble) move with it: x for lines, y for columns.
+        along = manual.offset_y if result.vertical else manual.offset_x
+        if result.line_centers and along:
+            result.line_centers = [c + along for c in result.line_centers]
     return result
 
 

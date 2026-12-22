@@ -14,6 +14,7 @@ import skia
 
 from kutoon_engine.review.geometry import apply_homography, rect_corners
 from kutoon_engine.schemas import ReviewRegion, TypesetDefaults
+from kutoon_engine.typeset import vertical as vt
 from kutoon_engine.typeset.fonts import FONTS
 from kutoon_engine.typeset.layout import Layout, Typesetter, text_frame
 from kutoon_engine.typeset.lettering import Fonts, LetteringCache, SliceImages, letter
@@ -89,6 +90,34 @@ def _draw_jittered(canvas: skia.Canvas, text: str, line: int, layout: Layout, in
         x += w
 
 
+def _draw_columns(canvas: skia.Canvas, layout: Layout, ink_middle: float) -> None:
+    """竖排: each column's cells stacked downwards, columns right to left (`typeset.vertical`)."""
+    size = layout.font_size
+    see_through = layout.style.stroke is not None and layout.style.fill[3] < 1
+    for index, column in enumerate(layout.lines):
+        cx = vt.column_x(layout, index)
+        y = vt.column_top(layout, index)
+        if see_through:
+            canvas.saveLayer()
+        for cell in vt.cells(column):
+            step = vt.advance(cell, size)
+            w = FONTS.measure(layout.style.font_name, size, cell)
+            canvas.save()
+            canvas.translate(cx, y + step / 2)
+            if cell in vt.TURNED:
+                canvas.rotate(90)
+            elif cell in vt.CORNER:
+                canvas.translate(size * 0.5, -size * 0.5)
+            elif w > size * 0.95:  # two marks in one cell
+                canvas.scale(size * 0.95 / w, 1)
+            canvas.translate(-w / 2, ink_middle)
+            _draw_line(canvas, cell, layout)
+            canvas.restore()
+            y += step
+        if see_through:
+            canvas.restore()
+
+
 def draw(canvas: skia.Canvas, layout: Layout) -> None:
     """Draws a layout into a canvas whose user space is strip pixels, y down."""
     size = layout.font_size
@@ -102,6 +131,10 @@ def draw(canvas: skia.Canvas, layout: Layout) -> None:
         canvas.translate(layout.area.mid_x, layout.area.mid_y)
         canvas.rotate(math.degrees(layout.rotation))
         canvas.translate(-layout.area.mid_x, -layout.area.mid_y)
+    if layout.vertical:
+        _draw_columns(canvas, layout, ink_middle)
+        canvas.restore()
+        return
     n = len(layout.lines)
     for index, text in enumerate(layout.lines):
         w = FONTS.measure(layout.style.font_name, size, text)

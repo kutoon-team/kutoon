@@ -132,7 +132,7 @@ export type Translationedited = boolean;
  */
 export type Color = string | null;
 /**
- * SFX arrangement set by hand (overrides sfx_direction).
+ * Set by hand: an SFX's arrangement (overrides sfx_direction); a dialogue or caption's writing (horizontal 横排 / vertical 竖排, overriding the work's).
  */
 export type Direction = ("horizontal" | "vertical" | "rotated") | null;
 /**

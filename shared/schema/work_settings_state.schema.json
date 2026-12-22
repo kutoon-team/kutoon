@@ -437,6 +437,24 @@
           "maxItems": 60,
           "title": "Styles",
           "type": "array"
+        },
+        "writing": {
+          "anyOf": [
+            {
+              "enum": [
+                "auto",
+                "horizontal",
+                "vertical"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Dialogue and captions: 横排, 竖排, or auto (竖排 in tall boxes); null: by the comic's language (auto for Japanese, else horizontal).",
+          "title": "Writing"
         }
       },
       "required": [
@@ -444,7 +462,8 @@
         "sfx",
         "caption",
         "styles",
-        "rules"
+        "rules",
+        "writing"
       ],
       "title": "TypesetDefaults",
       "type": "object"

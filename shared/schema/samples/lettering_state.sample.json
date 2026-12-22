@@ -18,7 +18,8 @@
       "strokeColor": null,
       "strokeWidth": 0.0,
       "lineSpacing": 1.22,
-      "frameAngle": 0.0
+      "frameAngle": 0.0,
+      "vertical": false
     }
   ]
 }

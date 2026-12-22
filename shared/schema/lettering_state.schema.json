@@ -86,6 +86,12 @@
           "title": "Strokewidth",
           "type": "number"
         },
+        "vertical": {
+          "default": false,
+          "description": "竖排: lines are columns (width: the columns, height: the longest).",
+          "title": "Vertical",
+          "type": "boolean"
+        },
         "width": {
           "description": "Width of the block of lines (before turning).",
           "title": "Width",
@@ -107,7 +113,8 @@
         "strokeColor",
         "strokeWidth",
         "lineSpacing",
-        "frameAngle"
+        "frameAngle",
+        "vertical"
       ],
       "title": "LetteringBox",
       "type": "object"

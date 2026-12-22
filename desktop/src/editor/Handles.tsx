@@ -1,6 +1,6 @@
 // Direct manipulation on the page.
 //  - TextLayer (译图): the selected text as a layer. Drag inside to move it, a corner to scale it (its
-//    line breaks stay), a side to re-wrap it at its size, the knob above to turn it (⇧ snaps to 15°,
+//    line breaks stay), a side to re-wrap it at its size (竖排: the top or bottom, the columns' length), the knob above to turn it (⇧ snaps to 15°,
 //    double-click: level). The page re-renders as you drag; the release is one undoable edit.
 //  - BoxEditor (原图/去字, review): move, resize, turn or distort the region's box.
 //  - BoxDrawer: draw a new box.
@@ -40,7 +40,7 @@ export function styled(origin: Style, base: LetteringBox, g: Gesture, scale: num
   } else if (g.kind === "stretch") {
     next.size = Math.round(base.fontSize);
     next.lines = null;
-    next.width = Math.round(Math.max(base.fontSize, base.width + g.d / scale));
+    next.width = Math.round(Math.max(base.fontSize, (base.vertical ? base.height : base.width) + g.d / scale));
   } else {
     next.rotation = Math.round((((g.deg - frame + 540) % 360) - 180) * 10) / 10;
   }
@@ -80,7 +80,8 @@ export function TextLayer({
     w = (w - 2 * PAD) * live.f + 2 * PAD;
     h = (h - 2 * PAD) * live.f + 2 * PAD;
   } else if (live?.kind === "stretch") {
-    w = Math.max(b.fontSize * scale + 2 * PAD, w + live.d);
+    if (b.vertical) h = Math.max(b.fontSize * scale + 2 * PAD, h + live.d);
+    else w = Math.max(b.fontSize * scale + 2 * PAD, w + live.d);
   } else if (live?.kind === "rotate") deg = live.deg;
 
   const point = (e: { clientX: number; clientY: number }): [number, number] => {
@@ -122,8 +123,8 @@ export function TextLayer({
     });
   const onSide = (side: 1 | -1) => (e: RPointerEvent) =>
     start(e, (x, y) => {
-      const [ax] = rotate(x - anchor.current!.x, y - anchor.current!.y, -b.rotation);
-      return { kind: "stretch", d: 2 * side * ax };
+      const [ax, ay] = rotate(x - anchor.current!.x, y - anchor.current!.y, -b.rotation);
+      return { kind: "stretch", d: 2 * side * (b.vertical ? ay : ax) };
     });
   const onKnob = (e: RPointerEvent) =>
     start(e, (x, y, ev) => {
@@ -157,13 +158,15 @@ export function TextLayer({
         return <i key={i} className="tl-corner" style={{ left: p.left, top: p.top, cursor: i === 0 || i === 3 ? "nwse-resize" : "nesw-resize" }} onPointerDown={onCorner} />;
       })}
       {([-1, 1] as const).map((side) => {
-        const p = at((side * w) / 2, 0);
-        return <i key={side} className="tl-side" style={{ left: p.left, top: p.top, transform: `translate(-50%, -50%) rotate(${deg}deg)` }} onPointerDown={onSide(side)} />;
+        // 竖排: the columns' length is set at the top and bottom.
+        const p = b.vertical ? at(0, (side * h) / 2) : at((side * w) / 2, 0);
+        const turn = b.vertical ? deg + 90 : deg;
+        return <i key={side} className="tl-side" style={{ left: p.left, top: p.top, transform: `translate(-50%, -50%) rotate(${turn}deg)`, cursor: b.vertical ? "ns-resize" : undefined }} onPointerDown={onSide(side)} />;
       })}
       <i className="tl-knob" style={{ left: knob.left, top: knob.top }} onPointerDown={onKnob} onDoubleClick={() => onCommit({ ...style, rotation: 0 })} title="⇧ 15° · ⌥" />
       {live && (
         <span className="tl-readout" style={{ left: cx, top: cy + h / 2 + 10 }}>
-          {live.kind === "rotate" ? `${deg.toFixed(1)}°` : live.kind === "scale" ? `${Math.round(b.fontSize * live.f)} px` : live.kind === "stretch" ? `${Math.round(Math.max(b.fontSize, b.width + live.d / scale))} px` : `${Math.round(live.dx / scale)}, ${Math.round(live.dy / scale)}`}
+          {live.kind === "rotate" ? `${deg.toFixed(1)}°` : live.kind === "scale" ? `${Math.round(b.fontSize * live.f)} px` : live.kind === "stretch" ? `${Math.round(Math.max(b.fontSize, (b.vertical ? b.height : b.width) + live.d / scale))} px` : `${Math.round(live.dx / scale)}, ${Math.round(live.dy / scale)}`}
         </span>
       )}
     </div>

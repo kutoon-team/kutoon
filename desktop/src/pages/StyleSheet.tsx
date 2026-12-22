@@ -600,6 +600,23 @@ export function RulesSection({ work }: { work: Work }) {
         {row(t("波浪号", "Tilde"), t("辛苦了～", "辛苦了～"), <Seg value={r.tilde} options={[["keep", t("保持原样", "As typed")], ["full", "～"], ["half", "~"]]} onChange={(v) => set({ tilde: v })} />)}
         {row(t("句末句号", "Final full stop"), t("漫画气泡里通常不写句号", "Bubbles usually go without one"), <Seg value={r.period} options={[["keep", t("保留", "Keep")], ["drop", t("去掉", "Drop")]]} onChange={(v) => set({ period: v })} />)}
       </div>
+      <h3>{t("排版方向", "Writing")}</h3>
+      <div className="group">
+        {row(
+          t("对白和旁白", "Dialogue and captions"),
+          t("自动：气泡或框明显高于宽时竖排（日漫常见），其余横排。单个框可在「排字」里另设。", "Auto: down in boxes clearly taller than wide (manga), else across. Any box can be set on its own."),
+          <Seg
+            value={work.defaults?.writing ?? "language"}
+            options={[
+              ["language", work.state.settings.sourceLanguage === "ja" ? t("按语言（自动）", "By language (auto)") : t("按语言（横排）", "By language (across)")],
+              ["auto", t("自动", "Auto")],
+              ["horizontal", t("全部横排", "All across")],
+              ["vertical", t("全部竖排", "All down")],
+            ]}
+            onChange={(v) => work.save({ writing: v === "language" ? null : v })}
+          />,
+        )}
+      </div>
       <h3>{t("新框默认用哪个样式", "Default style of new boxes")}</h3>
       <div className="group">
         {row(t("对白框", "Bubbles"), "", styleSelect("dialogueStyle", false))}

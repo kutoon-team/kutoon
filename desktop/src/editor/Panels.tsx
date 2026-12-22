@@ -580,6 +580,26 @@ function useDrawn(chapter: ChapterApi, r: Region, work: Work): LetteringBox | nu
   return drawn;
 }
 
+/** 横排 or 竖排 for a dialogue or caption (an SFX: its arrangement); blank: the work's choice. */
+function DirectionField({ r, style, drawn, setField }: { r: Region; style: Style; drawn: LetteringBox | null | undefined; setField: (key: keyof Style, value: unknown) => void }) {
+  const t = useT();
+  const sfx = r.kind === "sfx";
+  const options: [Style["direction"] | null, string][] = sfx
+    ? [[null, t("自动", "Auto")], ["horizontal", t("横", "Across")], ["vertical", t("竖", "Down")], ["rotated", t("斜", "Slanted")]]
+    : [[null, drawn ? (drawn.vertical ? t("自动（竖）", "Auto (down)") : t("自动（横）", "Auto (across)")) : t("自动", "Auto")], ["horizontal", t("横排", "Across")], ["vertical", t("竖排", "Down")]];
+  return (
+    <Field label={t("排版方向", "Writing")}>
+      <div className={style.direction ? "seg set" : "seg"}>
+        {options.map(([v, label]) => (
+          <button key={v ?? "auto"} className={(style.direction ?? null) === v ? "on" : ""} onClick={() => setField("direction", v)}>
+            {label}
+          </button>
+        ))}
+      </div>
+    </Field>
+  );
+}
+
 function TypeTab({ r, number, chapter, work }: { r: Region; number?: number; chapter: ChapterApi; work: Work }) {
   const t = useT();
   const style: Style = r.typeset ?? {};
@@ -604,9 +624,10 @@ function TypeTab({ r, number, chapter, work }: { r: Region; number?: number; cha
         for (const k of Object.keys(next)) if (next[k] === null || next[k] === undefined) delete next[k];
         chapter.send([Object.keys(next).length ? { op: "update", id: r.id, typeset: next as Style } : { op: "update", id: r.id, clearTypeset: true }]);
       }} />
+      <DirectionField r={r} style={style} drawn={drawn} setField={setField} />
       <div className="grid2">
         <NumberCtl label={t("字号", "Size")} value={style.size} auto={drawn ? `${Math.round(drawn.fontSize)}` : t("自动", "auto")} unit="px" onChange={(v) => setField("size", v)} />
-        <NumberCtl label={t("宽度", "Width")} value={style.width} auto={drawn ? `${Math.round(drawn.width)}` : t("自动", "auto")} unit="px" onChange={(v) => setField("width", v)} />
+        <NumberCtl label={drawn?.vertical ? t("列长", "Column length") : t("宽度", "Width")} value={style.width} auto={drawn ? `${Math.round(drawn.vertical ? drawn.height : drawn.width)}` : t("自动", "auto")} unit="px" onChange={(v) => setField("width", v)} />
         <NumberCtl label={t("行距", "Line spacing")} value={style.lineSpacing} auto={drawn ? drawn.lineSpacing.toFixed(2) : "1.2"} step={0.05} onChange={(v) => setField("lineSpacing", v)} />
         <NumberCtl label={t("旋转", "Rotation")} value={style.rotation} auto={drawn ? `${Math.round(drawn.rotation)}` : "0"} unit="°" onChange={(v) => setField("rotation", v)} />
         <NumberCtl label={t("左右移动", "Move x")} value={style.offsetX} auto="0" unit="px" onChange={(v) => setField("offsetX", v)} />
