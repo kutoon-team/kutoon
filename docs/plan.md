@@ -442,7 +442,7 @@ omlx（127.0.0.1:8999，模型 `Hy-MT2-7B-8bit`，本机无需 Key）；DeepSeek
   - 闭源集成 / SaaS 商业授权，豁免 AGPL 公开源码的义务，单独洽谈。
 - [x] App 设置里「授权」页：显示本机机器码（可复制）、粘贴授权码、授权状态；授权到期或版本不符时恢复水印，不影响其它功能。
 - [x] 水印和授权验证放在引擎导出环节：未授权时导出总会加水印（请求关水印也无效），前端「导出时加水印」开关未授权时锁定。
-- [ ] 正式公钥：用户按 `docs/license-api.md` 第 4 节生成密钥，私钥放服务器，公钥写进 `license.py` 的 `PUBLIC_KEYS`（目前为空：任何授权都验不过）。
+- [x] 正式公钥 k1（2026-12-22）已写进 `license.py` 的 `PUBLIC_KEYS`；私钥在 fav_pro console 的生产配置里。
 
 ### 仓库与合规
 - [ ] 文件：`LICENSE`（AGPL-3.0）、`COMMERCIAL-LICENSE.md`、`TRADEMARK.md`、`THIRD_PARTY_NOTICES`（依赖、模型、字体，自动生成）、`CONTRIBUTING.md`（含 CLA）、`SECURITY.md`、`CODE_OF_CONDUCT.md`。

@@ -46,7 +46,9 @@ log = logging.getLogger(__name__)
 LICENSE_FILE = "license.txt"
 KEYS_ENV = "KUTOON_LICENSE_KEYS"  # extra trusted public keys (base64, comma separated): development
 #: Our Ed25519 public keys (raw 32 bytes, base64). Several: a key can be rotated.
-PUBLIC_KEYS: tuple[str, ...] = ()
+PUBLIC_KEYS: tuple[str, ...] = (
+    "m8b1mmNxuDApfJsbrTyxSkY5bH9EzilfH6rqdsuoHOk=",  # k1, 2026-12-22 (private key: fav_pro console's production config)
+)
 VERSION = 1
 EPOCH = date(2026, 1, 1)
 MACHINE_BYTES = 10
