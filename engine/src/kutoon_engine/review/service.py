@@ -312,6 +312,7 @@ class ChapterService:
                 try:
                     path = self.assets.require(DETECTOR_MODEL, "detector.onnx")
                     self._detector = RtDetrDetector(path, normalization=DETECTOR_NORMALIZATION)
+                    self.models.register(DETECTOR_MODEL, self._detector.device, resident=False)
                 except AssetError as exc:
                     self.models.set_state(DETECTOR_MODEL, ModelState.FAILED)
                     raise JobFailure(ErrorCode.NOT_FOUND, str(exc)) from None

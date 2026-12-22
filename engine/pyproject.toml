@@ -13,7 +13,9 @@ dependencies = [
     # Apple Silicon only (MLX): the generative redraw and the handwriting reader.
     "mflux>=0.24,<0.25; sys_platform == 'darwin'",
     "numpy>=2.5.4",
-    "onnxruntime>=1.31.1",
+    # Windows: the DirectML build (same module) runs the detector on any DirectX 12 GPU.
+    "onnxruntime>=1.31.1; sys_platform == 'darwin'",
+    "onnxruntime-directml>=1.24; sys_platform == 'win32'",
     "opencc-python-reimplemented>=0.1.7",
     "opencv-python-headless>=5.0.0.93",
     "pillow>=13.0.0",

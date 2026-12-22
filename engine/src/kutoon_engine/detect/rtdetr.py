@@ -7,6 +7,7 @@ Model contract (lyuwenyu RT-DETR deploy export, as shipped by ogkalu):
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Literal
@@ -16,6 +17,9 @@ import onnxruntime as ort
 from PIL import Image
 
 from kutoon_engine.detect.regions import Detection, RegionClass
+from kutoon_engine.runtime.accel import CPU, device_name, onnx_providers, session_options
+
+log = logging.getLogger(__name__)
 
 Normalization = Literal["none", "imagenet"]
 
@@ -30,17 +34,26 @@ class RtDetrDetector:
         *,
         normalization: Normalization = "none",
         input_size: int = 640,
-        providers: Sequence[str] = ("CPUExecutionProvider",),
+        providers: Sequence[str] | None = None,
         threads: int | None = None,
     ) -> None:
-        options = ort.SessionOptions()
-        if threads:
-            options.intra_op_num_threads = threads
-        options.log_severity_level = 3
-        self._session = ort.InferenceSession(str(model_path), sess_options=options, providers=list(providers))
+        self._path, self._threads = model_path, threads
+        # The GPU when there is one (DirectML on Windows), else the CPU (runtime.accel).
+        self._open(list(providers) if providers is not None else onnx_providers())
         self._fixed_batch = self._session.get_inputs()[0].shape[0] == 1
         self.normalization = normalization
         self.input_size = input_size
+
+    def _open(self, providers: list[str]) -> None:
+        options = session_options(providers)
+        if self._threads:
+            options.intra_op_num_threads = self._threads
+        self._session = ort.InferenceSession(str(self._path), sess_options=options, providers=providers)
+        self.providers = self._session.get_providers()
+
+    @property
+    def device(self) -> str:
+        return device_name(self.providers)
 
     def _prepare(self, image: Image.Image) -> np.ndarray:
         # The model was trained on images resized (not letterboxed) to a square.
@@ -60,7 +73,14 @@ class RtDetrDetector:
         sizes = np.array([im.size for im in images], dtype=np.int64)
         try:
             labels, boxes, scores = self._session.run(None, {"images": batch, "orig_target_sizes": sizes})
-        except ort.capi.onnxruntime_pybind11_state.Fail:
+        except Exception as exc:
+            if self.providers[0] != CPU:
+                # The GPU refused it (driver, memory): the CPU from now on, same results.
+                log.warning("detector on %s failed (%s); using the CPU", self.providers[0], type(exc).__name__)
+                self._open([CPU])
+                return self.detect(images, min_score)
+            if not isinstance(exc, ort.capi.onnxruntime_pybind11_state.Fail):
+                raise
             # Some exports declare a dynamic batch dim but reshape with a hard-coded 1 inside.
             if len(images) == 1:
                 raise
