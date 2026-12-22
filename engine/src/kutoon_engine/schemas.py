@@ -983,39 +983,31 @@ LicenseStatus = Literal["none", "valid", "expired", "other_machine", "old_versio
 
 
 class LicenseState(WireModel):
-    """The licence on this computer, as the engine verified it (offline, against the embedded key)."""
+    """The licence on this computer, as the engine checked it (offline, against the embedded keys)."""
 
     status: LicenseStatus = Field(
-        description="none: no licence; valid; expired; other_machine: activated on another computer; "
-        "old_version: for an earlier major version; invalid: not signed by us or damaged."
+        description="none: no licence; valid; expired; other_machine: a code for another computer; "
+        "old_version: for an earlier major version; invalid: not signed by us or mistyped."
     )
     message: str = Field(description="One line for the user (Chinese).")
-    license_id: str | None = None
-    holder: str | None = Field(None, description="Who the licence is for (name or email).")
+    license_id: str | None = Field(None, description="The licence number.")
     tier: str | None = Field(None, description="personal / commercial / oem.")
     features: list[str] = Field(default_factory=list, description="What it unlocks, e.g. no-watermark.")
     issued_at: datetime | None = None
-    expires_at: datetime | None = Field(None, description="Null: does not expire (for its major version).")
+    expires_at: datetime | None = Field(None, description="Last valid day; null: does not expire.")
     max_major: int | None = Field(None, description="The last major version it covers; null: any.")
-    machine: str = Field(description="This computer's id (what an activation binds to).")
+    machine: str = Field(description="This computer's machine code (XXXX-XXXX-XXXX-XXXX), sent to get a code.")
     watermark_free: bool = Field(description="Exports may leave the mark off.")
-    server: str = Field(description="The activation server.")
 
 
-class LicenseImportRequest(WireModel):
-    text: str | None = Field(None, max_length=20000, description="The licence file's content (pasted).")
-    path: str | None = Field(None, max_length=4096, description="Or the licence file to read.")
-
-
-class LicenseActivateRequest(WireModel):
-    code: str = Field(min_length=4, max_length=200, description="The activation code the buyer received.")
+class LicenseInstallRequest(WireModel):
+    code: str = Field(min_length=20, max_length=400, description="The activation code we computed.")
 
 
 EXPORTED_MODELS: dict[str, type[BaseModel]] = {
     "health": HealthResponse,
     "license_state": LicenseState,
-    "license_import_request": LicenseImportRequest,
-    "license_activate_request": LicenseActivateRequest,
+    "license_install_request": LicenseInstallRequest,
     "error": ErrorResponse,
     "strip_layout": StripLayout,
     "chapter_state": ChapterState,

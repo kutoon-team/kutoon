@@ -2,9 +2,9 @@
   "additionalProperties": false,
   "properties": {
     "code": {
-      "description": "The activation code the buyer received.",
-      "maxLength": 200,
-      "minLength": 4,
+      "description": "The activation code we computed.",
+      "maxLength": 400,
+      "minLength": 20,
       "title": "Code",
       "type": "string"
     }
@@ -12,6 +12,6 @@
   "required": [
     "code"
   ],
-  "title": "LicenseActivateRequest",
+  "title": "LicenseInstallRequest",
   "type": "object"
 }

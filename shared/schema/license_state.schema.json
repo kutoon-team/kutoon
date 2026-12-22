@@ -1,6 +1,6 @@
 {
   "additionalProperties": false,
-  "description": "The licence on this computer, as the engine verified it (offline, against the embedded key).",
+  "description": "The licence on this computer, as the engine checked it (offline, against the embedded keys).",
   "properties": {
     "expiresAt": {
       "anyOf": [
@@ -13,7 +13,7 @@
         }
       ],
       "default": null,
-      "description": "Null: does not expire (for its major version).",
+      "description": "Last valid day; null: does not expire.",
       "title": "Expiresat"
     },
     "features": {
@@ -23,19 +23,6 @@
       },
       "title": "Features",
       "type": "array"
-    },
-    "holder": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "description": "Who the licence is for (name or email).",
-      "title": "Holder"
     },
     "issuedAt": {
       "anyOf": [
@@ -60,10 +47,11 @@
         }
       ],
       "default": null,
+      "description": "The licence number.",
       "title": "Licenseid"
     },
     "machine": {
-      "description": "This computer's id (what an activation binds to).",
+      "description": "This computer's machine code (XXXX-XXXX-XXXX-XXXX), sent to get a code.",
       "title": "Machine",
       "type": "string"
     },
@@ -85,13 +73,8 @@
       "title": "Message",
       "type": "string"
     },
-    "server": {
-      "description": "The activation server.",
-      "title": "Server",
-      "type": "string"
-    },
     "status": {
-      "description": "none: no licence; valid; expired; other_machine: activated on another computer; old_version: for an earlier major version; invalid: not signed by us or damaged.",
+      "description": "none: no licence; valid; expired; other_machine: a code for another computer; old_version: for an earlier major version; invalid: not signed by us or mistyped.",
       "enum": [
         "none",
         "valid",
@@ -126,15 +109,13 @@
     "status",
     "message",
     "licenseId",
-    "holder",
     "tier",
     "features",
     "issuedAt",
     "expiresAt",
     "maxMajor",
     "machine",
-    "watermarkFree",
-    "server"
+    "watermarkFree"
   ],
   "title": "LicenseState",
   "type": "object"

@@ -1,18 +1,22 @@
 """Licences (M6): what lets an official build export without the 咕咚汉化 mark.
 
-Everything stays usable without one; a licence only removes the mark. It is a small file:
+Everything stays usable without one; a licence only removes the mark. It is fully offline (user's
+decision, 2026-12-22): the app shows this computer's **machine code**; the buyer sends it to us; our
+back office enters it with the licence terms (its validity period is fixed in the code) and
+computes an **activation code** signed with our Ed25519 private key; the buyer pastes that code
+into the app, which checks it against the public keys it embeds. The app never talks to a server.
 
-    {"payload": "<base64url of the JSON below>", "signature": "<base64url Ed25519 signature>"}
+Activation code (version 1): Crockford Base32 of these bytes, grouped by 5 with dashes.
 
-    {"v": 1, "license_id": "…", "holder": "…", "tier": "personal|commercial|oem",
-     "features": ["no-watermark"], "issued_at": "…", "expires_at": null | "…",
-     "max_major": null | 1, "machine": null | "<machine id>"}
-
-The server signs it with its private key; the engine checks it offline against the public keys it
-embeds, so a licence keeps working without a network. A personal licence is bound to one computer
-(`machine`); `expires_at` null is a perpetual licence for its major version (`max_major`), a date
-a subscription. The buyer gets an activation code (online: exchanged here for a licence bound to
-this computer) or, offline, the file itself.
+    0      version            1   (= 1)
+    1-4    serial             4   licence number (big endian)
+    5-14   machine            10  the machine code's bytes
+    15     tier               1   1 personal, 2 commercial, 3 oem
+    16     features           1   bit 0: no watermark
+    17-18  issued             2   days since 2026-01-01
+    19-20  expires            2   last valid day, days since 2026-01-01; 0 = never
+    21     max_major          1   last major version covered; 255 = any
+    22-85  signature          64  Ed25519 over bytes 0-21
 
 The code is open (AGPL): a fork may remove all this, but may not call itself 咕咚汉化.
 """
@@ -21,22 +25,17 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import json
 import logging
 import os
 import platform
-import ssl
+import struct
 import subprocess
 import sys
 import threading
-import urllib.error
-import urllib.request
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-
-import certifi
 
 from kutoon_engine import __version__
 from kutoon_engine.schemas import LicenseState
@@ -44,34 +43,59 @@ from kutoon_engine.sfx.dictionary import user_data_dir
 
 log = logging.getLogger(__name__)
 
-LICENSE_FILE = "license.json"
-SERVER_ENV = "KUTOON_LICENSE_SERVER"
+LICENSE_FILE = "license.txt"
 KEYS_ENV = "KUTOON_LICENSE_KEYS"  # extra trusted public keys (base64, comma separated): development
-DEFAULT_SERVER = "https://www.kutoon.com"
-#: The client endpoints (docs/license-api.md): the website forwards /api/... to the console.
-ACTIVATE, REFRESH, DEACTIVATE = (
-    "/api/kutoonlicense/activate",
-    "/api/kutoonlicense/refresh",
-    "/api/kutoonlicense/deactivate",
-)
-#: The server's Ed25519 public keys (raw 32 bytes, base64). Several: a key can be rotated.
+#: Our Ed25519 public keys (raw 32 bytes, base64). Several: a key can be rotated.
 PUBLIC_KEYS: tuple[str, ...] = ()
+VERSION = 1
+EPOCH = date(2026, 1, 1)
+MACHINE_BYTES = 10
+BODY = struct.Struct(">BI10sBBHHB")  # 22 bytes, signed
+SIGNATURE_BYTES = 64
+CODE_BYTES = BODY.size + SIGNATURE_BYTES
+TIERS = {1: "personal", 2: "commercial", 3: "oem"}
 NO_WATERMARK = "no-watermark"
-TIMEOUT = 20.0
+ANY_MAJOR = 255
+
+_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"  # Crockford: no I L O U
+_DECODE = {c: i for i, c in enumerate(_ALPHABET)} | {"O": 0, "I": 1, "L": 1}
 
 
 class LicenseError(Exception):
-    """A licence could not be imported or activated; the message is for the user."""
+    """An activation code could not be used; the message is for the user."""
 
 
-@dataclass(frozen=True)
-class Verified:
-    payload: dict
-    text: str
+# -- encoding -----------------------------------------------------------------------------------
+
+
+def b32encode(data: bytes) -> str:
+    length = (len(data) * 8 + 4) // 5
+    bits = int.from_bytes(data, "big") << (length * 5 - len(data) * 8)
+    return "".join(_ALPHABET[(bits >> (5 * (length - 1 - i))) & 31] for i in range(length))
+
+
+def b32decode(text: str, size: int) -> bytes:
+    letters = [c for c in text.upper() if c not in "-_ \t\r\n"]
+    bits = 0
+    for c in letters:
+        if c not in _DECODE:
+            raise LicenseError("授权码里有无法识别的字符，请完整复制后粘贴")
+        bits = (bits << 5) | _DECODE[c]
+    extra = len(letters) * 5 - size * 8
+    if not 0 <= extra < 5:
+        raise LicenseError("授权码长度不对，请完整复制后粘贴")
+    return (bits >> extra).to_bytes(size, "big")
+
+
+def group(text: str, size: int = 5) -> str:
+    return "-".join(text[i : i + size] for i in range(0, len(text), size))
+
+
+# -- this computer ------------------------------------------------------------------------------
 
 
 def machine_id() -> str:
-    """This computer, stably and anonymously: a hash of the OS's own machine id."""
+    """This computer, stably and anonymously: a hash of the OS's own machine id (hex)."""
     raw = ""
     try:
         if sys.platform == "darwin":
@@ -90,11 +114,59 @@ def machine_id() -> str:
         log.exception("machine id unavailable; falling back to the network address")
     if not raw:
         raw = f"{uuid.getnode():012x}{platform.node()}"
-    return hashlib.sha256(f"kutoon:{raw}".encode()).hexdigest()[:32]
+    return hashlib.sha256(f"kutoon:{raw}".encode()).hexdigest()
 
 
-def _b64decode(text: str) -> bytes:
-    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+def machine_bytes(machine: str) -> bytes:
+    return bytes.fromhex(machine)[:MACHINE_BYTES]
+
+
+def machine_code(machine: str) -> str:
+    """What the buyer sends us: 16 letters, XXXX-XXXX-XXXX-XXXX."""
+    return group(b32encode(machine_bytes(machine)), 4)
+
+
+def parse_machine_code(code: str) -> bytes:
+    try:
+        return b32decode(code, MACHINE_BYTES)
+    except LicenseError:
+        raise LicenseError("机器码不对：应为 16 位，形如 XXXX-XXXX-XXXX-XXXX") from None
+
+
+# -- activation codes ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Terms:
+    serial: int
+    machine: bytes
+    tier: str
+    features: tuple[str, ...]
+    issued: date
+    expires: date | None  # the last valid day; None: perpetual (for `max_major`)
+    max_major: int | None
+
+
+def _day(d: date | None) -> int:
+    return 0 if d is None else (d - EPOCH).days
+
+
+def _date(days: int) -> date | None:
+    return None if days == 0 else EPOCH + timedelta(days=days)
+
+
+def body_bytes(t: Terms) -> bytes:
+    tier = next(k for k, v in TIERS.items() if v == t.tier)
+    flags = 1 if NO_WATERMARK in t.features else 0
+    major = ANY_MAJOR if t.max_major is None else t.max_major
+    return BODY.pack(VERSION, t.serial, t.machine, tier, flags, _day(t.issued), _day(t.expires), major)
+
+
+def issue(private_key, terms: Terms) -> str:
+    """An activation code for `terms`, signed with `private_key` (an Ed25519PrivateKey): what our
+    back office computes (reference implementation, and the tests). The app only verifies."""
+    body = body_bytes(terms)
+    return group(b32encode(body + private_key.sign(body)))
 
 
 def trusted_keys() -> list[bytes]:
@@ -110,37 +182,31 @@ def trusted_keys() -> list[bytes]:
     return keys
 
 
-def verify(text: str) -> Verified:
-    """The licence's payload when one of our keys signed it; LicenseError otherwise."""
+def verify(code: str) -> Terms:
+    """The terms of an activation code one of our keys signed; LicenseError otherwise."""
     from cryptography.exceptions import InvalidSignature
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-    try:
-        wrapper = json.loads(text)
-        payload_bytes = _b64decode(wrapper["payload"])
-        signature = _b64decode(wrapper["signature"])
-    except (ValueError, KeyError, TypeError):
-        raise LicenseError("这不是咕咚汉化的授权文件（格式不对）") from None
+    data = b32decode(code, CODE_BYTES)
+    body, signature = data[: BODY.size], data[BODY.size :]
     for key in trusted_keys():
         try:
-            Ed25519PublicKey.from_public_bytes(key).verify(signature, payload_bytes)
+            Ed25519PublicKey.from_public_bytes(key).verify(signature, body)
         except InvalidSignature:
             continue
-        try:
-            payload = json.loads(payload_bytes)
-        except ValueError:
+        version, serial, machine, tier, flags, issued, expires, major = BODY.unpack(body)
+        if version != VERSION or tier not in TIERS:
             break
-        if isinstance(payload, dict):
-            return Verified(payload, text)
-        break
-    raise LicenseError("授权文件的签名无效：不是官方签发，或者内容被改动过")
-
-
-def _when(value) -> datetime | None:
-    if not value:
-        return None
-    moment = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+        return Terms(
+            serial=serial,
+            machine=machine,
+            tier=TIERS[tier],
+            features=(NO_WATERMARK,) if flags & 1 else (),
+            issued=_date(issued) or EPOCH,
+            expires=_date(expires),
+            max_major=None if major == ANY_MAJOR else major,
+        )
+    raise LicenseError("授权码无效：不是官方签发，或者抄错了")
 
 
 def _major(version: str) -> int:
@@ -150,15 +216,20 @@ def _major(version: str) -> int:
         return 0
 
 
-class LicenseStore:
-    """The licence of this computer: `<user data>/license.json`, verified on every read."""
+def _moment(d: date | None) -> datetime | None:
+    return datetime(d.year, d.month, d.day, tzinfo=UTC) if d else None
 
-    def __init__(self, root: Path | None = None, server: str | None = None) -> None:
+
+# -- the licence of this computer ---------------------------------------------------------------
+
+
+class LicenseStore:
+    """The activation code entered on this computer (`<user data>/license.txt`), checked on every read."""
+
+    def __init__(self, root: Path | None = None) -> None:
         self.root = root or user_data_dir()
-        self.server = (server or os.environ.get(SERVER_ENV, "").strip() or DEFAULT_SERVER).rstrip("/")
         self._lock = threading.Lock()
         self._machine: str | None = None
-        self._ssl = ssl.create_default_context(cafile=certifi.where())
 
     @property
     def path(self) -> Path:
@@ -170,151 +241,57 @@ class LicenseStore:
             self._machine = machine_id()
         return self._machine
 
-    # -- state -------------------------------------------------------------------------------
-
-    def state(self, now: datetime | None = None) -> LicenseState:
-        base = {"machine": self.machine, "server": self.server, "watermark_free": False}
+    def state(self, today: date | None = None) -> LicenseState:
+        base = {"machine": machine_code(self.machine), "watermark_free": False}
         try:
-            text = self.path.read_text(encoding="utf-8")
+            code = self.path.read_text(encoding="utf-8").strip()
         except OSError:
             return LicenseState(status="none", message="未授权：导出的图片带「咕咚汉化」水印", **base)
         try:
-            verified = verify(text)
+            terms = verify(code)
         except LicenseError as exc:
             return LicenseState(status="invalid", message=str(exc), **base)
-        return self._judge(verified.payload, now or datetime.now(UTC), base)
+        return self._judge(terms, today or datetime.now(UTC).date(), base)
 
-    def _judge(self, p: dict, now: datetime, base: dict) -> LicenseState:
-        try:
-            expires, issued = _when(p.get("expires_at")), _when(p.get("issued_at"))
-        except ValueError:
-            return LicenseState(status="invalid", message="授权文件的日期无法识别", **base)
+    def _judge(self, terms: Terms, today: date, base: dict) -> LicenseState:
         info = {
-            "license_id": p.get("license_id"),
-            "holder": p.get("holder"),
-            "tier": p.get("tier"),
-            "features": [str(f) for f in p.get("features") or []],
-            "issued_at": issued,
-            "expires_at": expires,
-            "max_major": p.get("max_major"),
+            "license_id": f"{terms.serial:06d}",
+            "tier": terms.tier,
+            "features": list(terms.features),
+            "issued_at": _moment(terms.issued),
+            "expires_at": _moment(terms.expires),
+            "max_major": terms.max_major,
         }
-        if p.get("machine") and p["machine"] != self.machine:
-            return LicenseState(
-                status="other_machine",
-                message="这份授权激活在另一台电脑上：请在那台电脑上释放，或重新激活",
-                **info,
-                **base,
-            )
-        if p.get("max_major") is not None and _major(__version__) > int(p["max_major"]):
-            return LicenseState(
-                status="old_version",
-                message=f"这份授权适用于 {p['max_major']}.x 版本，当前是 {__version__}，升级授权后可去水印",
-                **info,
-                **base,
-            )
-        if expires is not None and now >= expires:
-            return LicenseState(
-                status="expired", message=f"授权已于 {expires:%Y-%m-%d} 到期，续期后点「刷新授权」", **info, **base
-            )
-        free = NO_WATERMARK in info["features"]
-        until = f"，有效期至 {expires:%Y-%m-%d}" if expires else ""
-        return LicenseState(
-            status="valid",
-            message=f"已授权给 {info['holder'] or '你'}{until}" + ("" if free else "（不含去水印）"),
-            **info,
-            **{**base, "watermark_free": free},
-        )
+        if terms.machine != machine_bytes(self.machine):
+            message = "这个授权码是给另一台电脑的：请把本机的机器码发给我们"
+            return LicenseState(status="other_machine", message=message, **info, **base)
+        if terms.max_major is not None and _major(__version__) > terms.max_major:
+            message = f"这个授权适用于 {terms.max_major}.x 版本，当前是 {__version__}，升级授权后可去水印"
+            return LicenseState(status="old_version", message=message, **info, **base)
+        if terms.expires is not None and today > terms.expires:
+            message = f"授权已于 {terms.expires:%Y-%m-%d} 到期，续期后输入新的授权码"
+            return LicenseState(status="expired", message=message, **info, **base)
+        free = NO_WATERMARK in terms.features
+        until = f"，有效期至 {terms.expires:%Y-%m-%d}" if terms.expires else "，长期有效"
+        message = "已授权" + until + ("" if free else "（不含去水印）")
+        return LicenseState(status="valid", message=message, **info, **{**base, "watermark_free": free})
 
     def watermark_free(self) -> bool:
         return self.state().watermark_free
 
-    # -- changes -----------------------------------------------------------------------------
-
-    def install(self, text: str) -> LicenseState:
-        """Keep a licence file (imported, or answered by the server) once it verifies."""
-        text = text.strip()
-        verified = verify(text)
-        state = self._judge(
-            verified.payload,
-            datetime.now(UTC),
-            {"machine": self.machine, "server": self.server, "watermark_free": False},
-        )
-        if state.status == "other_machine":
-            raise LicenseError("这份授权文件绑定的是另一台电脑，不能在这台电脑上使用")
+    def install(self, code: str) -> LicenseState:
+        """Keep an activation code once it verifies and is for this computer."""
+        terms = verify(code)
+        if terms.machine != machine_bytes(self.machine):
+            raise LicenseError("这个授权码是给另一台电脑的：请核对发给我们的机器码")
         with self._lock:
             self.root.mkdir(parents=True, exist_ok=True)
             tmp = self.path.with_suffix(".tmp")
-            tmp.write_text(text, encoding="utf-8")
+            tmp.write_text(group(b32encode(b32decode(code, CODE_BYTES))), encoding="utf-8")
             tmp.replace(self.path)
-        return self.state()
-
-    def activate(self, code: str) -> LicenseState:
-        answer = self._post(ACTIVATE, {"code": code.strip(), **self._client()})
-        return self.install(_license_text(answer))
-
-    def refresh(self) -> LicenseState:
-        """A renewed or upgraded licence for the one installed (subscriptions, new versions)."""
-        text = self._installed_text()
-        answer = self._post(REFRESH, {"license": text, **self._client()})
-        return self.install(_license_text(answer))
-
-    def deactivate(self) -> LicenseState:
-        """Give this computer's seat back (to move the licence), then forget it here."""
-        text = self._installed_text()
-        self._post(DEACTIVATE, {"license": text, **self._client()})
-        with self._lock:
-            self.path.unlink(missing_ok=True)
         return self.state()
 
     def remove(self) -> LicenseState:
         with self._lock:
             self.path.unlink(missing_ok=True)
         return self.state()
-
-    def _installed_text(self) -> str:
-        try:
-            return self.path.read_text(encoding="utf-8")
-        except OSError:
-            raise LicenseError("这台电脑还没有授权") from None
-
-    def _client(self) -> dict:
-        return {"machine": self.machine, "app_version": __version__, "platform": sys.platform}
-
-    def _post(self, path: str, body: dict) -> dict:
-        request = urllib.request.Request(
-            self.server + path, json.dumps(body).encode(), {"Content-Type": "application/json"}
-        )
-        try:
-            with urllib.request.urlopen(request, timeout=TIMEOUT, context=self._ssl) as response:
-                answer = json.loads(response.read())
-        except urllib.error.HTTPError as exc:
-            try:
-                answer = json.loads(exc.read())
-            except ValueError:
-                answer = {}
-            raise LicenseError(_message(answer) or f"授权服务器拒绝了请求（HTTP {exc.code}）") from None
-        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
-            raise LicenseError(f"连不上授权服务器：{exc}。也可以向我们索取授权文件后离线导入") from None
-        # The console's envelope ({"result": "success", "code": 0, "msg": null, "model": {...}}).
-        if not isinstance(answer, dict):
-            return {}
-        if answer.get("result") == "fail" or ("code" in answer and answer.get("code") not in (0, "0")):
-            raise LicenseError(_message(answer) or "授权服务器拒绝了请求")
-        for key in ("model", "data"):
-            if isinstance(answer.get(key), dict):
-                return answer[key]
-        return answer
-
-
-def _message(answer) -> str | None:
-    if not isinstance(answer, dict):
-        return None
-    error = answer.get("error") if isinstance(answer.get("error"), dict) else {}
-    return error.get("message") or answer.get("msg") or answer.get("message")
-
-
-def _license_text(answer: dict) -> str:
-    text = answer.get("license") if isinstance(answer, dict) else None
-    if not isinstance(text, str) or not text.strip():
-        raise LicenseError("授权服务器没有返回授权文件")
-    return text
