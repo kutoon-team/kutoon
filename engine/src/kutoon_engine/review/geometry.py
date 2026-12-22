@@ -28,8 +28,11 @@ def outer_box(region: ReviewRegion) -> list[float]:
     return box
 
 
-def reading_order[T](items: list[T], box_of: Callable[[T], Sequence[float]], row_tolerance: float = 0.5) -> list[T]:
-    """Top-to-bottom; items whose centers are within `row_tolerance` x height share a row, left-to-right."""
+def reading_order[T](
+    items: list[T], box_of: Callable[[T], Sequence[float]], row_tolerance: float = 0.5, rtl: bool = False
+) -> list[T]:
+    """Top-to-bottom; items whose centers are within `row_tolerance` x height share a row, read
+    left-to-right (webtoons) or right-to-left (`rtl`: Japanese manga)."""
 
     def center(item: T) -> float:
         b = box_of(item)
@@ -42,7 +45,7 @@ def reading_order[T](items: list[T], box_of: Callable[[T], Sequence[float]], row
         b = box_of(head)
         limit = row_tolerance * (b[3] - b[1])
         row = [r for r in remaining if abs(center(r) - center(head)) < limit] or [head]
-        row.sort(key=lambda r: box_of(r)[0])
+        row.sort(key=(lambda r: -box_of(r)[2]) if rtl else (lambda r: box_of(r)[0]))
         ordered.extend(row)
         ids = {id(r) for r in row}
         remaining = [r for r in remaining if id(r) not in ids]

@@ -49,7 +49,9 @@ def to_review_region(region: Region) -> ReviewRegion:
     )
 
 
-def merge_detection(doc: ChapterRegions, detected: list[Region], info: DetectionInfo) -> ChapterRegions:
+def merge_detection(
+    doc: ChapterRegions, detected: list[Region], info: DetectionInfo, rtl: bool = False
+) -> ChapterRegions:
     kept = [r for r in doc.regions if _is_human(r)]
     kept_boxes = [tuple(outer_box(r)) for r in kept]
     suppressed = [tuple(b) for b in doc.suppressed]
@@ -63,7 +65,7 @@ def merge_detection(doc: ChapterRegions, detected: list[Region], info: Detection
             continue
         added.append(to_review_region(region))
 
-    regions = reading_order([*kept, *added], outer_box)
+    regions = reading_order([*kept, *added], outer_box, rtl=rtl)
     # New regions nobody has looked at yet: the chapter needs another look.
     reviewed_at = None if added else doc.reviewed_at
     return doc.model_copy(update={"regions": regions, "detection": info, "reviewed_at": reviewed_at})

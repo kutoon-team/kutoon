@@ -3,7 +3,8 @@
 The pipeline works in simplified Chinese internally (draft, polish, glossary, SFX dictionary);
 traditional targets are converted with OpenCC at the end of polishing, so one glossary and one
 SFX dictionary serve every Chinese variant (user decision 2026-11-05: skeleton + 繁体中文).
-Only Korean sources are implemented; the others are listed so the UI can show them as coming.
+Korean has the whole pipeline; Japanese is translated by hand for now (detect, review, erase,
+letter, export); the others are listed so the UI can show them as coming.
 """
 
 from __future__ import annotations
@@ -19,11 +20,13 @@ class Language:
     supported: bool
     vision: tuple[str, ...] = ()  # Apple Vision recognition languages
     opencc: str | None = None  # simplified -> this variant
+    ai: bool = True  # the AI steps (OCR, terms, drafts, polish) handle it; else translated by hand
 
 
 SOURCES: dict[str, Language] = {
     "ko": Language("ko", "韩语", True, ("ko-KR",)),
-    "ja": Language("ja", "日语", False, ("ja-JP",)),
+    # Japanese manga: read right to left; translated by hand for now (the AI steps come with M7).
+    "ja": Language("ja", "日语", True, ("ja-JP",), ai=False),
     "en": Language("en", "英语", False, ("en-US",)),
     "zh": Language("zh", "中文", False, ("zh-Hans", "zh-Hant")),
 }

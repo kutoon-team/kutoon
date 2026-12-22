@@ -94,6 +94,10 @@ export type Styles = LetterStyle[];
  * ai: OCR, terms, draft and polish before the erase; manual: a person translates from the original, so only detection, review, the erase (every box) and the export.
  */
 export type Workflow = "ai" | "manual";
+/**
+ * The AI steps handle it; else the work is translated by hand.
+ */
+export type Ai = boolean;
 export type Code = string;
 export type Name1 = string;
 export type Supported = boolean;
@@ -173,6 +177,7 @@ export interface LetterStyle {
   strokeWidth: Strokewidth1;
 }
 export interface LanguageOption {
+  ai: Ai;
   code: Code;
   name: Name1;
   supported: Supported;

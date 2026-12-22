@@ -7,6 +7,7 @@ import { cancelBatch, clearBatch, startBatch, stepsFor, useBatch, type BatchStep
 import { Bar, basename, Modal, percent, Topbar, useToast } from "../ui";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useWorkSettings } from "../styles/sheet";
+import { WorkSetup } from "./WorkSetup";
 
 export const STEP_KEYS = ["detected", "reviewed", "ocr", "glossary", "draft", "polish", "clean", "exportedAt"] as const;
 /** A person translating needs only these (no OCR, terms or drafts). */
@@ -343,6 +344,7 @@ export function Library() {
           ))}
           {series && !chapters.length && <div className="gr muted">{t("这个文件夹里没有章节", "No chapters in this folder")}</div>}
         </div>
+        {workSettings.state && !workSettings.state.saved && <WorkSetup work={workSettings} title={series?.title ?? ""} />}
         {batching && <BatchDialog chapters={chapters} manual={manual} onClose={() => setBatching(false)} onChanged={load} />}
       </div>
     </>

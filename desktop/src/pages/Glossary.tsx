@@ -418,7 +418,7 @@ function WorkSection({ state, anchor, onSaved }: { state: WorkSettingsState; anc
                 ["manual", t("人工翻译", "By hand")],
               ] as const
             ).map(([w, label]) => (
-              <button key={w} className={(s.workflow ?? "ai") === w ? "on" : ""} onClick={() => call("/series/settings/edit", { sourceLanguage: s.sourceLanguage, targetLanguage: s.targetLanguage, workflow: w })}>
+              <button key={w} disabled={w === "ai" && state.sources.find((o) => o.code === s.sourceLanguage)?.ai === false} className={(s.workflow ?? "ai") === w ? "on" : ""} onClick={() => call("/series/settings/edit", { sourceLanguage: s.sourceLanguage, targetLanguage: s.targetLanguage, workflow: w })}>
                 {label}
               </button>
             ))}
@@ -433,6 +433,7 @@ function WorkSection({ state, anchor, onSaved }: { state: WorkSettingsState; anc
             {state.sources.map((o) => (
               <button key={o.code} disabled={!o.supported} className={o.code === s.sourceLanguage ? "on" : ""} onClick={() => call("/series/settings/edit", { sourceLanguage: o.code, targetLanguage: s.targetLanguage })}>
                 {o.name}
+                {o.supported && !o.ai ? t("（人工翻译）", " (by hand)") : ""}
               </button>
             ))}
           </div>

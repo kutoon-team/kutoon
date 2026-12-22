@@ -438,6 +438,7 @@ class LanguageOption(WireModel):
     code: str
     name: str
     supported: bool
+    ai: bool = Field(True, description="The AI steps handle it; else the work is translated by hand.")
 
 
 class WorkSettingsState(WireModel):

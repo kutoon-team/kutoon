@@ -4,6 +4,7 @@ import type { JobStatus } from "../contract/job_status";
 import { applyStrokes, BrushBar, BrushLayer, type BrushSettings, type Stroke } from "../editor/Brush";
 import { Canvas, type LiveEdit, type Tool, type View } from "../editor/Canvas";
 import { FindReplace } from "../editor/FindReplace";
+import { WorkSetup } from "./WorkSetup";
 import { currentStepOf, STEPS, stepsOf, useChapter, type ChapterApi, type Region, type Step, type Workflow } from "../editor/chapter";
 import { colorOf, styleIdOf, useWorkSettings, type LetterStyle } from "../styles/sheet";
 import { Inspector, RegionList, ReviewInspector } from "../editor/Panels";
@@ -391,7 +392,9 @@ export function Editor() {
             title={t("AI 辅助：识别、术语、初译、润色后去字；人工翻译：只检测、审查、去字，译文由你对照原图填写", "AI-assisted, or translated by you from the original")}
             onChange={(e) => sheetWork.saveWorkflow(e.target.value as Workflow)}
           >
-            <option value="ai">{t("AI 辅助翻译", "AI-assisted")}</option>
+            <option value="ai" disabled={sheetWork.state?.sources.find((o) => o.code === sheetWork.state?.settings.sourceLanguage)?.ai === false}>
+              {t("AI 辅助翻译", "AI-assisted")}
+            </option>
             <option value="manual">{t("人工翻译", "Translated by hand")}</option>
           </select>
           <Stepper steps={steps} now={now} onPick={(i) => i <= now && !chapter.running && !blocked && run(i)} />
@@ -481,7 +484,7 @@ export function Editor() {
                   <div className="canvas-empty">
                     <h2>{t("先检测这一话的文字", "First, find the text in this chapter")}</h2>
                     <p className="muted">{t("自动找出气泡、旁白和拟声词，之后由你审查。", "Bubbles, captions and SFX are found for you to review.")}</p>
-                    <button className="btn primary" onClick={() => run(0)}>
+                    <button className="btn primary" disabled={sheetWork.state?.saved === false} onClick={() => run(0)}>
                       <Icon name="play" /> {t("检测", "Detect")}
                     </button>
                   </div>
@@ -517,6 +520,7 @@ export function Editor() {
             ))}
         </div>
         <StatusBar chapter={chapter} />
+        {sheetWork.state && !sheetWork.state.saved && <WorkSetup work={sheetWork} title={work ? basename(work) : ""} />}
         {menu && (
           <RegionMenu
             {...menu}

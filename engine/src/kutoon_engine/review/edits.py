@@ -100,7 +100,9 @@ def _update(region: ReviewRegion, op: RegionUpdate) -> ReviewRegion:
     return region.model_copy(update=changes)
 
 
-def apply_ops(doc: ChapterRegions, ops: list[RegionOp], width: float, height: float) -> ChapterRegions:
+def apply_ops(
+    doc: ChapterRegions, ops: list[RegionOp], width: float, height: float, rtl: bool = False
+) -> ChapterRegions:
     """Apply `ops` in order to a copy of `doc`; all-or-nothing (raises EditError)."""
     regions = {r.id: r for r in doc.regions}
     order = [r.id for r in doc.regions]
@@ -132,5 +134,5 @@ def apply_ops(doc: ChapterRegions, ops: list[RegionOp], width: float, height: fl
             if region.origin is RegionOrigin.AUTO:
                 suppressed.append(outer_box(region))
 
-    ordered = reading_order([regions[i] for i in order], outer_box)
+    ordered = reading_order([regions[i] for i in order], outer_box, rtl=rtl)
     return doc.model_copy(update={"regions": ordered, "suppressed": suppressed})

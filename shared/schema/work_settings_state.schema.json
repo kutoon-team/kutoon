@@ -74,6 +74,12 @@
     "LanguageOption": {
       "additionalProperties": false,
       "properties": {
+        "ai": {
+          "default": true,
+          "description": "The AI steps handle it; else the work is translated by hand.",
+          "title": "Ai",
+          "type": "boolean"
+        },
         "code": {
           "title": "Code",
           "type": "string"
@@ -90,7 +96,8 @@
       "required": [
         "code",
         "name",
-        "supported"
+        "supported",
+        "ai"
       ],
       "title": "LanguageOption",
       "type": "object"

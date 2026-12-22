@@ -12,6 +12,10 @@ export type Path = string;
  * JPEG/WebP quality.
  */
 export type Quality = number;
+/**
+ * Draw the 咕咚汉化 mark over the bottom of each page.
+ */
+export type Watermark = boolean;
 
 /**
  * Render every page with its translations into `<series>/译图/<chapter>/`.
@@ -21,6 +25,7 @@ export interface ExportRequest {
   format?: Format;
   path: Path;
   quality?: Quality;
+  watermark?: Watermark;
 }
 /**
  * PostScript names of the faces for dialogue, action SFX and soft SFX.

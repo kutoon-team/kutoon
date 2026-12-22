@@ -13,7 +13,7 @@ WORK_FILE = "work.json"
 
 
 def _option(lang: Language) -> LanguageOption:
-    return LanguageOption(code=lang.code, name=lang.name, supported=lang.supported)
+    return LanguageOption(code=lang.code, name=lang.name, supported=lang.supported, ai=lang.ai)
 
 
 class WorkConflict(RevisionConflict):
@@ -69,6 +69,10 @@ class WorkStore:
             change = {"revision": current.revision + 1, "source_language": source, "target_language": target}
             if workflow is not None:
                 change["workflow"] = workflow
+            from kutoon_engine.language import SOURCES
+
+            if not SOURCES[source].ai:
+                change["workflow"] = "manual"  # no AI pipeline for this language yet
             updated = current.model_copy(update=change)
             _atomic_write(self.path(series_root), updated.model_dump_json(by_alias=True, indent=1))
         return self.state(series_root)

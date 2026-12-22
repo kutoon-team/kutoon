@@ -366,3 +366,31 @@ def test_the_workflow_is_a_work_setting(tmp_path) -> None:
     assert saved.settings.workflow == "manual"
     kept = service.save_work(str(chapter), saved.settings.revision, "ko", "zh-Hant")
     assert kept.settings.workflow == "manual" and kept.settings.target_language == "zh-Hant"
+
+
+def test_japanese_is_read_right_to_left_and_translated_by_hand(tmp_path) -> None:
+    from PIL import Image
+
+    from kutoon_engine.review.geometry import reading_order
+    from kutoon_engine.review.service import ChapterService
+    from kutoon_engine.runtime.jobs import JobFailure
+    from kutoon_engine.runtime.models import ModelRegistry
+
+    boxes = [[10, 10, 50, 60], [200, 12, 240, 58], [100, 200, 150, 260]]
+    assert reading_order(boxes, lambda b: b) == [boxes[0], boxes[1], boxes[2]]
+    assert reading_order(boxes, lambda b: b, rtl=True) == [boxes[1], boxes[0], boxes[2]]
+
+    chapter = tmp_path / "作品" / "第4话"
+    chapter.mkdir(parents=True)
+    Image.new("RGB", (40, 60), "white").save(chapter / "1.png")
+    service = ChapterService(ModelRegistry())
+    state = service.work_state(str(chapter))
+    assert {o.code: o.ai for o in state.sources}["ja"] is False
+    saved = service.save_work(str(chapter), state.settings.revision, "ja", "zh-Hans", "ai")
+    assert saved.settings.source_language == "ja" and saved.settings.workflow == "manual"
+    try:
+        service.start_ocr(str(chapter))
+    except JobFailure as exc:
+        assert "人工翻译" in exc.message
+    else:
+        raise AssertionError("OCR must refuse Japanese for now")

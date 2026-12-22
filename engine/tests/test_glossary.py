@@ -429,9 +429,9 @@ def test_work_languages_default_validate_and_convert(tmp_path: Path) -> None:
     store = WorkStore()
     state = store.state(tmp_path)
     assert not state.saved and state.settings.source_language == "ko" and state.settings.target_language == "zh-Hans"
-    assert {o.code for o in state.sources if not o.supported} == {"ja", "en", "zh"}
+    assert {o.code for o in state.sources if not o.supported} == {"en", "zh"}
     with pytest.raises(WorkSettingsError):
-        store.save(tmp_path, 0, "ja", "zh-Hans")  # not supported yet
+        store.save(tmp_path, 0, "en", "zh-Hans")  # not supported yet
     saved = store.save(tmp_path, 0, "ko", "zh-TW")
     assert saved.saved and saved.settings.target_language == "zh-TW" and saved.settings.revision == 1
     with pytest.raises(WorkConflict):

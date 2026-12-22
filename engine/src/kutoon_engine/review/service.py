@@ -207,6 +207,21 @@ class ChapterService:
 
     # -- reads / edits --------------------------------------------------------
 
+    def _rtl(self, layout: StripLayout) -> bool:
+        """Japanese manga pages are read right to left."""
+        return self.settings_for(layout).source_language == "ja"
+
+    def _ai_gate(self, layout: StripLayout) -> None:
+        """The AI steps (OCR, terms, drafts, polish, SFX from the picture) know Korean only so far."""
+        from kutoon_engine.language import SOURCES
+
+        source = SOURCES.get(self.settings_for(layout).source_language)
+        if source is not None and not source.ai:
+            raise JobFailure(
+                ErrorCode.UNSUPPORTED,
+                f"{source.name}漫画目前只支持人工翻译流程：检测、审查、去字后由你填写译文",
+            )
+
     def _seeing(self):
         """The online service that reads SFX from the picture (Gemini or Qwen), if one is set up."""
         client = self._gemini_factory() if self._gemini_factory else None
@@ -230,7 +245,9 @@ class ChapterService:
     def edit(self, path: str, base_revision: int, ops: list[RegionOp]) -> ChapterRegions:
         layout = self.layout(path)
         return self.store.update(
-            layout, lambda doc: apply_ops(doc, ops, layout.width, layout.height), base_revision=base_revision
+            layout,
+            lambda doc: apply_ops(doc, ops, layout.width, layout.height, rtl=self._rtl(layout)),
+            base_revision=base_revision,
         )
 
     def set_review(self, path: str, base_revision: int, complete: bool) -> ChapterRegions:
@@ -282,7 +299,7 @@ class ChapterService:
             def merge(doc: ChapterRegions) -> ChapterRegions:
                 if restore_deleted:
                     doc = doc.model_copy(update={"suppressed": []})
-                return merge_detection(doc, regions, info)
+                return merge_detection(doc, regions, info, rtl=self._rtl(layout))
 
             self.store.update(layout, merge)
             log.info("detection finished: %d regions in %s", len(regions), Path(layout.root).name)
@@ -399,6 +416,7 @@ class ChapterService:
         corrected. Free-text regions get `sfxHint` when the result looks like a sound effect.
         """
         layout = self.layout(path)
+        self._ai_gate(layout)
         if self.store.load(layout).reviewed_at is None:
             raise JobFailure(ErrorCode.REVIEW_REQUIRED, "请先完成这一话的审查，再识别文字")
 
@@ -514,6 +532,7 @@ class ChapterService:
     def start_glossary(self, path: str) -> JobStatus:
         """Extract characters, terms and forms of address of this chapter with DeepSeek."""
         layout = self.layout(path)
+        self._ai_gate(layout)
         doc = self.store.load(layout)
         if doc.reviewed_at is None:
             raise JobFailure(ErrorCode.REVIEW_REQUIRED, "请先完成这一话的审查")
@@ -618,6 +637,7 @@ class ChapterService:
         """Draft every region with source text, or just `region_ids` (redone even if edited by hand)."""
         only = set(region_ids) if region_ids else None
         layout = self.layout(path)
+        self._ai_gate(layout)
         root, _key = self._translation_gate(layout)
         # Without the local model the dialogue is left to polish (DeepSeek translates it directly);
         # the draft step then only has Gemini read the sound effects.
@@ -755,6 +775,7 @@ class ChapterService:
         )
 
         layout = self.layout(path)
+        self._ai_gate(layout)
         root, _key = self._translation_gate(layout)
         client = self._polish_factory()
         if client is None:
@@ -1196,6 +1217,7 @@ class ChapterService:
         that is not known yet (drafted before it was asked), or for `region_ids` again. The
         translations are left as they are."""
         layout = self.layout(path)
+        self._ai_gate(layout)
         gemini = self._seeing()
         if gemini is None:
             raise JobFailure(
