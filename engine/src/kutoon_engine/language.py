@@ -28,7 +28,6 @@ SOURCES: dict[str, Language] = {
     # Japanese manga: read right to left; translated by hand for now (the AI steps come with M7).
     "ja": Language("ja", "日语", True, ("ja-JP",), ai=False),
     "en": Language("en", "英语", False, ("en-US",)),
-    "zh": Language("zh", "中文", False, ("zh-Hans", "zh-Hant")),
 }
 
 TARGETS: dict[str, Language] = {
