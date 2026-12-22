@@ -1,6 +1,7 @@
 // The licence: what removes the 咕咚汉化 mark from exports. Fully offline: the buyer sends us this
 // computer's machine code, we compute an activation code (its validity period fixed in it), the
 // buyer pastes it here. Everything else works without one.
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { useCallback, useEffect, useState } from "react";
 import { api, type EngineError } from "../api";
 import type { LicenseState } from "../contract/license_state";
@@ -29,6 +30,9 @@ export function useLicense() {
   useEffect(load, [load]);
   return { state, load };
 }
+
+/** Where activation codes are asked for (free). */
+export const LICENSE_EMAIL = "kutoon.team@gmail.com";
 
 const TIERS: Record<string, [string, string]> = {
   personal: ["个人版", "Personal"],
@@ -60,6 +64,16 @@ export function LicenseSection() {
     if (!state) return;
     await navigator.clipboard.writeText(state.machine);
     toast({ text: t("机器码已复制", "Machine code copied") });
+  };
+  const copyEmail = async () => {
+    await navigator.clipboard.writeText(LICENSE_EMAIL);
+    toast({ text: t("邮箱已复制", "Address copied") });
+  };
+  const writeMail = () => {
+    if (!state) return;
+    const subject = t("申请咕咚汉化授权码", "Kutoon activation code request");
+    const body = t(`你好，我想申请咕咚汉化的授权码。\n\n机器码：${state.machine}\n`, `Hello, I would like a Kutoon activation code.\n\nMachine code: ${state.machine}\n`);
+    openUrl(`mailto:${LICENSE_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`).catch(copyEmail);
   };
 
   if (!state) return <div className="muted">{t("读取中…", "Loading…")}</div>;
@@ -103,12 +117,12 @@ export function LicenseSection() {
         )}
       </div>
 
-      <h3>{t("获取授权", "Get a licence")}</h3>
+      <h3>{t("获取授权（免费）", "Get a licence (free)")}</h3>
       <div className="group">
         <div className="gr">
           <div className="t">
             <div>{t("① 本机机器码", "① This computer's machine code")}</div>
-            <div className="muted small">{t("购买授权时把它发给我们；一个授权码只能用在这一台电脑上。", "Send it to us when buying; a code works on this computer only.")}</div>
+            <div className="muted small">{t("申请授权码时把它发给我们；一个授权码只能用在这一台电脑上。", "Send it to us to get a code; a code works on this computer only.")}</div>
           </div>
           <div className="acts">
             <span className="mono" style={{ fontSize: 14, letterSpacing: 1 }}>
@@ -116,6 +130,24 @@ export function LicenseSection() {
             </span>
             <button className="btn small" onClick={copy}>
               {t("复制", "Copy")}
+            </button>
+          </div>
+        </div>
+        <div className="gr">
+          <div className="t">
+            <div>{t("免费获取授权码", "Get a code for free")}</div>
+            <div className="muted small">
+              {t("把上面的机器码发邮件到 ", "Email the machine code above to ")}
+              <b className="selectable">{LICENSE_EMAIL}</b>
+              {t("，我们会尽快回复授权码。", "; we reply with your activation code.")}
+            </div>
+          </div>
+          <div className="acts">
+            <button className="btn small primary" onClick={writeMail}>
+              {t("写邮件", "Write email")}
+            </button>
+            <button className="btn small" onClick={copyEmail}>
+              {t("复制邮箱", "Copy address")}
             </button>
           </div>
         </div>
@@ -135,7 +167,7 @@ export function LicenseSection() {
         </div>
       </div>
       <div className="muted small" style={{ marginTop: 12 }}>
-        {t("所有功能都不需要授权；授权只用来去掉导出图片上的「咕咚汉化」水印。到期或换电脑时，把新的机器码发给我们换一个授权码。", "Every feature works without a licence; it only removes the 咕咚汉化 mark. When it ends or you change computers, send us the new machine code for a new activation code.")}
+        {t("所有功能都可以直接使用，授权只用来去掉导出图片上的「咕咚汉化」水印。授权码到期或换了电脑，把新的机器码发给我们即可。", "Every feature works without a licence; it only removes the 咕咚汉化 mark. When a code ends or you change computers, send us the new machine code.")}
       </div>
     </section>
   );
