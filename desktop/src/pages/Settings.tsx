@@ -108,7 +108,7 @@ function Translation() {
   return (
     <section>
       <h2>{t("翻译服务", "Translation services")}</h2>
-      <div className="muted small">{t("密钥保存在系统钥匙串（Windows：凭据管理器），不写入任何文件。改动后引擎会自动重启。", "Keys are kept in the system keychain, never in a file. The engine restarts by itself after a change.")}</div>
+      <div className="muted small">{t("API Key 只保存在本机（软件的配置目录，只有你的账户能读），不会上传。改动后引擎会自动重启。", "API keys stay on this computer (the app's config folder, readable by your account only) and are never uploaded. The engine restarts by itself after a change.")}</div>
       <div className="group">
         <KeyRow name="deepseek-api-key" title="DeepSeek API Key" hint={t("术语提取、内容检查、润色", "Terms, content check, polishing")} required />
         <KeyRow name="gemini-api-key" title="Gemini API Key" hint={t("拟声词看图翻译、日漫拟声词和手写字识别、Nano Banana 去字（可选）", "SFX from the picture, Japanese SFX and handwriting, Nano Banana cleaning (optional)")} />

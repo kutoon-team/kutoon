@@ -87,6 +87,7 @@ pub fn run() {
         })
         .setup(|app| {
             let handle = app.handle().clone();
+            settings::init(&handle);
             let engine: Engine = Arc::clone(&app.state::<Engine>());
             engine.set_environment(settings::environment(&settings::load(&handle)));
             tauri::async_runtime::spawn(async move { engine.start(&handle).await });

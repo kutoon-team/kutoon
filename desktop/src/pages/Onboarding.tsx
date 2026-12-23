@@ -101,7 +101,7 @@ export function Onboarding() {
           {step === 2 && (
             <>
               <h1>{t("翻译服务", "Translation services")}</h1>
-              <div className="muted">{t("密钥保存在系统钥匙串（Windows：凭据管理器），不会写进任何文件。", "Keys are kept in the system keychain, never in a file.")}</div>
+              <div className="muted">{t("API Key 只保存在本机，不会上传。", "API keys stay on this computer and are never uploaded.")}</div>
               <div className="group" style={{ margin: 0 }}>
                 <KeyRow name="deepseek-api-key" title="DeepSeek API Key" hint={t("术语提取、内容检查、润色 · platform.deepseek.com 注册，按用量付费", "Terms, content check, polish · platform.deepseek.com")} required />
                 <KeyRow name="gemini-api-key" title="Gemini API Key" hint={t("拟声词看图翻译、Nano Banana 去字", "SFX from the picture, Nano Banana cleaning")} />

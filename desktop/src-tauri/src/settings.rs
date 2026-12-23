@@ -1,10 +1,10 @@
-//! What the user sets: API keys in the system's secure store (Keychain, Windows Credential
-//! Manager), everything else in `settings.json` in the app's config folder. Both reach the engine
+//! What the user sets: API keys in `secrets.json` (this account only), everything else in
+//! `settings.json`, both in the app's config folder. Both reach the engine
 //! as environment variables at launch; the interface only learns whether a key is set.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
@@ -112,12 +112,19 @@ pub fn save(app: &AppHandle, settings: &Settings) -> Result<(), String> {
     std::fs::write(p, text).map_err(|e| format!("无法保存设置：{e}"))
 }
 
-/// All the keys in ONE keychain item (a JSON object), read once per launch and kept in memory:
-/// each read of a keychain item can ask for the login password (an unsigned build is asked again
-/// for every new version), so one item and one read keep it to a single prompt.
-const KEYS_ITEM: &str = "api-keys";
-
+/// The API keys live in `secrets.json` next to `settings.json` (user's choice, 2026-12-23: no
+/// keychain prompt to frighten anyone), readable by this account only, apart from the settings so
+/// sharing those never shares a key. Read once per launch and kept in memory. The keychain is read
+/// a last time, to move keys an earlier version stored there.
+static SECRETS_FILE: OnceLock<PathBuf> = OnceLock::new();
 static KEYS: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+
+/// Where the keys are kept: called once at startup.
+pub fn init(app: &AppHandle) {
+    if let Ok(dir) = app.path().app_config_dir() {
+        let _ = SECRETS_FILE.set(dir.join("secrets.json"));
+    }
+}
 
 fn known(name: &str) -> Result<(), String> {
     if SECRETS.iter().any(|(n, _)| *n == name) {
@@ -127,57 +134,78 @@ fn known(name: &str) -> Result<(), String> {
     }
 }
 
-fn item(name: &str) -> Result<keyring::Entry, String> {
-    keyring::Entry::new(SERVICE, name).map_err(|e| e.to_string())
-}
-
-/// The stored keys, from memory after the first read. The first read of a version that kept one
-/// item per key moves them into the single item.
+/// The stored keys, from memory after the first read.
 fn keys() -> HashMap<String, String> {
     let mut cache = KEYS.lock().unwrap();
     if let Some(keys) = cache.as_ref() {
         return keys.clone();
     }
-    let keys = match item(KEYS_ITEM).and_then(|e| e.get_password().map_err(|e| e.to_string())) {
-        Ok(text) => serde_json::from_str(&text).unwrap_or_default(),
-        Err(_) => migrate(),
+    let keys = match SECRETS_FILE.get().and_then(|p| std::fs::read_to_string(p).ok()) {
+        Some(text) => serde_json::from_str(&text).unwrap_or_default(),
+        None => {
+            // No file yet: once, what an earlier version kept in the keychain. Refused or empty,
+            // the keys just show as not set; the file is written either way, so it is never
+            // asked again.
+            let keys = from_keychain();
+            if write(&keys).is_ok() {
+                forget_keychain();
+            }
+            keys
+        }
     };
     *cache = Some(keys.clone());
     keys
 }
 
-/// One item per key (up to 0.1.0 development builds) into the single item, once.
-fn migrate() -> HashMap<String, String> {
+const KEYCHAIN_ITEM: &str = "api-keys";
+
+fn from_keychain() -> HashMap<String, String> {
+    let entry = |name: &str| keyring::Entry::new(SERVICE, name).ok();
+    if let Some(text) = entry(KEYCHAIN_ITEM).and_then(|e| e.get_password().ok()) {
+        return serde_json::from_str(&text).unwrap_or_default();
+    }
+    // Older still: one item per key.
     let mut keys = HashMap::new();
     for (name, _) in SECRETS {
-        if let Ok(entry) = item(name) {
-            if let Ok(value) = entry.get_password() {
-                if !value.trim().is_empty() {
-                    keys.insert((*name).to_string(), value.trim().to_string());
-                }
-            }
-        }
-    }
-    if !keys.is_empty() && write(&keys).is_ok() {
-        for (name, _) in SECRETS {
-            if let Ok(entry) = item(name) {
-                let _ = entry.delete_credential();
+        if let Some(value) = entry(name).and_then(|e| e.get_password().ok()) {
+            if !value.trim().is_empty() {
+                keys.insert((*name).to_string(), value.trim().to_string());
             }
         }
     }
     keys
 }
 
-fn write(keys: &HashMap<String, String>) -> Result<(), String> {
-    let entry = item(KEYS_ITEM)?;
-    if keys.is_empty() {
-        return match entry.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(err) => Err(err.to_string()),
-        };
+fn forget_keychain() {
+    for name in std::iter::once(KEYCHAIN_ITEM).chain(SECRETS.iter().map(|(n, _)| *n)) {
+        if let Ok(entry) = keyring::Entry::new(SERVICE, name) {
+            let _ = entry.delete_credential();
+        }
     }
-    let text = serde_json::to_string(keys).map_err(|e| e.to_string())?;
-    entry.set_password(&text).map_err(|err| format!("无法保存到系统钥匙串：{err}"))
+}
+
+/// Written whole, through a temporary file, readable by this account only (0600 on macOS; on
+/// Windows the user's own folder already is).
+fn write(keys: &HashMap<String, String>) -> Result<(), String> {
+    let path = SECRETS_FILE.get().ok_or("没有配置目录")?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let text = serde_json::to_string_pretty(keys).map_err(|e| e.to_string())?;
+    let temporary = path.with_extension("json.tmp");
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(&temporary).map_err(|e| format!("无法保存密钥：{e}"))?;
+    use std::io::Write as _;
+    file.write_all(text.as_bytes()).map_err(|e| format!("无法保存密钥：{e}"))?;
+    file.sync_all().ok();
+    drop(file);
+    std::fs::rename(&temporary, path).map_err(|e| format!("无法保存密钥：{e}"))
 }
 
 pub fn secret(name: &str) -> Option<String> {
@@ -227,4 +255,33 @@ pub fn environment(settings: &Settings) -> Vec<(String, String)> {
         }
     }
     env
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keys_are_kept_in_a_file_only_this_account_reads() {
+        let dir = std::env::temp_dir().join(format!("kutoon-secrets-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("secrets.json");
+        std::fs::write(&path, "{}").unwrap(); // present: the keychain is never read
+        SECRETS_FILE.set(path.clone()).unwrap();
+
+        set_secret("deepseek-api-key", " sk-test ").unwrap();
+        assert_eq!(secret("deepseek-api-key").as_deref(), Some("sk-test"));
+        let stored: HashMap<String, String> = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(stored.get("deepseek-api-key").map(String::as_str), Some("sk-test"));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        }
+
+        set_secret("deepseek-api-key", "").unwrap();
+        assert_eq!(secret("deepseek-api-key"), None);
+        assert!(set_secret("other", "x").is_err(), "unknown names are refused");
+        std::fs::remove_dir_all(dir).ok();
+    }
 }
