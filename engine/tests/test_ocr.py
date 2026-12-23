@@ -173,8 +173,10 @@ def test_ocr_fills_text_hints_sfx_and_respects_humans(api, chapter: Path) -> Non
     assert doc["ocr"]["engine"] == "fake"
     assert by_id["dlg"]["sourceText"] == "안녕… 하세요" and by_id["dlg"]["ocrConfidence"] == 0.9
     assert not by_id["dlg"]["sfxHint"]
-    assert by_id["sfx?"]["sourceText"] is None and by_id["sfx?"]["sfxHint"], "unreadable free text -> SFX hint"
-    assert by_id["sfx"]["sourceText"] is None, "SFX regions are skipped"
+    # Unreadable by the text OCR: the source is what the handwriting model read (below), a word of
+    # the SFX dictionary, so the region becomes an SFX.
+    assert by_id["sfx?"]["sourceText"] == "하아" and by_id["sfx?"]["kind"] == "sfx"
+    assert by_id["sfx"]["sourceText"] == "하아", "SFX regions skip the text OCR"
     assert by_id["fixed"]["sourceText"] == "사람이 고친 원문" and by_id["fixed"]["textEdited"]
     # dlg: read on the first try; sfx?: enhanced crop empty -> retried with the plain crop.
     # The SFX region and the human-corrected one are never sent to OCR.

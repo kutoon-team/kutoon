@@ -50,11 +50,12 @@ def _atomic_write(path: Path, text: str) -> None:
 
 
 def _filled(doc: ChapterRegions) -> ChapterRegions:
-    """An SFX read from the picture before its reading was also written as the source text (the
-    OCR had found none): the reading fills the source, as a draft does now."""
+    """An SFX read (from the picture, or by the handwriting model) before the reading was also
+    written as the source text (the OCR had found none): the reading fills the source, as now."""
     for i, r in enumerate(doc.regions):
-        if r.sfx_reading and not (r.source_text or "").strip():
-            doc.regions[i] = r.model_copy(update={"source_text": r.sfx_reading})
+        reading = r.sfx_reading or r.sfx_read
+        if reading and not (r.source_text or "").strip():
+            doc.regions[i] = r.model_copy(update={"source_text": reading})
     return doc
 
 

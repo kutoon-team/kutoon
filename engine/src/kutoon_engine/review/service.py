@@ -631,7 +631,10 @@ class ChapterService:
                     if r.id in readings:
                         raw = readings[r.id]
                         snapped = self.sfx.snap(source.code, raw)
-                        r = r.model_copy(update={"sfx_read": snapped, "sfx_read_raw": raw if snapped != raw else None})
+                        update = {"sfx_read": snapped, "sfx_read_raw": raw if snapped != raw else None}
+                        if not (r.source_text or "").strip() and not r.text_edited:
+                            update["source_text"] = snapped  # the text OCR found nothing: what was read
+                        r = r.model_copy(update=update)
                     regions.append(r)
                 regions = self._settle_hints(layout, regions, source.code)
                 info = OcrInfo(

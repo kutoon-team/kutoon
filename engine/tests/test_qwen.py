@@ -135,3 +135,6 @@ def test_what_the_picture_read_becomes_the_empty_source(tmp_path) -> None:
     old = region.model_copy(update={"sfx_reading": "버럭"})
     doc = ChapterRegions(revision=1, layout_hash="h", detection=None, regions=[old], suppressed=[])
     assert _filled(doc).regions[0].source_text == "버럭"
+    local = region.model_copy(update={"sfx_read": "버럭"})  # read by the handwriting model
+    doc = ChapterRegions(revision=1, layout_hash="h", detection=None, regions=[local], suppressed=[])
+    assert _filled(doc).regions[0].source_text == "버럭"
