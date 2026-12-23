@@ -390,6 +390,7 @@ textarea.ta.main { font-size: 15px; background: var(--panel); border-color: var(
 .cand small { color: var(--muted); margin-left: 4px; font-size: 11px; }
 .hl { background: var(--amber-soft); color: var(--fg); border-radius: 3px; padding: 0 1px; }
 .ctx-menu { position: fixed; z-index: 80; min-width: 180px; background: var(--panel); border: 1px solid var(--line-2); border-radius: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22); padding: 4px; display: flex; flex-direction: column; }
+.ctx-note { font-size: 12px; color: var(--muted); padding: 6px 10px 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
 .ctx-menu button { font: inherit; display: flex; justify-content: space-between; align-items: center; gap: 16px; border: 0; background: none; color: var(--fg); padding: 6px 10px; border-radius: 5px; cursor: pointer; text-align: left; }
 .ctx-menu button:hover:not(:disabled) { background: var(--accent); color: #fff; }
 .ctx-menu button:hover:not(:disabled) .kbd { color: #fff; border-color: rgba(255, 255, 255, 0.5); }

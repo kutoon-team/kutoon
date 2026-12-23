@@ -53,6 +53,7 @@ function RegionMenu({
   currentStyle,
   onStyle,
   onUpright,
+  busy,
   onClose,
 }: {
   x: number;
@@ -69,6 +70,8 @@ function RegionMenu({
   currentStyle: string;
   onStyle: (id: string) => void;
   onUpright: () => void;
+  /** A job runs on this chapter: why the actions that start one are greyed out. */
+  busy?: string | null;
   onClose: () => void;
 }) {
   const t = useT();
@@ -97,6 +100,7 @@ function RegionMenu({
   ];
   return (
     <div className="ctx-menu" style={{ left: Math.min(x, window.innerWidth - 220), top: Math.min(y, window.innerHeight - 380) }} onMouseDown={(e) => e.stopPropagation()}>
+      {busy && <div className="ctx-note">{busy}</div>}
       {region.kind === "sfx" ? (
         <button disabled={!canTranslate} onClick={act(() => onRedo("look"))}>
           <span>{t("看图重译（Gemini / 千问）", "Read the picture and translate again")}</span>
@@ -556,6 +560,14 @@ export function Editor() {
             }}
             onUpright={() => chapter.send([{ op: "update", id: menu.id, clearQuad: true }])}
             canErase={!chapter.running}
+            busy={
+              chapter.running
+                ? t(
+                    `${(STEPS as string[]).includes(chapter.running.step) ? stepName(chapter.running.step as Step, t) : "任务"}进行中，完成后可用`,
+                    "A job is running on this chapter: available when it ends",
+                  )
+                : null
+            }
             erased={hasClean}
             onClose={() => setMenu(null)}
           />
