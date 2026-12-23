@@ -67,6 +67,15 @@ pub fn run() {
     let engine: Engine = Arc::new(EngineManager::new());
     let for_protocol = Arc::clone(&engine);
     tauri::Builder::default()
+        // Opened again while running: the open window comes forward (a second instance would
+        // share the same WebView2 data folder and abort on Windows).
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(Arc::clone(&engine))
