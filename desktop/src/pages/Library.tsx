@@ -17,10 +17,6 @@ const keysOf = (manual: boolean): readonly Key[] => (manual ? MANUAL_KEYS : STEP
 const keyName = (k: Key, t: T) =>
   ({ detected: t("检测", "Detect"), reviewed: t("审查", "Review"), ocr: t("识别", "OCR"), glossary: t("术语", "Glossary"), draft: t("初译", "Draft"), polish: t("润色", "Polish"), clean: t("去字", "Clean"), exportedAt: t("导出", "Export") })[k];
 
-export function stepNames(t: T): string[] {
-  return [t("检测", "Detect"), t("审查", "Review"), t("识别", "OCR"), t("术语", "Glossary"), t("初译", "Draft"), t("润色", "Polish"), t("去字", "Clean"), t("导出", "Export")];
-}
-
 /** How far a chapter is: the index of its first step not done (8 = all done). */
 export function progressOf(c: ChapterSummary, manual = false): number {
   const keys = keysOf(manual);

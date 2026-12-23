@@ -77,7 +77,13 @@ def summarize(root: Path, chapter: Path, glossaries: GlossaryStore, target: str 
     pending = sum(
         1
         for r in regions
-        if (_is_sfx(r) and not r.translation_edited and (r.sfx_guessed or r.translation is None or r.polish_note))
+        # As the editor counts them: a guessed translation, a note, or nothing once polish ran (not
+        # translated yet is not waiting for a person).
+        if (
+            _is_sfx(r)
+            and not r.translation_edited
+            and ((r.sfx_guessed and r.translation) or r.polish_note or (r.translation is None and doc.polish))
+        )
         or r.sfx_hint  # a suggestion waits for a person's decision
     )
     return ChapterSummary(

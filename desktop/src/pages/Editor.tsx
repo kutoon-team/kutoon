@@ -12,7 +12,6 @@ import { Inspector, RegionList, ReviewInspector } from "../editor/Panels";
 import { useT, type T } from "../i18n";
 import { useApp } from "../state";
 import { Bar, basename, Icon, percent, Topbar, useToast } from "../ui";
-import { stepNames } from "./Library";
 
 type ViewMode = View | "split";
 
@@ -169,9 +168,9 @@ function RegionMenu({
 function StatusBar({ chapter }: { chapter: ChapterApi }) {
   const t = useT();
   const { status } = useApp();
-  const names = stepNames(t);
   const r = chapter.running;
-  const label = r ? (STEPS.includes(r.step as Step) ? names[STEPS.indexOf(r.step as Step)] : t("处理", "Working")) : "";
+  // By name, not by position: the steps' order changes (去字 moved after 识别).
+  const label = r ? (STEPS.includes(r.step as Step) ? stepName(r.step as Step, t) : t("处理", "Working")) : "";
   return (
     <div className="status">
       <span className={status.state === "ready" ? "" : "err"}>● {status.state === "ready" ? t("引擎就绪", "Engine ready") : status.state === "starting" ? t("引擎启动中", "Engine starting") : t("引擎出错", "Engine error")}</span>
