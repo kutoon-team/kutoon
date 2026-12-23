@@ -38,6 +38,7 @@
         "upstream",
         "blocked",
         "busy",
+        "cancelled",
         "internal"
       ],
       "title": "ErrorCode",

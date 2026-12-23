@@ -34,11 +34,19 @@ class JobFailure(Exception):
         self.message = message
 
 
+class JobCancelled(JobFailure):
+    """Raised at the job's next progress report once the user asked it to stop."""
+
+    def __init__(self) -> None:
+        super().__init__(ErrorCode.CANCELLED, "已停止")
+
+
 @dataclass
 class _Job:
     status: JobStatus
     version: int = 0
     changed: threading.Condition = field(default_factory=threading.Condition)
+    stop: threading.Event = field(default_factory=threading.Event)
 
 
 class JobContext:
@@ -49,7 +57,14 @@ class JobContext:
         self._id = job_id
 
     def progress(self, stage: str, done: int = 0, total: int = 0) -> None:
+        """Report progress; raises `JobCancelled` when the user stopped the job (jobs save their
+        results at the end, so a stopped job leaves the chapter as it was)."""
+        self.check()
         self._manager._set(self._id, stage=stage, done=done, total=total)
+
+    def check(self) -> None:
+        if self._manager._jobs[self._id].stop.is_set():
+            raise JobCancelled
 
 
 class JobManager:
@@ -81,7 +96,9 @@ class JobManager:
     def _run(self, job_id: str, body: Callable[[JobContext], None]) -> None:
         self._set(job_id, state=JobState.RUNNING, stage="start")
         try:
-            body(JobContext(self, job_id))
+            context = JobContext(self, job_id)
+            context.check()  # stopped while still queued
+            body(context)
         except JobFailure as exc:
             self._set(job_id, state=JobState.FAILED, error=ErrorBody(code=exc.code, message=exc.message))
         except Exception as exc:  # report, never kill the worker
@@ -97,6 +114,16 @@ class JobManager:
             job.status = job.status.model_copy(update=changes)
             job.version += 1
             job.changed.notify_all()
+
+    def cancel(self, job_id: str) -> JobStatus | None:
+        """Ask a queued or running job to stop (at its next progress report)."""
+        job = self._jobs.get(job_id)
+        if job is None:
+            return None
+        if job.status.state in (JobState.QUEUED, JobState.RUNNING):
+            job.stop.set()
+            log.info("job %s (%s): stop asked", job_id, job.status.kind)
+        return job.status
 
     def active(self, path: str) -> JobStatus | None:
         """The job queued or running for `path` (a chapter), if any."""

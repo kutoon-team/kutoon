@@ -218,6 +218,9 @@ export function useChapter(path: string) {
   // runs (one region erased during the whole chapter's 去字) waits its turn instead.
   const tail = useRef<Promise<void>>(Promise.resolve());
   const [queued, setQueued] = useState(0);
+  // Bumped by stop(): jobs queued before it are dropped.
+  const generation = useRef(0);
+  const current = useRef<string | null>(null);
 
   /** Runs an engine job for this chapter and reloads when it ends; resolves to the error, if any. */
   const runJob = useCallback(
@@ -225,18 +228,28 @@ export function useChapter(path: string) {
       const before = tail.current;
       let release = () => {};
       tail.current = new Promise<void>((r) => (release = r));
+      const mine = generation.current;
       setQueued((n) => n + 1);
       await before;
       setQueued((n) => n - 1);
+      if (generation.current !== mine) {
+        release();
+        return STOPPED;
+      }
       setRunning({ step, job: null });
       try {
-        const done = await follow(await start(), (job) => setRunning({ step, job }));
+        const started = await start();
+        current.current = started.id;
+        if (generation.current !== mine) await post(`/jobs/${started.id}/cancel`, {}).catch(() => undefined);
+        const done = await follow(started, (job) => setRunning({ step, job }));
         await load();
+        if (done.state === "failed" && done.error?.code === "cancelled") return STOPPED;
         return done.state === "failed" ? (done.error?.message ?? "failed") : null;
       } catch (e) {
         await load();
         return (e as EngineError).message;
       } finally {
+        current.current = null;
         setRunning(null);
         release();
       }
@@ -301,10 +314,18 @@ export function useChapter(path: string) {
     canRedo: redoStack.current.length > 0,
     runStep,
     runJob,
+    /** Stops the running job (its results are not saved) and drops what waits behind it. */
+    stop: async () => {
+      generation.current += 1;
+      if (current.current) await post(`/jobs/${current.current}/cancel`, {}).catch(() => undefined);
+    },
   };
 }
 
 export type ChapterApi = ReturnType<typeof useChapter>;
+
+/** What a stopped (or dropped) job resolves to: not an error to show. */
+export const STOPPED = "stopped";
 
 export type Workflow = "ai" | "manual";
 

@@ -325,6 +325,15 @@ def chapter_router(service: ChapterService) -> APIRouter:
             raise HTTPException(404, f"no such job: {job_id}")
         return status
 
+    @router.post("/jobs/{job_id}/cancel", response_model=JobStatus, response_model_by_alias=True)
+    def cancel_job(job_id: str) -> JobStatus:
+        """Stop a job at its next step (its results are not saved; the chapter stays as it was).
+        The job then ends as failed with code `cancelled`."""
+        status = service.jobs.cancel(job_id)
+        if status is None:
+            raise HTTPException(404, f"no such job: {job_id}")
+        return status
+
     @router.get("/jobs/{job_id}/events")
     async def job_events(job_id: str) -> StreamingResponse:
         """Server-sent events: one `data:` JobStatus per change, closed after the final state."""

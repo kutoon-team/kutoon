@@ -71,6 +71,7 @@ class ErrorCode(StrEnum):
     UPSTREAM = "upstream"  # a model service failed (DeepSeek overloaded, omlx down)
     BLOCKED = "blocked"  # safety: the chapter was flagged and will not be translated
     BUSY = "busy"  # another job is already running for this chapter
+    CANCELLED = "cancelled"  # stopped by the user: nothing of this run was saved
     INTERNAL = "internal"
 
 

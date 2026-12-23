@@ -6,12 +6,12 @@ import { applyStrokes, BrushBar, BrushLayer, type BrushSettings, type Stroke } f
 import { Canvas, type LiveEdit, type Tool, type View } from "../editor/Canvas";
 import { FindReplace } from "../editor/FindReplace";
 import { WorkSetup } from "./WorkSetup";
-import { currentStepOf, stepDone, STEPS, stepsOf, useChapter, type ChapterApi, type Region, type Step, type Workflow } from "../editor/chapter";
+import { currentStepOf, stepDone, STEPS, STOPPED, stepsOf, useChapter, type ChapterApi, type Region, type Step, type Workflow } from "../editor/chapter";
 import { colorOf, styleIdOf, useWorkSettings, type LetterStyle } from "../styles/sheet";
 import { Inspector, RegionList, ReviewInspector } from "../editor/Panels";
 import { useT, type T } from "../i18n";
 import { useApp } from "../state";
-import { Bar, basename, Icon, percent, Topbar, useToast } from "../ui";
+import { Bar, basename, Icon, Modal, percent, Topbar, useToast } from "../ui";
 
 type ViewMode = View | "split";
 
@@ -22,6 +22,20 @@ function stepName(step: Step, t: T): string {
 function primaryLabel(step: Step | undefined, t: T): string {
   if (!step) return t("再次导出", "Export again");
   return { detect: t("检测", "Detect"), review: t("完成审查", "Finish review"), ocr: t("识别", "Read text"), glossary: t("提取术语", "Extract terms"), draft: t("初译", "Draft"), polish: t("润色", "Polish"), clean: t("去字", "Clean"), export: t("导出", "Export") }[step];
+}
+
+/** What running a finished step again replaces. */
+function rerunNote(step: Step, t: T): string {
+  return {
+    detect: t("会重新检测选框：你没动过的自动选框会被替换，改过和画的框保留。", "Boxes are detected again: the untouched automatic ones are replaced."),
+    review: t("会重新完成审查。", "The review is completed again."),
+    ocr: t("会重新识别原文：你手改过的原文保留，其余会被替换。", "The source is read again; what you corrected stays."),
+    clean: t("会重新给整话去字：现在的去字结果和画笔修补都会被替换。", "The whole chapter is erased again: the current result and brush touch-ups are replaced."),
+    glossary: t("会重新提取术语：已有和你改过的术语保留，只补充新的。", "Terms are extracted again; existing ones stay."),
+    draft: t("会重新初译：你手改过的初译保留，其余会被替换。", "Drafted again; what you corrected stays."),
+    polish: t("会重新润色：你手改过的译文保留，其余会被替换。", "Polished again; what you corrected stays."),
+    export: t("会重新导出这一话。", "Exported again."),
+  }[step];
 }
 
 function Stepper({ steps, now, done, onPick }: { steps: Step[]; now: number; done: boolean[]; onPick: (i: number) => void }) {
@@ -235,6 +249,7 @@ export function Editor() {
   useEffect(() => setLiveEdit(null), [doc?.revision]);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [brush, setBrush] = useState<BrushSettings>({ mode: "smart", radius: 20, color: "#FFFFFF" });
+  const [rerun, setRerun] = useState<number | null>(null);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   useEffect(() => setStrokes([]), [path]); // painted marks belong to their chapter
   const applyBrush = useCallback(async () => {
@@ -298,6 +313,7 @@ export function Editor() {
         if (what === "translate" && settings.draftBackend !== "none") error = await chapter.runStep("draft", [id]);
         if (!error) error = await chapter.runStep("polish", [id]);
       }
+      if (error === STOPPED) return;
       if (error) toast({ text: t(`#${numbers.get(id)} 重新翻译没有完成`, `#${numbers.get(id)}: translation failed`), detail: error, error: true });
       else toast({ text: t(`#${numbers.get(id)} 已重新翻译`, `#${numbers.get(id)} translated again`) });
     },
@@ -321,7 +337,8 @@ export function Editor() {
     async (i: number) => {
       if (i >= steps.length) i = steps.length - 1;
       const error = await chapter.runStep(steps[i]);
-      if (error) toast({ text: t(`${stepName(steps[i], t)}没有完成`, `${stepName(steps[i], t)} failed`), detail: error, error: true });
+      if (error === STOPPED) toast({ text: t(`已停止${stepName(steps[i], t)}，这一次的结果没有保存`, `${stepName(steps[i], t)} stopped; nothing of it was saved`) });
+      else if (error) toast({ text: t(`${stepName(steps[i], t)}没有完成`, `${stepName(steps[i], t)} failed`), detail: error, error: true });
       else if (steps[i] === "export") toast({ text: t("已导出", "Exported"), detail: summary?.exportName });
     },
     [chapter, toast, t, summary],
@@ -425,7 +442,7 @@ export function Editor() {
           <select
             className="workflow"
             value={workflow}
-            title={t("AI 辅助：识别、术语、初译、润色后去字；人工翻译：只检测、审查、去字，译文由你对照原图填写", "AI-assisted, or translated by you from the original")}
+            title={t("AI 辅助：识别后去字，再提取术语、初译、润色；人工翻译：只检测、审查、去字，译文由你对照原图填写", "AI-assisted, or translated by you from the original")}
             onChange={(e) => sheetWork.saveWorkflow(e.target.value as Workflow)}
           >
             <option value="ai" disabled={sheetWork.state?.sources.find((o) => o.code === sheetWork.state?.settings.sourceLanguage)?.ai === false}>
@@ -433,12 +450,54 @@ export function Editor() {
             </option>
             <option value="manual">{t("人工翻译", "Translated by hand")}</option>
           </select>
-          <Stepper steps={steps} now={now} done={done} onPick={(i) => (i <= now || done[i]) && !chapter.running && !blocked && run(i)} />
-          <button className="btn primary" disabled={!!chapter.running || blocked || !layout} onClick={() => run(now)}>
-            <Icon name={steps[now] === "export" || now >= steps.length ? "download" : steps[now] === "review" ? "check" : "play"} />
-            {blocked ? t("不可翻译", "Blocked") : primaryLabel(steps[now], t)}
-            <span className="kbd">{keys("⌘↩")}</span>
-          </button>
+          {/* A step already done is run again only once confirmed (it replaces its results). */}
+          <Stepper
+            steps={steps}
+            now={now}
+            done={done}
+            onPick={(i) => {
+              if (chapter.running || blocked || !(i <= now || done[i])) return;
+              if (done[i] && i !== now) setRerun(i);
+              else run(i);
+            }}
+          />
+          {chapter.running ? (
+            <button className="btn primary danger" onClick={() => chapter.stop()} title={t("停止后这一次的结果不会保存，章节保持原样", "Stops it; nothing of this run is saved")}>
+              <Icon name="stop" />
+              {t(`停止${(STEPS as string[]).includes(chapter.running.step) ? stepName(chapter.running.step as Step, t) : "任务"}`, "Stop")}
+            </button>
+          ) : (
+            <button className="btn primary" disabled={blocked || !layout} onClick={() => run(now)}>
+              <Icon name={steps[now] === "export" || now >= steps.length ? "download" : steps[now] === "review" ? "check" : "play"} />
+              {blocked ? t("不可翻译", "Blocked") : primaryLabel(steps[now], t)}
+              <span className="kbd">{keys("⌘↩")}</span>
+            </button>
+          )}
+          {rerun !== null && (
+            <Modal
+              title={t(`重新${stepName(steps[rerun], t)}？`, `Run ${stepName(steps[rerun], t)} again?`)}
+              onClose={() => setRerun(null)}
+              footer={
+                <>
+                  <button className="btn" onClick={() => setRerun(null)}>
+                    {t("取消", "Cancel")}
+                  </button>
+                  <button
+                    className="btn primary"
+                    onClick={() => {
+                      const i = rerun;
+                      setRerun(null);
+                      run(i);
+                    }}
+                  >
+                    {t(`重新${stepName(steps[rerun], t)}`, "Run again")}
+                  </button>
+                </>
+              }
+            >
+              <div>{rerunNote(steps[rerun], t)}</div>
+            </Modal>
+          )}
           <div className="sep" />
           <div className="seg">
             {viewOptions.map(([v, label]) => (

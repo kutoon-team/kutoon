@@ -13,6 +13,7 @@ export type ErrorCode =
   | "upstream"
   | "blocked"
   | "busy"
+  | "cancelled"
   | "internal";
 export type Message = string;
 export type Retryable = boolean;

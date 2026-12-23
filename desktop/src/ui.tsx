@@ -55,6 +55,7 @@ const paths: Record<string, ReactNode> = {
   plus: <path d="M12 5v14M5 12h14" />,
   check: <path d="M5 12l5 5 9-10" />,
   play: <path d="M8 5v14l11-7z" />,
+  stop: <rect x="6" y="6" width="12" height="12" rx="1.5" />,
   download: <path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" />,
 };
 
