@@ -131,6 +131,22 @@ def test_free_text_inside_a_bubble_is_that_bubbles_text() -> None:
     assert region.kind is RegionKind.BUBBLE and region.text_box == (50, 50, 250, 150)
 
 
+def test_an_sfx_over_a_bubbles_corner_stays_apart() -> None:
+    from kutoon_engine.detect import RegionKind, group_regions
+
+    dets = [
+        Detection(B, 0.9, (0, 0, 600, 500)),
+        Detection(TB, 0.8, (150, 150, 450, 350)),  # the dialogue
+        Detection(TF, 0.6, (-20, -40, 130, 80)),  # 하아 drawn over the bubble's top-left corner
+    ]
+    bubble, sfx = sorted(group_regions(dets), key=lambda r: r.kind != RegionKind.BUBBLE)
+    assert bubble.kind is RegionKind.BUBBLE and bubble.text_box == (150, 150, 450, 350)
+    assert sfx.kind is RegionKind.FREE and sfx.text_box == (-20, -40, 130, 80)
+
+    (alone,) = group_regions(dets[:1] + dets[2:])  # nothing else in the bubble: kept as before
+    assert alone.kind is RegionKind.BUBBLE
+
+
 def test_bubble_without_text_and_text_without_bubble() -> None:
     from kutoon_engine.detect import RegionKind, group_regions
 

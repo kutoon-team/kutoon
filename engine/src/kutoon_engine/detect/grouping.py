@@ -12,7 +12,9 @@ Pairing rules:
 - a free-text box that duplicates a bubble-text box is dropped;
 - a bubble with no text keeps `text_box=None` (OCR the bubble interior: "……" etc.);
 - `text_bubble` with no bubble around it becomes free text: on the sample chapter every such
-  case was a stylized SFX the detector mislabeled.
+  case was a stylized SFX the detector mislabeled;
+- in a bubble with several text boxes, one whose centre lies outside the bubble's oval (an SFX
+  drawn over its corner, like 하아 on a bubble's edge) stays free text of its own.
 """
 
 from __future__ import annotations
@@ -63,6 +65,15 @@ def _cover(inner: Box, outer: Box) -> float:
     return intersection(inner, outer) / inner_area
 
 
+def _in_oval(inner: Box, outer: Box) -> bool:
+    """Whether a text box's centre lies in the oval inscribed in the bubble's box (a bubble's own
+    lines sit around its middle; what is drawn over its corner is not part of it)."""
+    rx, ry = max(1e-9, (outer[2] - outer[0]) / 2), max(1e-9, (outer[3] - outer[1]) / 2)
+    dx = ((inner[0] + inner[2]) / 2 - (outer[0] + rx)) / rx
+    dy = ((inner[1] + inner[3]) / 2 - (outer[1] + ry)) / ry
+    return dx * dx + dy * dy <= 1
+
+
 def reading_order(regions: list[Region], row_tolerance: float = 0.5) -> list[Region]:
     """Top-to-bottom, then left-to-right within a row (webtoon / western order).
 
@@ -109,6 +120,10 @@ def group_regions(dets: list[Detection], config: GroupingConfig | None = None) -
     regions: list[Region] = []
     for i, bubble in enumerate(bubbles):
         inside = members[i]
+        within = [d for d in inside if _in_oval(d.box, bubble.box)]
+        if within and len(within) < len(inside):
+            leftover_free.extend(d for d in inside if d not in within)
+            inside = within
         regions.append(
             Region(
                 kind=RegionKind.BUBBLE,
