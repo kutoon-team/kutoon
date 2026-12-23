@@ -488,6 +488,7 @@ export function Editor() {
                 if (!r) return;
                 chapter.send([r.kind === "bubble" && r.bubbleBox ? { op: "update", id, bubbleBox: box } : { op: "update", id, textBox: box }]);
               }}
+              onTextBox={(id, box) => chapter.send([{ op: "update", id, textBox: box }])}
               onShape={(id, quad, box) => {
                 const r = regions.find((x) => x.id === id);
                 if (!r) return;

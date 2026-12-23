@@ -334,6 +334,64 @@ export function BoxEditor({
   );
 }
 
+/** A bubble's text box (the dashed outline: what is erased), moved by its outline and resized by
+ * its handles; inside it, a drag still moves the bubble. */
+export function TextBoxEditor({ box, scale, onCommit }: { box: Box; scale: number; onCommit: (b: Box) => void }) {
+  const t = useT();
+  const [live, setLive] = useState<Box | null>(null);
+  const drag = (e: RPointerEvent, edges: Edges | null) => {
+    e.stopPropagation();
+    e.preventDefault();
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    let last: Box | null = null;
+    const move = (ev: PointerEvent) => {
+      const dx = (ev.clientX - x0) / scale;
+      const dy = (ev.clientY - y0) / scale;
+      let [a, c, d, f] = box;
+      if (!edges) [a, c, d, f] = [a + dx, c + dy, d + dx, f + dy];
+      else {
+        if (edges.l) a = Math.min(d - MIN, a + dx);
+        if (edges.r) d = Math.max(a + MIN, d + dx);
+        if (edges.t) c = Math.min(f - MIN, c + dy);
+        if (edges.b) f = Math.max(c + MIN, f + dy);
+      }
+      last = [a, c, d, f];
+      setLive(last);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      if (last) onCommit(last.map(Math.round) as Box);
+      setLive(null);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  const [x0, y0, x1, y1] = (live ?? box).map((v) => v * scale);
+  const mx = (x0 + x1) / 2;
+  const my = (y0 + y1) / 2;
+  const handles: [string, Edges, number, number][] = [
+    ["nwse-resize", { l: true, t: true }, x0, y0],
+    ["ns-resize", { t: true }, mx, y0],
+    ["nesw-resize", { r: true, t: true }, x1, y0],
+    ["ew-resize", { r: true }, x1, my],
+    ["nwse-resize", { r: true, b: true }, x1, y1],
+    ["ns-resize", { b: true }, mx, y1],
+    ["nesw-resize", { l: true, b: true }, x0, y1],
+    ["ew-resize", { l: true }, x0, my],
+  ];
+  const tip = t("去字范围：拖虚线移动，拖小方块改大小", "What is erased: drag the dashed line to move it, the squares to resize");
+  return (
+    <div className="box-editor">
+      <div className="tb-frame" style={{ left: x0, top: y0, width: x1 - x0, height: y1 - y0 }} title={tip} onPointerDown={(e) => drag(e, null)} />
+      {handles.map(([cursor, edges, x, y], i) => (
+        <i key={i} className="tb-handle" style={{ left: x, top: y, cursor }} title={tip} onPointerDown={(e) => drag(e, edges)} />
+      ))}
+    </div>
+  );
+}
+
 export function BoxDrawer({ scale, stripEl, onDraw }: { scale: number; stripEl: () => HTMLElement | null; onDraw: (b: Box) => void }) {
   const [live, setLive] = useState<Box | null>(null);
   const down = (e: RPointerEvent) => {

@@ -474,3 +474,7 @@ img { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; }
 .canvas ::selection { background: transparent; }
 .toolbar select.workflow { min-height: 28px; font-size: 12px; padding: 2px 8px; border-radius: 6px; }
 .warn-text { color: var(--warn, #c77700); }
+/* A bubble's text box: its dashed outline is grabbed (a wider invisible band), the inside lets the drag through to the bubble. */
+.tb-frame { position: absolute; pointer-events: none; outline: 1.5px dashed var(--accent); outline-offset: -1px; }
+.tb-frame::before { content: ""; position: absolute; inset: -5px; border: 9px solid transparent; pointer-events: auto; cursor: move; }
+.tb-handle { position: absolute; width: 7px; height: 7px; transform: translate(-50%, -50%); background: #fff; border: 1.5px solid var(--accent); border-radius: 50%; pointer-events: auto; }
