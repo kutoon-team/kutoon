@@ -65,15 +65,36 @@ def main() -> None:
         run("uv", "pip", "install", "--python", python, "-r", requirements)
         run("uv", "pip", "install", "--python", python, "--no-deps", ENGINE)
 
+    strip(python_root)
     # Compiled once here: the installed folder may not be writable (Program Files, a signed .app),
     # and the engine starts with PYTHONDONTWRITEBYTECODE. Unchecked hashes: copying changes mtimes.
-    run(python, "-m", "compileall", "-q", "-j", "0", "--invalidation-mode", "unchecked-hash", python_root)
+    # A few third-party files are not valid Python 3 (never imported): reported, not fatal.
+    library = python_root / "Lib" if WINDOWS else python_root / "lib"
+    print("+ compileall", library, flush=True)
+    compiled = subprocess.run(
+        [str(python), "-m", "compileall", "-q", "-j", "0", "--invalidation-mode", "unchecked-hash", str(library)]
+    )
+    if compiled.returncode:
+        print("compileall: some files could not be compiled (see above)", flush=True)
 
     if sys.platform == "darwin":
         adhoc_sign(python_root)
     run(python, "-c", "import kutoon_engine, skia, onnxruntime, cv2; print('engine runtime ok')")
     size = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file())
     print(f"engine runtime: {OUT} ({size / 1e9:.2f} GB)")
+
+
+def strip(root: Path) -> None:
+    """What the engine never uses: Tk/Tcl, IDLE, the standard library's own tests."""
+    library = root / "Lib" if WINDOWS else root / "lib" / f"python{PYTHON}"
+    for path in [root / "tcl", *root.glob("lib/tcl*"), *root.glob("lib/tk*"), *root.glob("lib/itcl*")]:
+        shutil.rmtree(path, ignore_errors=True)
+    for name in ("test", "idlelib", "tkinter", "turtledemo", "lib2to3/tests"):
+        shutil.rmtree(library / name, ignore_errors=True)
+    for path in root.glob("DLLs/_tkinter*"):
+        path.unlink()
+    for path in root.glob("lib/python*/lib-dynload/_tkinter*"):
+        path.unlink()
 
 
 def adhoc_sign(root: Path) -> None:
