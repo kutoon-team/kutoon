@@ -214,9 +214,20 @@ export function useChapter(path: string) {
     if (ops) send(ops, "redo");
   }, [send]);
 
+  // One job per chapter at a time (the engine refuses a second): a job asked for while another
+  // runs (one region erased during the whole chapter's 去字) waits its turn instead.
+  const tail = useRef<Promise<void>>(Promise.resolve());
+  const [queued, setQueued] = useState(0);
+
   /** Runs an engine job for this chapter and reloads when it ends; resolves to the error, if any. */
   const runJob = useCallback(
     async (step: Running["step"], start: () => Promise<JobStatus>): Promise<string | null> => {
+      const before = tail.current;
+      let release = () => {};
+      tail.current = new Promise<void>((r) => (release = r));
+      setQueued((n) => n + 1);
+      await before;
+      setQueued((n) => n - 1);
       setRunning({ step, job: null });
       try {
         const done = await follow(await start(), (job) => setRunning({ step, job }));
@@ -227,6 +238,7 @@ export function useChapter(path: string) {
         return (e as EngineError).message;
       } finally {
         setRunning(null);
+        release();
       }
     },
     [load],
@@ -279,6 +291,8 @@ export function useChapter(path: string) {
     error,
     clearError: () => setError(null),
     running,
+    /** Jobs waiting for the running one. */
+    queued,
     load,
     send,
     undo,

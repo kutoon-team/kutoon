@@ -46,9 +46,12 @@ function RegionMenu({
   onDelete,
   onRedo,
   canTranslate,
+  translateNote,
   onErase,
   canErase,
+  eraseNote,
   erased,
+  manual,
   styles,
   currentStyle,
   onStyle,
@@ -63,14 +66,19 @@ function RegionMenu({
   onDelete: () => void;
   onRedo: (what: "translate" | "polish" | "look") => void;
   canTranslate: boolean;
+  /** Why translating is not possible yet (no OCR, no terms, content check). */
+  translateNote?: string | null;
   onErase: (how: "auto" | "nano_banana" | "restore") => void;
   canErase: boolean;
+  eraseNote?: string | null;
   erased: boolean;
+  /** Translated by hand: no AI translation entries. */
+  manual?: boolean;
   styles: LetterStyle[];
   currentStyle: string;
   onStyle: (id: string) => void;
   onUpright: () => void;
-  /** A job runs on this chapter: why the actions that start one are greyed out. */
+  /** A job runs on this chapter: what is clicked now waits for it. */
   busy?: string | null;
   onClose: () => void;
 }) {
@@ -102,19 +110,24 @@ function RegionMenu({
   return (
     <div className="ctx-menu" style={{ left: Math.min(x, window.innerWidth - 220), top: Math.min(y, window.innerHeight - 380) }} onMouseDown={(e) => e.stopPropagation()}>
       {busy && <div className="ctx-note">{busy}</div>}
-      {region.kind === "sfx" ? (
-        <button disabled={!canTranslate || !ai.seeing} title={ai.loaded && !ai.seeing ? t("未配置看图服务：在设置 → 翻译服务里填写 Gemini 或阿里云百炼的 API Key", "No picture-reading service: add a Gemini or Alibaba Model Studio key in Settings") : undefined} onClick={act(() => onRedo("look"))}>
-          <span>{ai.seeing ? t(`看图重译（${seeingName(ai.seeing, t)}）`, `Read the picture and translate again (${seeingName(ai.seeing, t)})`) : t("看图重译（未配置）", "Read the picture and translate again (not set up)")}</span>
-        </button>
-      ) : (
-        <button disabled={!canTranslate || !region.sourceText} onClick={act(() => onRedo("translate"))}>
-          <span>{t("重新翻译（初译 + 润色）", "Translate again (draft + polish)")}</span>
-        </button>
+      {!manual && (
+        <>
+          {!busy && translateNote && <div className="ctx-note">{translateNote}</div>}
+          <button disabled={!canTranslate || !region.sourceText} title={!region.sourceText ? t("还没有原文：先识别或在右侧填写", "No source text yet") : undefined} onClick={act(() => onRedo("translate"))}>
+            <span>{region.kind === "sfx" ? t("按原文重译（初译 + 润色）", "Translate the source again (draft + polish)") : t("重新翻译（初译 + 润色）", "Translate again (draft + polish)")}</span>
+          </button>
+          {region.kind === "sfx" && (
+            <button disabled={!canTranslate || !ai.seeing} title={ai.loaded && !ai.seeing ? t("未配置看图服务：在设置 → 翻译服务里填写 Gemini 或阿里云百炼的 API Key", "No picture-reading service: add a Gemini or Alibaba Model Studio key in Settings") : undefined} onClick={act(() => onRedo("look"))}>
+              <span>{ai.seeing ? t(`看图重译（${seeingName(ai.seeing, t)}）`, `Read the picture and translate again (${seeingName(ai.seeing, t)})`) : t("看图重译（未配置）", "Read the picture and translate again (not set up)")}</span>
+            </button>
+          )}
+          {/* An SFX with nothing read is still polished: DeepSeek infers it from the scene. */}
+          <button disabled={!canTranslate || (!region.sourceText && region.kind !== "sfx")} onClick={act(() => onRedo("polish"))}>
+            <span>{region.kind === "sfx" ? t("重新润色", "Polish again") : t("只重新润色", "Polish again only")}</span>
+          </button>
+          <div className="sep" />
+        </>
       )}
-      <button disabled={!canTranslate || !region.sourceText} onClick={act(() => onRedo("polish"))}>
-        <span>{region.kind === "sfx" ? t("重新润色", "Polish again") : t("只重新润色", "Polish again only")}</span>
-      </button>
-      <div className="sep" />
       <div className="sub" onMouseEnter={() => setSub(true)} onMouseLeave={() => setSub(false)}>
         <button className={sub ? "open" : ""}>
           <span>{t("样式", "Style")}</span>
@@ -140,6 +153,7 @@ function RegionMenu({
           <span>{t("摆正选框", "Make the box upright")}</span>
         </button>
       )}
+      {!busy && eraseNote && <div className="ctx-note">{eraseNote}</div>}
       <button disabled={!canErase} onClick={act(() => onErase("auto"))}>
         <span>{t("只去字（默认方式）", "Erase only (default)")}</span>
       </button>
@@ -179,6 +193,7 @@ function StatusBar({ chapter }: { chapter: ChapterApi }) {
           <span>
             {t(`${label}中`, `${label}…`)}
             {r.job?.total ? ` · ${r.job.done} / ${r.job.total}` : ""}
+            {chapter.queued > 0 ? t(` · 还有 ${chapter.queued} 个操作排队`, ` · ${chapter.queued} waiting`) : ""}
           </span>
           <Bar value={percent(r.job)} />
           <span className="muted">{t("任务进行时可以继续编辑", "You can keep editing meanwhile")}</span>
@@ -277,6 +292,9 @@ export function Editor() {
         error = await chapter.runStep("draft", [id]);
       }
       else {
+        // Asking to translate an SFX's source chooses its text (it may have been set to the picture).
+        const r = regions.find((x) => x.id === id);
+        if (what === "translate" && r?.kind === "sfx" && r.translateFrom !== "text" && (r.translateFrom || r.sfxTranslator)) await chapter.send([{ op: "update", id, translateFrom: "text" }]);
         if (what === "translate" && settings.draftBackend !== "none") error = await chapter.runStep("draft", [id]);
         if (!error) error = await chapter.runStep("polish", [id]);
       }
@@ -553,7 +571,17 @@ export function Editor() {
             onKind={(kind) => chapter.send([{ op: "update", id: menu.id, kind }])}
             onDelete={() => remove(menu.id)}
             onRedo={(what) => retranslate(menu.id, what)}
-            canTranslate={!chapter.running && !blocked && !!doc?.ocr}
+            canTranslate={!blocked && !!doc?.ocr && !!summary?.glossary}
+            translateNote={
+              blocked
+                ? t("内容检查未通过：这一话不能翻译", "Content check failed: this chapter is not translated")
+                : !doc?.ocr
+                  ? t("先识别文字，才能翻译", "Read the text first")
+                  : !summary?.glossary
+                    ? t("先提取术语（含内容检查），才能翻译", "Extract the terms (content check) first")
+                    : null
+            }
+            manual={workflow === "manual"}
             onErase={(how) => erase(menu.id, how)}
             styles={sheetWork.sheet}
             currentStyle={(() => {
@@ -567,12 +595,13 @@ export function Editor() {
               chapter.send([id === kindDefault ? { op: "update", id: menu.id, clearStyle: true } : { op: "update", id: menu.id, style: id }]);
             }}
             onUpright={() => chapter.send([{ op: "update", id: menu.id, clearQuad: true }])}
-            canErase={!chapter.running}
+            canErase={!!doc?.reviewedAt}
+            eraseNote={!doc?.reviewedAt ? t("先完成审查，才能去字", "Finish the review first") : null}
             busy={
               chapter.running
                 ? t(
-                    `${(STEPS as string[]).includes(chapter.running.step) ? stepName(chapter.running.step as Step, t) : "任务"}进行中，完成后可用`,
-                    "A job is running on this chapter: available when it ends",
+                    `${(STEPS as string[]).includes(chapter.running.step) ? stepName(chapter.running.step as Step, t) : "任务"}进行中：现在点的操作会排队，完成后自动执行`,
+                    "A job is running on this chapter: what you pick now runs after it",
                   )
                 : null
             }
