@@ -43,8 +43,9 @@ export type Op =
       clearQuad: boolean;
     }>);
 
-export type Step = "detect" | "review" | "ocr" | "glossary" | "draft" | "polish" | "clean" | "export";
-export const STEPS: Step[] = ["detect", "review", "ocr", "glossary", "draft", "polish", "clean", "export"];
+export type Step = "detect" | "review" | "ocr" | "clean" | "glossary" | "draft" | "polish" | "export";
+/** 去字 right after 识别 (user's order, 2026-12-23): the pages are cleaned while translating. */
+export const STEPS: Step[] = ["detect", "review", "ocr", "clean", "glossary", "draft", "polish", "export"];
 
 /** The box a region is drawn and selected by: the bubble's outline, else its text. */
 export function boxOf(r: Region): Box {
@@ -308,15 +309,37 @@ export function currentStepOf(workflow: Workflow, s: ChapterSummary | null, doc:
   return 4;
 }
 
+/** Whether one step has run on this chapter. */
+export function stepDone(step: Step, s: ChapterSummary | null, doc: ChapterRegions | null, skipDraft = false): boolean {
+  switch (step) {
+    case "detect":
+      return !!doc?.detection;
+    case "review":
+      return !!doc?.reviewedAt;
+    case "ocr":
+      return !!doc?.ocr;
+    case "clean":
+      return !!doc?.clean;
+    case "glossary":
+      return !!s?.glossary;
+    case "draft":
+      return !!doc?.draft || skipDraft;
+    case "polish":
+      return !!doc?.polish;
+    case "export":
+      return !!s?.exportedAt;
+  }
+}
+
 /** The first step not done yet (8: everything is). */
 export function currentStep(s: ChapterSummary | null, doc: ChapterRegions | null, skipDraft = false): number {
   if (!doc?.detection) return 0;
   if (!doc.reviewedAt) return 1;
   if (!doc.ocr) return 2;
-  if (s && !s.glossary) return 3;
-  if (!doc.draft && !skipDraft) return 4;
-  if (!doc.polish) return 5;
-  if (!doc.clean) return 6;
+  if (!doc.clean) return 3;
+  if (s && !s.glossary) return 4;
+  if (!doc.draft && !skipDraft) return 5;
+  if (!doc.polish) return 6;
   if (s && !s.exportedAt) return 7;
   return 8;
 }

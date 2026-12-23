@@ -6,7 +6,7 @@ import { api, follow, post, type EngineError } from "./api";
 import type { JobStatus } from "./contract/job_status";
 import type { ChapterSummary } from "./contract/series_state";
 
-export type BatchStep = "detect" | "ocr" | "glossary" | "draft" | "polish" | "clean" | "export";
+export type BatchStep = "detect" | "ocr" | "clean" | "glossary" | "draft" | "polish" | "export";
 
 export interface BatchItem {
   path: string;
@@ -53,10 +53,10 @@ export function stepsFor(c: ChapterSummary, pass: "detect" | "translate", skipDr
     return steps;
   }
   if (!c.ocr) steps.push("ocr");
+  if (!c.clean) steps.push("clean");
   if (!c.glossary) steps.push("glossary");
   if (!c.draft && !skipDraft) steps.push("draft");
   if (!c.polish) steps.push("polish");
-  if (!c.clean) steps.push("clean");
   if (exportToo && !c.exportedAt) steps.push("export");
   return steps;
 }

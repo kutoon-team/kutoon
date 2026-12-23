@@ -980,3 +980,15 @@ def test_a_real_panel_border_through_the_box_is_found() -> None:
     page[150:250, 400:600] = np.where(np.arange(200) % 7 < 3, 0, 255)[None, :, None]  # letters over it
     page[200:204, 400:600] = 0
     assert panel_borders(_Page(page), (380, 140, 620, 260)) == [(200, 204)]
+
+
+def test_what_ocr_read_is_erased_before_any_translation() -> None:
+    """去字 right after 识别: a region with only its source text is erased."""
+    from kutoon_engine.inpaint.clean import needs_clean
+    from kutoon_engine.schemas import RegionKind, RegionOrigin, ReviewRegion
+
+    region = ReviewRegion(
+        id="r", kind=RegionKind.BUBBLE, origin=RegionOrigin.AUTO, bubble_box=[0, 0, 9, 9], text_box=None, score=0.9
+    )
+    assert not needs_clean(region), "nothing read"
+    assert needs_clean(region.model_copy(update={"source_text": "안녕"}))

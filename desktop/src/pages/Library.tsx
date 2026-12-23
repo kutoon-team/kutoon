@@ -9,7 +9,7 @@ import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useWorkSettings } from "../styles/sheet";
 import { WorkSetup } from "./WorkSetup";
 
-export const STEP_KEYS = ["detected", "reviewed", "ocr", "glossary", "draft", "polish", "clean", "exportedAt"] as const;
+export const STEP_KEYS = ["detected", "reviewed", "ocr", "clean", "glossary", "draft", "polish", "exportedAt"] as const;
 /** A person translating needs only these (no OCR, terms or drafts). */
 export const MANUAL_KEYS = ["detected", "reviewed", "clean", "exportedAt"] as const;
 type Key = (typeof STEP_KEYS)[number];
@@ -147,7 +147,7 @@ function BatchDialog({ chapters, onClose, onChanged, manual }: { chapters: Chapt
           )}
           {pass === "translate" && !manual && (
             <div className="note">
-              {t("只处理已审查的话：识别 → 术语（含内容检查）→ 初译 → 润色 → 去字 → 导出。命中内容检查的话自动跳过。", "Only reviewed chapters: OCR → terms (content check) → draft → polish → clean → export. Flagged chapters are skipped.")}
+              {t("只处理已审查的话：识别 → 去字 → 术语（含内容检查）→ 初译 → 润色 → 导出。命中内容检查的话自动跳过。", "Only reviewed chapters: OCR → clean → terms (content check) → draft → polish → export. Flagged chapters are skipped.")}
             </div>
           )}
           <table className="tbl">

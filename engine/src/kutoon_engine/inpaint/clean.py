@@ -44,11 +44,12 @@ FILL_GHOST_LIMIT = 0.2  # a pale ghost of the letters (第1话 of 作品W4: #25 
 
 
 def needs_clean(region: ReviewRegion) -> bool:
-    """Where new text will be typeset, and every sound effect: one left untranslated (unreadable
-    lettering, 1화 #115) is still lettering to remove. A region polish decided is not text stays."""
+    """Where text was read or will be typeset, and every sound effect: one left untranslated
+    (unreadable lettering, 1화 #115) is still lettering to remove. 去字 comes right after 识别
+    (user's order, 2026-12-23), before any translation: what OCR read is what gets erased."""
     # Gemini having looked at it and seen artwork, not lettering (sfx_translator set, no
     # translation): left alone.
-    return bool((region.translation or region.draft_text or "").strip()) or (
+    return bool((region.translation or region.draft_text or region.source_text or "").strip()) or (
         is_sfx(region) and not region.sfx_translator
     )
 

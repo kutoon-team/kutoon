@@ -6,7 +6,7 @@ import { applyStrokes, BrushBar, BrushLayer, type BrushSettings, type Stroke } f
 import { Canvas, type LiveEdit, type Tool, type View } from "../editor/Canvas";
 import { FindReplace } from "../editor/FindReplace";
 import { WorkSetup } from "./WorkSetup";
-import { currentStepOf, STEPS, stepsOf, useChapter, type ChapterApi, type Region, type Step, type Workflow } from "../editor/chapter";
+import { currentStepOf, stepDone, STEPS, stepsOf, useChapter, type ChapterApi, type Region, type Step, type Workflow } from "../editor/chapter";
 import { colorOf, styleIdOf, useWorkSettings, type LetterStyle } from "../styles/sheet";
 import { Inspector, RegionList, ReviewInspector } from "../editor/Panels";
 import { useT, type T } from "../i18n";
@@ -25,13 +25,13 @@ function primaryLabel(step: Step | undefined, t: T): string {
   return { detect: t("检测", "Detect"), review: t("完成审查", "Finish review"), ocr: t("识别", "Read text"), glossary: t("提取术语", "Extract terms"), draft: t("初译", "Draft"), polish: t("润色", "Polish"), clean: t("去字", "Clean"), export: t("导出", "Export") }[step];
 }
 
-function Stepper({ steps, now, onPick }: { steps: Step[]; now: number; onPick: (i: number) => void }) {
+function Stepper({ steps, now, done, onPick }: { steps: Step[]; now: number; done: boolean[]; onPick: (i: number) => void }) {
   const t = useT();
   return (
     <div className="stepper">
       {steps.map((step) => stepName(step, t)).map((s, i) => (
-        <button key={s} className={`step ${i < now ? "done" : i === now ? "now" : ""}`} onClick={() => onPick(i)} title={i < now ? t(`重新${s}`, `Run ${s} again`) : s}>
-          <span className="n">{i < now ? "✓" : i + 1}</span>
+        <button key={s} className={`step ${done[i] && i !== now ? "done" : i === now ? "now" : ""}`} onClick={() => onPick(i)} title={done[i] ? t(`重新${s}`, `Run ${s} again`) : s}>
+          <span className="n">{done[i] && i !== now ? "✓" : i + 1}</span>
           {s}
         </button>
       ))}
@@ -233,6 +233,8 @@ export function Editor() {
   const workflow: Workflow = sheetWork.state?.settings.workflow ?? "ai";
   const steps = stepsOf(workflow);
   const now = currentStepOf(workflow, summary, doc, settings.draftBackend === "none");
+  // Each step's own state: a chapter done in the old order (去字 last) shows its later steps done.
+  const done = steps.map((s) => stepDone(s, summary, doc, settings.draftBackend === "none"));
   const reviewing = !!doc?.detection && !doc?.reviewedAt;
   const hasClean = !!doc?.clean;
   // Nothing waits for AI: the translated page is shown (lettered over the original) before any 去字.
@@ -414,7 +416,7 @@ export function Editor() {
             </option>
             <option value="manual">{t("人工翻译", "Translated by hand")}</option>
           </select>
-          <Stepper steps={steps} now={now} onPick={(i) => i <= now && !chapter.running && !blocked && run(i)} />
+          <Stepper steps={steps} now={now} done={done} onPick={(i) => (i <= now || done[i]) && !chapter.running && !blocked && run(i)} />
           <button className="btn primary" disabled={!!chapter.running || blocked || !layout} onClick={() => run(now)}>
             <Icon name={steps[now] === "export" || now >= steps.length ? "download" : steps[now] === "review" ? "check" : "play"} />
             {blocked ? t("不可翻译", "Blocked") : primaryLabel(steps[now], t)}
