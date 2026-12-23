@@ -30,7 +30,9 @@ export function hintReason(r: Region, t: T): string {
 export function attention(r: Region, reviewing: boolean, t: T): [string, string, string?] | null {
   if (reviewing) return r.review !== "confirmed" ? ["amber", t("待确认", "To confirm")] : ["ok", t("已确认", "Confirmed")];
   if (r.sfxHint) return ["amber", t("疑似拟声", "Maybe SFX"), hintReason(r, t)];
-  if (r.kind === "sfx" && (r.sfxGuessed || !r.translation)) return ["amber", t("待确认", "To confirm")];
+  // Only a guessed translation waits for a person (the confirm button is on the right); one not
+  // translated yet is just that, like dialogue before the draft.
+  if (r.kind === "sfx" && r.sfxGuessed && r.translation) return ["amber", t("待确认", "To confirm")];
   if (r.polishNote) return ["warn", t("有提示", "Note")];
   if (r.translationEdited) return ["", t("手改", "Edited")];
   if (r.polishChange) return ["info", t("润色", "Polished")];
@@ -799,9 +801,6 @@ function TextTab({ r, number, chapter, onLive, manual }: { r: Region; number?: n
             <span className="muted small">{t("不对就直接改下面的译文，或点选词表里的", "Otherwise edit it below or pick one from the list")}</span>
           </div>
         </div>
-      )}
-      {sfx && !manual && !r.translation && (
-        <div className="note amber">{t("还没有译文：在下面填写，或点「看图再译一次」。", "No translation yet: type one below or read the picture again.")}</div>
       )}
       {sfx && <SfxCandidates r={r} onPick={(zh) => update({ translation: zh })} />}
       <Field label={t("译文", "Translation")} right={r.translationEdited ? <span className="pill">{t("手改", "Edited")}</span> : r.polishChange ? <span className="pill accent">{t("润色", "Polished")}</span> : null}>
