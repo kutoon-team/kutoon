@@ -49,7 +49,7 @@ def test_erase_text_sends_the_crop_within_limits_and_downloads_the_result(monkey
     result = client.erase_text(Image.new("RGB", (200, 150)))
     assert result.size == (512, 384)
     path, body = sent[0]
-    assert path.endswith("/multimodal-generation/generation") and body["model"] == "qwen-image-2.0-pro"
+    assert path.endswith("/multimodal-generation/generation") and body["model"] == "qwen-image-2.1-pro"
     assert body["parameters"]["watermark"] is False and body["parameters"]["prompt_extend"] is False
     sent_image = body["input"]["messages"][0]["content"][0]["image"]
     import base64

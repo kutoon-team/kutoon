@@ -75,7 +75,7 @@ impl Default for Settings {
             sfx_provider: String::new(),
             erase_provider: String::new(),
             qwen_vl_model: "qwen3-vl-plus".into(),
-            qwen_image_model: "qwen-image-2.0-pro".into(),
+            qwen_image_model: QWEN_IMAGE_MODEL.into(),
             style_presets: Vec::new(),
         }
     }
@@ -85,11 +85,20 @@ fn path(app: &AppHandle) -> Option<PathBuf> {
     app.path().app_config_dir().ok().map(|d| d.join("settings.json"))
 }
 
+/// Qwen's image editing model by default. 百炼 retired qwen-image-2.0-pro (2026-12): a setting
+/// still holding that old default follows the new one; a model picked by hand is kept.
+const QWEN_IMAGE_MODEL: &str = "qwen-image-2.1-pro";
+const RETIRED_QWEN_IMAGE_MODELS: &[&str] = &["qwen-image-2.0-pro"];
+
 pub fn load(app: &AppHandle) -> Settings {
-    path(app)
+    let mut settings: Settings = path(app)
         .and_then(|p| std::fs::read_to_string(p).ok())
         .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    if RETIRED_QWEN_IMAGE_MODELS.contains(&settings.qwen_image_model.as_str()) {
+        settings.qwen_image_model = QWEN_IMAGE_MODEL.into();
+    }
+    settings
 }
 
 pub fn save(app: &AppHandle, settings: &Settings) -> Result<(), String> {

@@ -28,7 +28,7 @@ export function installPreview(): boolean {
     sfxProvider: "",
     eraseProvider: "",
     qwenVlModel: "qwen3-vl-plus",
-    qwenImageModel: "qwen-image-2.0-pro",
+    qwenImageModel: "qwen-image-2.1-pro",
     stylePresets: [],
   };
   mockIPC((cmd) => {

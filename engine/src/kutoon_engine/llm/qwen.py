@@ -41,7 +41,7 @@ QWEN_VL_MODEL_ENV = "COMIC_QWEN_VL_MODEL"
 QWEN_IMAGE_MODEL_ENV = "COMIC_QWEN_IMAGE_MODEL"
 DASHSCOPE_BASE = "https://dashscope.aliyuncs.com"
 QWEN_VL_MODEL = "qwen3-vl-plus"
-QWEN_IMAGE_MODEL = "qwen-image-2.0-pro"
+QWEN_IMAGE_MODEL = "qwen-image-2.1-pro"  # 百炼 retired qwen-image-2.0-pro (2026-12)
 RETRIES = 3
 #: The image model's input limits (px per side).
 MIN_SIDE, MAX_SIDE = 384, 3072

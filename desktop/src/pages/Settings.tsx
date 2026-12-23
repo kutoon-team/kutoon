@@ -86,8 +86,8 @@ export function KeyRow({ name, title, hint, required }: { name: string; title: s
 function Translation() {
   const t = useT();
   const { settings, update } = useApp();
-  const text = (key: keyof Settings, width = 220) => (
-    <input type="text" defaultValue={settings[key] as string} style={{ width }} onBlur={(e) => e.target.value.trim() !== settings[key] && update({ [key]: e.target.value.trim() })} />
+  const text = (key: keyof Settings, width = 220, suggestions?: string) => (
+    <input type="text" list={suggestions} defaultValue={settings[key] as string} style={{ width }} onBlur={(e) => e.target.value.trim() !== settings[key] && update({ [key]: e.target.value.trim() })} />
   );
   return (
     <section>
@@ -123,7 +123,14 @@ function Translation() {
         </Row>
         <Row title={t("千问模型", "Qwen models")} hint={t("看图 / 图像编辑，一般不用改", "Vision / image editing; usually left as is")}>
           {text("qwenVlModel", 150)}
-          {text("qwenImageModel", 170)}
+          {text("qwenImageModel", 170, "qwen-image-models")}
+          {/* 百炼's image editing models (2026-12); any other name can still be typed. */}
+          <datalist id="qwen-image-models">
+            <option value="qwen-image-2.1-pro" />
+            <option value="qwen-image-2.1-turbo" />
+            <option value="qwen-image-3.0" />
+            <option value="qwen-image-3.0-pro" />
+          </datalist>
         </Row>
       </div>
       <div className="group">
