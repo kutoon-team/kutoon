@@ -115,3 +115,23 @@ def test_a_draft_records_which_service_read_the_sfx(tmp_path, monkeypatch) -> No
         id="s", kind=RegionKind.SFX, origin=RegionOrigin.AUTO, bubble_box=None, text_box=[0, 0, 9, 9], score=0.9
     )
     assert _gemini_sfx_update(region, client.sfx(None, None), client.vision_name)["sfx_translator"] == "qwen"
+
+
+def test_what_the_picture_read_becomes_the_empty_source(tmp_path) -> None:
+    from kutoon_engine.llm.gemini import SfxAnswer
+    from kutoon_engine.review.service import _gemini_sfx_update
+    from kutoon_engine.review.store import _filled
+    from kutoon_engine.schemas import ChapterRegions, RegionKind, RegionOrigin, ReviewRegion
+
+    answer = SfxAnswer("버럭", "发火", "嘭", "full", "horizontal", "brush")
+    region = ReviewRegion(
+        id="s", kind=RegionKind.SFX, origin=RegionOrigin.AUTO, bubble_box=None, text_box=[0, 0, 9, 9], score=0.9
+    )
+    assert _gemini_sfx_update(region, answer)["source_text"] == "버럭"  # the OCR found nothing
+    ocr = region.model_copy(update={"source_text": "버력"})
+    assert _gemini_sfx_update(ocr, answer)["source_text"] == "버력"  # what the user sees is kept
+
+    # A chapter drafted before: the reading fills the empty source when it is opened.
+    old = region.model_copy(update={"sfx_reading": "버럭"})
+    doc = ChapterRegions(revision=1, layout_hash="h", detection=None, regions=[old], suppressed=[])
+    assert _filled(doc).regions[0].source_text == "버럭"

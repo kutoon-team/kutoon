@@ -49,6 +49,15 @@ def _atomic_write(path: Path, text: str) -> None:
         raise
 
 
+def _filled(doc: ChapterRegions) -> ChapterRegions:
+    """An SFX read from the picture before its reading was also written as the source text (the
+    OCR had found none): the reading fills the source, as a draft does now."""
+    for i, r in enumerate(doc.regions):
+        if r.sfx_reading and not (r.source_text or "").strip():
+            doc.regions[i] = r.model_copy(update={"source_text": r.sfx_reading})
+    return doc
+
+
 class RegionStore:
     """Serializes all reads-modify-writes per chapter folder within this engine process."""
 
@@ -72,7 +81,7 @@ class RegionStore:
         path = self.path(Path(layout.root))
         if not path.exists():
             return self.empty(layout)
-        return ChapterRegions.model_validate_json(path.read_text(encoding="utf-8"))
+        return _filled(ChapterRegions.model_validate_json(path.read_text(encoding="utf-8")))
 
     def update(
         self,

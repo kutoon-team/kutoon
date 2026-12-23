@@ -165,13 +165,16 @@ def gemini_views(reader: StripReader, region) -> tuple[Image.Image, Image.Image]
 
 def _gemini_sfx_update(region, answer: SfxAnswer, translator: str = "gemini") -> dict:
     """Fields a translation from the picture (Gemini or Qwen) sets on a sound effect at draft time
-    (final: polish skips it)."""
+    (final: polish skips it). What it read becomes the source text when the OCR found none."""
+    reading = answer.reading or region.sfx_reading or region.sfx_read
+    source = region.source_text if (region.source_text or "").strip() else (reading or region.source_text)
     return {
         "sfx_translator": translator,
         "translation": answer.translation,
         "draft_text": answer.translation,
-        "draft_source": region.source_text,
-        "sfx_reading": answer.reading or region.sfx_reading or region.sfx_read,
+        "source_text": source,
+        "draft_source": source,
+        "sfx_reading": reading,
         "sfx_direction": answer.direction,
         "sfx_style": answer.style,
         "sfx_guessed": False,
