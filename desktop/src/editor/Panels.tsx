@@ -250,6 +250,21 @@ export function KindPicker({ kind, onPick }: { kind: Region["kind"]; onPick: (k:
   );
 }
 
+/** Print or drawn, picked like the kind (same buttons). */
+function GlyphPicker({ glyphs, onPick }: { glyphs: "print" | "drawn"; onPick: (g: "print" | "drawn") => void }) {
+  const t = useT();
+  return (
+    <div className="kindpick two">
+      {(["print", "drawn"] as const).map((g) => (
+        <button key={g} className={`k-glyph ${glyphs === g ? "on" : ""}`} onClick={() => g !== glyphs && onPick(g)}>
+          {glyphs === g && <Icon name="check" size={14} />}
+          {g === "print" ? t("印刷体", "Print") : t("变形字", "Drawn")}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function ReviewInspector({ r, number, chapter }: { r: Region | null; number?: number; chapter: ChapterApi }) {
   const t = useT();
   const pending = chapter.regions.filter((x) => x.review !== "confirmed").length;
@@ -270,16 +285,7 @@ export function ReviewInspector({ r, number, chapter }: { r: Region | null; numb
               <KindPicker kind={r.kind} onPick={(k) => chapter.send([{ op: "update", id: r.id, kind: k }])} />
             </Field>
             <Field label={t("字形", "Glyphs")} right={r.glyphsEdited ? t("手动", "set by hand") : t("默认：拟声词按变形字", "default: SFX are drawn")}>
-              <div className="seg">
-                {(["print", "drawn"] as const).map((g) => {
-                  const glyphs = r.glyphs ?? (r.kind === "sfx" ? "drawn" : "print");
-                  return (
-                    <button key={g} className={g === glyphs ? "on" : ""} onClick={() => g !== glyphs && chapter.send([{ op: "update", id: r.id, glyphs: g }])}>
-                      {g === "print" ? t("印刷体", "Print") : t("变形字", "Drawn")}
-                    </button>
-                  );
-                })}
-              </div>
+              <GlyphPicker glyphs={r.glyphs ?? (r.kind === "sfx" ? "drawn" : "print")} onPick={(g) => chapter.send([{ op: "update", id: r.id, glyphs: g }])} />
               <div className="muted small">{t("决定识别时用哪个模型：印刷体用文字识别，变形字（手写、美术字）用变形字模型", "Decides how 识别 reads it: print by the text OCR, drawn by the handwriting model")}</div>
             </Field>
             <div className="kv">
@@ -780,14 +786,8 @@ function TextTab({ r, number, chapter, onLive, manual }: { r: Region; number?: n
           label={t("字形", "Glyphs")}
           right={r.glyphsEdited ? t("手动", "set by hand") : r.glyphs ? t("识别时自动判断", "found by OCR") : t("还没识别", "not read yet")}
         >
+          <GlyphPicker glyphs={glyphs} onPick={(g) => update({ glyphs: g })} />
           <div className="row wrap">
-            <div className="seg">
-              {(["print", "drawn"] as const).map((g) => (
-                <button key={g} className={g === glyphs ? "on" : ""} onClick={() => g !== glyphs && update({ glyphs: g })}>
-                  {g === "print" ? t("印刷体", "Print") : t("变形字", "Drawn")}
-                </button>
-              ))}
-            </div>
             <button className="btn small" disabled={!!chapter.running} title={t("按现在的字形重新识别这一个框（会替换原文）", "Read this box again as set (replaces the source)")} onClick={reread}>
               {t("重新识别", "Read again")}
             </button>
