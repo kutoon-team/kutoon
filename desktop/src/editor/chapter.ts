@@ -221,6 +221,8 @@ export function useChapter(path: string) {
   // Bumped by stop(): jobs queued before it are dropped.
   const generation = useRef(0);
   const current = useRef<string | null>(null);
+  // Stop asked, the job not ended yet (it stops after the region or item it is on).
+  const [stopping, setStopping] = useState(false);
 
   /** Runs an engine job for this chapter and reloads when it ends; resolves to the error, if any. */
   const runJob = useCallback(
@@ -250,6 +252,7 @@ export function useChapter(path: string) {
         return (e as EngineError).message;
       } finally {
         current.current = null;
+        setStopping(false);
         setRunning(null);
         release();
       }
@@ -315,8 +318,10 @@ export function useChapter(path: string) {
     runStep,
     runJob,
     /** Stops the running job (its results are not saved) and drops what waits behind it. */
+    stopping,
     stop: async () => {
       generation.current += 1;
+      if (current.current) setStopping(true);
       if (current.current) await post(`/jobs/${current.current}/cancel`, {}).catch(() => undefined);
     },
   };

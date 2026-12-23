@@ -495,14 +495,20 @@ def _nano_attempt(job: _RegionErase, client, region: ReviewRegion, strict: bool 
     return job.check(Attempt("nano", StripPatch((wx0, wy0), patched, taken)))
 
 
-def _cascade(job: _RegionErase, eraser_factory, report: CleanReport, region: ReviewRegion) -> Attempt:
-    """The usual erase of one region (or one panel's part of it): the cheapest way that passes."""
+def _cascade(
+    job: _RegionErase, eraser_factory, report: CleanReport, region: ReviewRegion, stop: Callable[[], None] | None = None
+) -> Attempt:
+    """The usual erase of one region (or one panel's part of it): the cheapest way that passes.
+    `stop` raises when the user stopped the job: checked before each way (the generative redraw
+    alone takes ~10 s)."""
     # The generative model is loaded on first use (a chapter of plain bubbles never needs it).
     generative = eraser_factory is not None
     methods = {"fill": job.fill, "generative": job.generative, "lama": job.lama}
     attempts: list[Attempt] = []
     chosen: Attempt | None = None
     for name in job.order(generative):
+        if stop is not None:
+            stop()
         attempt = methods[name]()
         if attempt is None:
             continue
@@ -733,6 +739,7 @@ def clean_chapter(
     nano_factory: Callable[[], object | None] | None = None,
     others: list[ReviewRegion] | None = None,
     force: bool = False,
+    stop: Callable[[], None] | None = None,
 ) -> tuple[SliceCanvas, CleanReport]:
     """Erase the source text, trying the methods in turn until one passes the style-free checks
     (`inpaint.verify`): a plain fill where the background allows it, then LaMa and the generative
@@ -807,11 +814,11 @@ def clean_chapter(
                 part = _RegionErase(
                     canvas, tools, region, (x0, py0, x1, py1), _keep_out(region, others or regions), (ly0, ly1)
                 )
-                chosen = _leftover_strokes(part, _cascade(part, eraser_factory, report, region))
+                chosen = _leftover_strokes(part, _cascade(part, eraser_factory, report, region, stop))
                 _paste(canvas, region, chosen.patch)
             redraw_borders(canvas, (x0, y0, x1, y1), borders)
         else:
-            chosen = _cascade(job, eraser_factory, report, region)
+            chosen = _cascade(job, eraser_factory, report, region, stop)
             _paste(canvas, region, chosen.patch)
         if progress:
             progress(done, len(todo))

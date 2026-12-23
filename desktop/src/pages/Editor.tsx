@@ -205,7 +205,7 @@ function StatusBar({ chapter }: { chapter: ChapterApi }) {
       {r ? (
         <>
           <span>
-            {t(`${label}中`, `${label}…`)}
+            {chapter.stopping ? t(`正在停止${label}：做完手上这一个就停`, `Stopping ${label} after the current item`) : t(`${label}中`, `${label}…`)}
             {r.job?.total ? ` · ${r.job.done} / ${r.job.total}` : ""}
             {chapter.queued > 0 ? t(` · 还有 ${chapter.queued} 个操作排队`, ` · ${chapter.queued} waiting`) : ""}
           </span>
@@ -462,9 +462,16 @@ export function Editor() {
             }}
           />
           {chapter.running ? (
-            <button className="btn primary danger" onClick={() => chapter.stop()} title={t("停止后这一次的结果不会保存，章节保持原样", "Stops it; nothing of this run is saved")}>
+            <button
+              className="btn primary danger"
+              disabled={chapter.stopping}
+              onClick={() => chapter.stop()}
+              title={chapter.stopping ? t("做完手上这一个就停（AI 重画的框要十几秒）", "Stops after the item it is on") : t("停止后这一次的结果不会保存，章节保持原样", "Stops it; nothing of this run is saved")}
+            >
               <Icon name="stop" />
-              {t(`停止${(STEPS as string[]).includes(chapter.running.step) ? stepName(chapter.running.step as Step, t) : "任务"}`, "Stop")}
+              {chapter.stopping
+                ? t("正在停止…", "Stopping…")
+                : t(`停止${(STEPS as string[]).includes(chapter.running.step) ? stepName(chapter.running.step as Step, t) : "任务"}`, "Stop")}
             </button>
           ) : (
             <button className="btn primary" disabled={blocked || !layout} onClick={() => run(now)}>

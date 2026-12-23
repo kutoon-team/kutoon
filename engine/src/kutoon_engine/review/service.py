@@ -1212,6 +1212,7 @@ class ChapterService:
                     self._erasing,
                     # A person translates afterwards: every reviewed box is erased, translated or not.
                     force=self.settings_for(layout).workflow == "manual",
+                    stop=ctx.check,
                 )
             finally:
                 release_mlx()  # the generative model's weights and cache (~3.5 GB)
