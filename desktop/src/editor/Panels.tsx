@@ -782,9 +782,10 @@ function TextTab({ r, number, chapter, onLive, manual }: { r: Region; number?: n
               {t("按原文翻译", "The source text")}
             </button>
             {/* One per service that has a key: none set up, none shown. */}
+            {usable.length > 0 && <span className="seg-label">{t("看图翻译：", "Picture:")}</span>}
             {usable.map((p) => (
-              <button key={p} className={shownReader === p ? "on" : ""} onClick={() => shownReader !== p && update({ translateFrom: p })}>
-                {t(`看图翻译（${seeingName(p, t)}）`, `The picture (${seeingName(p, t)})`)}
+              <button key={p} className={shownReader === p ? "on" : ""} title={t(`用${seeingName(p, t)}看图翻译`, `Translated from the picture by ${seeingName(p, t)}`)} onClick={() => shownReader !== p && update({ translateFrom: p })}>
+                {seeingName(p, t)}
               </button>
             ))}
           </div>
