@@ -1,20 +1,23 @@
-# Commercial license / 商业授权
+# Licenses / 授权
 
-Kutoon（咕咚汉化）is free and open source under the **GNU AGPL-3.0** (see `LICENSE`). Every feature is
-available to everyone.
+Kutoon（咕咚汉化）is a non-profit project: it is free and open source under the **GNU AGPL-3.0**
+(see `LICENSE`), every feature is available to everyone, and **nothing is ever charged**.
 
-Kutoon（咕咚汉化）以 **GNU AGPL-3.0** 开源（见 `LICENSE`），全部功能对所有人开放。
+Kutoon（咕咚汉化）是纯公益项目：以 **GNU AGPL-3.0** 开源（见 `LICENSE`），全部功能对所有人开放，
+**不收取任何费用**。
 
-## What a license is for / 授权用途
+## Licenses we grant for free / 免费授权
 
-- **Removing the watermark** that official builds add under exported pages.
-  去除官方版导出图片下方的「咕咚汉化」水印。
-- **Commercial use without AGPL obligations**: closed-source integration, or offering Kutoon as a
-  network service without publishing your changes.
-  不承担 AGPL 义务的商业使用：闭源集成，或把 Kutoon 作为网络服务提供而不公开改动源码。
-
-Pricing and how to buy are announced on the project page: https://kutoon.com
-价格与购买方式见项目主页：https://kutoon.com
+- **Removing the watermark** that official builds put on exported pages: email the machine code shown
+  in Settings → License to kutoon.team@gmail.com and we reply with an activation code (one code per
+  computer).
+  **去除水印**：官方版导出的图片上带「咕咚汉化」水印。把「设置 → 授权」里的机器码发邮件到
+  kutoon.team@gmail.com，我们回复授权码（一个授权码对应一台电脑）。
+- **Use without AGPL obligations**: closed-source integration, or offering Kutoon as a network service
+  without publishing your changes. Write to kutoon.team@gmail.com and tell us how you will use it;
+  this license is also free.
+  **不承担 AGPL 义务的使用**：闭源集成，或把 Kutoon 作为网络服务提供而不公开改动源码。请发邮件到
+  kutoon.team@gmail.com 说明用途申请，同样免费。
 
 ## Your responsibility / 使用者责任
 

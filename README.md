@@ -1,50 +1,95 @@
-# Kutoon · 咕咚汉化
+# 咕咚汉化 Kutoon：AI 韩漫、日漫汉化工具
 
-Translate Korean webtoons (Japanese manga planned) into Chinese: detect bubbles and sound effects,
-read the text, translate and polish it, erase the original lettering and typeset the translation.
-A macOS (Apple Silicon, macOS 14+) app with a local Python engine; Windows support is planned.
+**中文** · [English](README.en.md) · 官网：<https://kutoon-team.github.io/kutoon/>
 
-韩漫（日漫规划中）汉化工具：检测气泡和拟声词、识别原文、翻译润色、去字、排字导出。
-目前为 macOS（Apple 芯片）App + 本地 Python 引擎，计划支持 Windows。
+咕咚汉化是一款开源、纯公益的 **AI 漫画汉化工具**，把韩漫（条漫）和日漫翻译成简体或繁体中文：自动检测气泡和拟声词，
+去掉原文字迹，再把译文排进气泡、导出成图。翻译可以交给 AI（术语、初译、润色），也可以自己来；
+检测、去字、嵌字、编辑、导出都在本机完成，**不联网也能用**。适合个人汉化和汉化组使用。
 
-Website: https://kutoon.com · Design: [docs/design.md](docs/design.md) · Plan: [docs/plan.md](docs/plan.md)
+<!-- 效果预览：放一组「原图 / 译图」对比图（docs/images/before.jpg、after.jpg）和一段编辑器动图。
+     只用有权公开的图片（自绘或已获授权），alt 写成「咕咚汉化 韩漫汉化前后对比」这类描述。 -->
 
-## License / 授权
+## 两种汉化方式
 
-Open source under **AGPL-3.0** ([LICENSE](LICENSE)); every feature is free to use. Official builds
-add a small「咕咚汉化」band under exported pages; a commercial license removes it and covers use
-without AGPL obligations — see [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md). Names and logo:
-[TRADEMARK.md](TRADEMARK.md). Third-party components: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+每部作品单独选择：
 
-Use it only for content you have the right to translate. Kutoon has no feature that downloads
-comics from websites, and its minors safety check cannot be turned off.
+- **AI 辅助翻译**：检测 → 审查 → 识别 → 去字 → 术语 → 初译 → 润色 → 导出。识别完立即去字，译文一出来就自动嵌字，
+  你只需审查和微调。
+- **人工翻译**：检测 → 审查 → 去字 → 导出。你对照原图填写译文，画面实时嵌字，全程离线，不需要任何 API Key。
 
-以 **AGPL-3.0** 开源，全部功能免费使用；官方版导出的图片下方带「咕咚汉化」水印，商业授权可去除。
-仅用于你有权翻译的内容；本软件不提供从网站下载漫画的功能，未成年人内容安全检查不可关闭。
+## 功能
 
-## Layout
+- **气泡与拟声词检测**：针对条漫优化的检测模型，长图自动切片，检测结果可以人工增删、调整。
+- **漫画 OCR**：识别韩文、日文、英文原文，支持手绘拟声词识别，竖排日文按阅读顺序整理。
+- **AI 翻译与润色**：可选本地模型初译（Hy-MT3-7B，llama.cpp 运行），再由 DeepSeek 结合整话上下文润色；
+  拟声词默认按原文翻译，也可选 Gemini 或千问看图翻译。
+- **人物与术语表**：按作品统一人名和专有名词，多话翻译保持一致。
+- **自动去字**：纯色气泡直接填充，复杂背景用 LaMa 修复，另有修补画笔局部重画。
+- **自动排字**：译文按气泡形状排版，拟声词跟随原字的角度和颜色，支持日漫竖排和艺术字。
+- **编辑器**：逐框修改译文、字号、断行、位置和旋转，单句重译，查找替换，按作品保存替换规则。
+- **批量处理**：一部作品的多话批量检测、批量翻译，跳过已完成的步骤。
+- **导出**：JPG / PNG / WebP。
+- **译文语言**：简体中文、繁體中文（台灣、香港用語）。
 
-| Path | What |
+## 支持平台
+
+| 平台 | 状态 |
 |---|---|
-| `app/` | SwiftUI app. `project.yml` is the source of truth (XcodeGen); the `.xcodeproj` is generated and not committed |
-| `app/EngineKit/` | Swift package: engine process management, HTTP client, wire contract (`swift test` runs headless) |
-| `engine/` | Python package `kutoon_engine` (uv, FastAPI): all ML work |
-| `shared/schema/` | JSON Schema exported from the engine's pydantic models + sample payloads both sides test against |
+| macOS（Apple 芯片） | 开发中，即将发布（macOS 14 及以上） |
+| Windows 10 22H2 / 11（64 位） | 开发中，即将发布 |
 
-## Getting started
+macOS 和 Windows 使用同一套新的桌面版（Tauri），不支持 Intel Mac。点仓库右上角的 Watch → Custom → Releases，发布时会收到通知。
 
-```sh
-brew install uv xcodegen
-make setup     # uv sync + generate app/Kutoon.xcodeproj
-make run       # build and launch the app; it starts the engine itself
-make test      # engine pytest + EngineKit swift test
-```
+## 下载
 
-Engine logs: `~/Library/Logs/Kutoon/engine.log`.
-Run the engine by hand: `cd engine && COMIC_ENGINE_TOKEN=dev uv run python -m kutoon_engine --port 8765`.
+安装包将发布在 [Releases](https://github.com/kutoon-team/kutoon/releases)。在那之前可以从源码运行，
+见 [开发文档](docs/development.md)。
 
-## Licensing of reference material
+两种汉化方式按作品选择：「AI 辅助」需要你自己的 **DeepSeek API Key**（术语提取、内容检查、润色），Gemini 或阿里云百炼（千问）
+API Key 可选（拟声词看图翻译、日文手写字识别、云端去字，千问国内直连）；「人工翻译」只检测、去字、嵌字，不需要任何密钥。密钥只保存在本机，软件不收集任何数据。
 
-The reference projects we studied (manga-translator-android at HEAD, manga-translator-ui,
-node-comics) are AGPL/GPL. We borrow **ideas and parameters only — never copy their code**.
-Every model weight is recorded with its source and license before use (docs/design.md §0).
+## 常见问题
+
+**咕咚汉化免费吗？**
+免费。咕咚汉化是纯公益项目，不收取任何费用，代码以 AGPL-3.0 开源，全部功能免费使用。官方版导出的图片底部带半透明「咕咚汉化」字样，
+在「设置 → 授权」里把机器码发到 kutoon.team@gmail.com，可以免费获取去水印的授权码。
+
+**能离线使用吗？**
+能。首次安装下载好模型后，检测、去字、嵌字、编辑和导出都在本机完成，不需要联网；选「人工翻译」方式时整个流程都可以离线。
+只有用 AI 翻译时，术语提取、内容安全检查和润色要联网调用 DeepSeek；拟声词看图翻译可选 Gemini 或千问。
+
+**使用 AI 翻译要花钱吗？**
+咕咚汉化本身不收费。AI 翻译使用你自己的 DeepSeek API Key，费用由 DeepSeek 按其官方价格从你的账户扣除，咕咚汉化不经手。
+
+**汉化组自己翻译，只想用自动去字和嵌字可以吗？**
+可以。作品设置里选「人工翻译」：软件检测气泡、擦掉原文，你对照原图填写译文，画面实时排好字，再导出，全程不调用任何 AI 服务。
+
+**电脑配置要求高吗？**
+首次启动会检测本机硬件并推荐档位。没有独立显卡也能用：初译交给 DeepSeek，去字用 CPU 运行。
+本地初译建议 Apple M 系列 16GB 内存以上，或 NVIDIA 6GB 显存以上。
+
+**能从漫画网站下载漫画吗？**
+不能。咕咚汉化只处理你自己导入的图片，不提供任何下载或抓取功能。
+
+**和 comic-translate、manga-image-translator 有什么不同？**
+咕咚汉化专门为韩漫条漫和中文读者设计：长条切片检测、人物术语表、整话上下文润色、拟声词看图翻译，
+以及逐框审查和修改的编辑器。
+
+## 授权
+
+咕咚汉化是纯公益项目，不收取任何费用。
+
+- 代码：[AGPL-3.0](LICENSE)，全部功能免费。
+- 去水印：联系作者免费获取授权码。在「设置 → 授权」复制机器码，发邮件到 kutoon.team@gmail.com 即可，一个授权码对应一台电脑。
+- 闭源集成、作为网络服务提供等不承担 AGPL 义务的使用：同样免费，发邮件说明用途申请，见 [授权说明](LICENSING.md)。
+- 名称与 Logo：[商标政策](TRADEMARK.md)；第三方组件：[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
+## 合规使用
+
+请只翻译你有权处理的内容。软件不提供从网站下载漫画的功能，使用 AI 翻译时，未成年人内容安全检查不可关闭。
+使用 DeepSeek、Gemini、千问时请遵守相应服务条款。
+
+## 参与开发
+
+欢迎提交 Issue 和 PR，请先阅读 [贡献指南](CONTRIBUTING.md)。构建、测试和目录结构见
+[开发文档](docs/development.md)，设计文档见 [docs/design.md](docs/design.md)。
