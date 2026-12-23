@@ -205,6 +205,10 @@ export type Op1 = "update";
 export type Quad1 = [[number, number], [number, number], [number, number], [number, number]] | null;
 export type ReviewState1 = "pending" | "confirmed";
 /**
+ * SFX: a person checked the guessed translation and keeps it.
+ */
+export type Sfxconfirmed = boolean;
+/**
  * False dismisses an SFX suggestion.
  */
 export type Sfxhint1 = boolean | null;
@@ -310,6 +314,7 @@ export interface RegionUpdate {
   op?: Op1;
   quad?: Quad1;
   review?: ReviewState1 | null;
+  sfxConfirmed?: Sfxconfirmed;
   sfxHint?: Sfxhint1;
   sfxReading?: Sfxreading1;
   sourceText?: Sourcetext1;

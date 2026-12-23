@@ -21,6 +21,7 @@
       "draftText": "改好的初译",
       "translation": "改好的译文",
       "sfxReading": null,
+      "sfxConfirmed": false,
       "typeset": {
         "font": "PingFangSC-Regular",
         "size": 48.0,

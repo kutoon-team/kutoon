@@ -107,6 +107,8 @@ def _update(region: ReviewRegion, op: RegionUpdate) -> ReviewRegion:
     if op.sfx_reading is not None:
         changes["sfx_reading"] = op.sfx_reading.strip() or None
         changes["sfx_guessed"] = False  # a person confirmed what is drawn
+    if op.sfx_confirmed:
+        changes["sfx_guessed"] = False  # a person checked the guess and keeps it
     if changes.get("kind") is RegionKind.SFX:
         changes["sfx_hint"] = False  # the suggestion was accepted
         changes["sfx_hint_reason"] = None

@@ -400,3 +400,21 @@ def test_japanese_is_read_right_to_left_with_ai_or_by_hand(tmp_path, monkeypatch
         assert "人工翻译" in exc.message
     else:
         raise AssertionError("OCR must refuse a language without AI support")
+
+
+def test_a_guessed_sfx_is_confirmed_without_editing_it() -> None:
+    from kutoon_engine.review.edits import _update
+    from kutoon_engine.schemas import RegionKind, RegionOrigin, RegionUpdate, ReviewRegion
+
+    region = ReviewRegion(
+        id="s",
+        kind=RegionKind.SFX,
+        origin=RegionOrigin.AUTO,
+        bubble_box=None,
+        text_box=[0, 0, 9, 9],
+        score=0.9,
+        translation="嘭",
+        sfx_guessed=True,
+    )
+    done = _update(region, RegionUpdate(id="s", sfx_confirmed=True))
+    assert not done.sfx_guessed and done.translation == "嘭" and not done.translation_edited

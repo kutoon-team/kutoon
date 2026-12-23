@@ -557,6 +557,7 @@ class RegionUpdate(WireModel):
     draft_text: str | None = Field(None, description="Corrected draft; marks the region draft_edited.")
     translation: str | None = Field(None, description="Corrected final translation; marks translation_edited.")
     sfx_reading: str | None = Field(None, description="SFX: the Korean a person confirmed for this drawing.")
+    sfx_confirmed: bool = Field(False, description="SFX: a person checked the guessed translation and keeps it.")
     typeset: TypesetStyle | None = Field(None, description="Replaces the region's manual lettering adjustments.")
     clear_typeset: bool = Field(False, description="Back to fully automatic lettering.")
     style: str | None = Field(None, max_length=40, description="Lettering style id.")

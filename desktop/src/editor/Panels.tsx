@@ -789,6 +789,20 @@ function TextTab({ r, number, chapter, onLive, manual }: { r: Region; number?: n
           </div>
         </div>
       )}
+      {sfx && !manual && r.translation && r.sfxGuessed && (
+        <div className="note amber col">
+          <span>{t("这个译文是按读音猜的（画面没读出来），对照原图看一下。", "This translation was guessed from the sound (the picture was not read): check it against the page.")}</span>
+          <div className="row">
+            <button className="btn small" onClick={() => update({ sfxConfirmed: true })}>
+              <Icon name="check" /> {t("没问题，确认", "Fine, confirm")}
+            </button>
+            <span className="muted small">{t("不对就直接改下面的译文，或点选词表里的", "Otherwise edit it below or pick one from the list")}</span>
+          </div>
+        </div>
+      )}
+      {sfx && !manual && !r.translation && (
+        <div className="note amber">{t("还没有译文：在下面填写，或点「看图再译一次」。", "No translation yet: type one below or read the picture again.")}</div>
+      )}
       {sfx && <SfxCandidates r={r} onPick={(zh) => update({ translation: zh })} />}
       <Field label={t("译文", "Translation")} right={r.translationEdited ? <span className="pill">{t("手改", "Edited")}</span> : r.polishChange ? <span className="pill accent">{t("润色", "Polished")}</span> : null}>
         <TextField

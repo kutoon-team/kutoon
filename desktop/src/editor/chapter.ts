@@ -29,6 +29,8 @@ export type Op =
       draftText: string;
       translation: string;
       sfxReading: string;
+      /** An SFX's guessed translation checked and kept. */
+      sfxConfirmed: boolean;
       typeset: Style;
       clearTypeset: boolean;
       style: string;
@@ -86,8 +88,9 @@ function applyLocally(regions: Region[], ops: Op[]): Region[] {
     else
       out = out.map((r) => {
         if (r.id !== op.id) return r;
-        const { op: _o, id: _i, clearBubbleBox, clearTextBox, clearTypeset, clearStyle, clearQuad, ...fields } = op;
+        const { op: _o, id: _i, clearBubbleBox, clearTextBox, clearTypeset, clearStyle, clearQuad, sfxConfirmed, ...fields } = op;
         const next: Region = { ...r, ...fields } as Region;
+        if (sfxConfirmed || fields.translation !== undefined || fields.sfxReading !== undefined) next.sfxGuessed = false;
         if (clearQuad) next.quad = null;
         if (fields.quad) {
           // As the engine: the region's box becomes the quad's bounds.

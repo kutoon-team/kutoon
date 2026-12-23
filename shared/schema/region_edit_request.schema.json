@@ -173,6 +173,12 @@
           ],
           "default": null
         },
+        "sfxConfirmed": {
+          "default": false,
+          "description": "SFX: a person checked the guessed translation and keeps it.",
+          "title": "Sfxconfirmed",
+          "type": "boolean"
+        },
         "sfxHint": {
           "anyOf": [
             {
