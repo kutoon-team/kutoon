@@ -90,10 +90,11 @@ def chapter_router(service: ChapterService) -> APIRouter:
             raise ApiError(409, ErrorCode.BUSY, f"job {exc} is already running for this chapter") from None
 
     @router.post("/chapters/ocr", response_model=JobStatus, response_model_by_alias=True, status_code=202)
-    async def ocr(body: ChapterRequest) -> JobStatus:
-        """Queue source-text recognition; requires a finished chapter review (409 `reviewRequired`)."""
+    async def ocr(body: ChapterJobRequest) -> JobStatus:
+        """Queue source-text recognition (or of `regionIds` again); requires a finished chapter
+        review (409 `reviewRequired`)."""
         try:
-            return await run_in_threadpool(service.start_ocr, body.path)
+            return await run_in_threadpool(service.start_ocr, body.path, region_ids=body.region_ids)
         except JobBusy as exc:
             raise ApiError(409, ErrorCode.BUSY, f"job {exc} is already running for this chapter") from None
         except JobFailure as exc:

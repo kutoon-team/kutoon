@@ -40,6 +40,16 @@ export type Drafttext = string | null;
  */
 export type Edited = boolean;
 /**
+ * How the text is drawn, which decides how it is read (apart from its kind, which decides its
+ * style): print is read by the text OCR, drawn (hand-lettered, stylised) by the handwriting
+ * model or Gemini / Qwen.
+ */
+export type Glyphs = "print" | "drawn";
+/**
+ * A person set the glyphs: OCR reads the region that way.
+ */
+export type Glyphsedited = boolean;
+/**
  * Stable id; clients may choose it (undo of delete).
  */
 export type Id = string;
@@ -122,6 +132,10 @@ export type Textbox = [number, number, number, number] | null;
  * A person corrected the source text: OCR never overwrites it.
  */
 export type Textedited = boolean;
+/**
+ * A drawn SFX's translation: Gemini / Qwen from the picture, or from its source text.
+ */
+export type TranslateFrom = "picture" | "text";
 /**
  * Final Chinese text (DeepSeek polish or a person); lines = render lines.
  */
@@ -216,6 +230,11 @@ export interface ReviewRegion {
   draftSource?: Draftsource;
   draftText?: Drafttext;
   edited?: Edited;
+  /**
+   * Print or drawn: set by OCR (null before it ran), or by a person (glyphs_edited).
+   */
+  glyphs?: Glyphs | null;
+  glyphsEdited?: Glyphsedited;
   id: Id;
   kind: RegionKind;
   ocrConfidence?: Ocrconfidence;
@@ -239,6 +258,10 @@ export interface ReviewRegion {
   style?: Style;
   textBox: Textbox;
   textEdited?: Textedited;
+  /**
+   * A drawn SFX: from the picture or from the source text; null = from the picture.
+   */
+  translateFrom?: TranslateFrom | null;
   translation?: Translation;
   translationEdited?: Translationedited;
   /**

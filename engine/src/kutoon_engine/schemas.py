@@ -130,6 +130,22 @@ class RegionKind(StrEnum):
     SFX = "sfx"  # sound effects: tagged now, translated in a later milestone
 
 
+class Glyphs(StrEnum):
+    """How the text is drawn, which decides how it is read (apart from its kind, which decides its
+    style): print is read by the text OCR, drawn (hand-lettered, stylised) by the handwriting
+    model or Gemini / Qwen."""
+
+    PRINT = "print"
+    DRAWN = "drawn"
+
+
+class TranslateFrom(StrEnum):
+    """A drawn SFX's translation: Gemini / Qwen from the picture, or from its source text."""
+
+    PICTURE = "picture"
+    TEXT = "text"
+
+
 class RegionOrigin(StrEnum):
     AUTO = "auto"
     MANUAL = "manual"
@@ -186,6 +202,13 @@ class ReviewRegion(WireModel):
     source_text: str | None = Field(None, description="Recognized (or typed) source text; lines joined by \\n.")
     ocr_confidence: float | None = Field(None, description="Lowest line confidence from OCR; null if typed or not run.")
     text_edited: bool = Field(False, description="A person corrected the source text: OCR never overwrites it.")
+    glyphs: Glyphs | None = Field(
+        None, description="Print or drawn: set by OCR (null before it ran), or by a person (glyphs_edited)."
+    )
+    glyphs_edited: bool = Field(False, description="A person set the glyphs: OCR reads the region that way.")
+    translate_from: TranslateFrom | None = Field(
+        None, description="A drawn SFX: from the picture or from the source text; null = from the picture."
+    )
     sfx_hint: bool = Field(
         False,
         description="OCR suggests this region is a sound effect; pending a decision (it letters as its kind).",
@@ -558,6 +581,8 @@ class RegionUpdate(WireModel):
     translation: str | None = Field(None, description="Corrected final translation; marks translation_edited.")
     sfx_reading: str | None = Field(None, description="SFX: the Korean a person confirmed for this drawing.")
     sfx_confirmed: bool = Field(False, description="SFX: a person checked the guessed translation and keeps it.")
+    glyphs: Glyphs | None = Field(None, description="Print or drawn, set by a person (the next OCR reads it so).")
+    translate_from: TranslateFrom | None = Field(None, description="A drawn SFX: from the picture or the text.")
     typeset: TypesetStyle | None = Field(None, description="Replaces the region's manual lettering adjustments.")
     clear_typeset: bool = Field(False, description="Back to fully automatic lettering.")
     style: str | None = Field(None, max_length=40, description="Lettering style id.")

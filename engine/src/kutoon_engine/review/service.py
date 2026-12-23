@@ -50,6 +50,7 @@ from kutoon_engine.schemas import (
     Glossary,
     GlossaryOp,
     GlossaryState,
+    Glyphs,
     JobStatus,
     MinorFlag,
     ModelState,
@@ -70,7 +71,7 @@ from kutoon_engine.sfx import SfxDictionaryStore
 from kutoon_engine.strip import StripReader, build_layout
 from kutoon_engine.translate import draft_region, installed_draft_model
 from kutoon_engine.translate.draft import local_draft_enabled
-from kutoon_engine.translate.polish import is_sfx
+from kutoon_engine.translate.polish import from_picture, is_sfx
 from kutoon_engine.work import WorkStore
 
 log = logging.getLogger(__name__)
@@ -502,12 +503,16 @@ class ChapterService:
             log_file=self.assets.llama_dir / f"{MODEL_NAME}.log",
         )
 
-    def start_ocr(self, path: str) -> JobStatus:
-        """Recognize source text of a reviewed chapter.
+    def start_ocr(self, path: str, region_ids: list[str] | None = None) -> JobStatus:
+        """Recognize source text of a reviewed chapter, or read `region_ids` again (their source is
+        replaced even if a person typed it).
 
-        Skips SFX regions (not translated in this milestone) and regions whose text a person
-        corrected. Free-text regions get `sfxHint` when the result looks like a sound effect.
+        Print is read by the text OCR, drawn glyphs by the handwriting model (or online): as a
+        person set a region's glyphs, else SFX are drawn and the rest is printed unless the text
+        OCR reads nothing useful. Regions whose text a person corrected are skipped. Free-text
+        regions get `sfxHint` when the result looks like a sound effect.
         """
+        only = set(region_ids) if region_ids else None
         layout = self.layout(path)
         self._ai_gate(layout)
         if self.store.load(layout).reviewed_at is None:
@@ -530,7 +535,12 @@ class ChapterService:
         def run(ctx: JobContext) -> None:
             reader = StripReader(layout)
             snapshot = self.store.load(layout)
-            todo = [r for r in snapshot.regions if r.kind is not RegionKind.SFX and not r.text_edited]
+            wanted = [r for r in snapshot.regions if (r.id in only if only is not None else not r.text_edited)]
+
+            def printed(r) -> bool:  # read by the text OCR
+                return r.glyphs is Glyphs.PRINT if r.glyphs_edited else r.kind is not RegionKind.SFX
+
+            todo = [r for r in wanted if printed(r)]
             results: dict[str, tuple[str | None, float | None, str | None]] = {}  # text, confidence, hint
             with self._source_ocr(source, online, ctx) as recognizer:
                 for i, region in enumerate(todo, 1):
@@ -545,13 +555,19 @@ class ChapterService:
             # Hand-drawn SFX: Vision misses them, the handwriting model reads them (as a hint).
             sfx = [
                 r
-                for r in snapshot.regions
-                if r.kind is RegionKind.SFX
-                or (r.id in results and results[r.id][2])
-                or (r.sfx_hint and r.text_edited)
-                # Manga: text outside bubbles is hand-lettered (SFX, asides), which manga-ocr turns
-                # into a fluent wrong sentence (ごろん → こうしてるんでしょう…): read online too.
-                or (source.code == "ja" and r.kind is RegionKind.TEXT and r.id in results)
+                for r in (wanted if only is not None else snapshot.regions)
+                if (
+                    (r.glyphs is Glyphs.DRAWN)
+                    if r.glyphs_edited
+                    else (
+                        r.kind is RegionKind.SFX
+                        or (r.id in results and results[r.id][2])
+                        or (r.sfx_hint and r.text_edited)
+                        # Manga: text outside bubbles is hand-lettered (SFX, asides), which manga-ocr
+                        # turns into a fluent wrong sentence (ごろん → こうしてるんでしょう…): read online too.
+                        or (source.code == "ja" and r.kind is RegionKind.TEXT and r.id in results)
+                    )
+                )
             ]
             # Handwritten lines Vision reads nothing from (dialogue written beside a bubble, 1_1화
             # #70): the handwriting model reads them as their source text.
@@ -615,7 +631,10 @@ class ChapterService:
                 # Apply by id onto the *current* document: the reviewer may have edited meanwhile.
                 regions = []
                 for r in doc.regions:
-                    if r.id in results and not r.text_edited and r.kind is not RegionKind.SFX:
+                    ours = only is not None and r.id in only
+                    if ours:
+                        r = r.model_copy(update={"text_edited": False})
+                    if r.id in results and not r.text_edited:
                         text, confidence, reason = results[r.id]
                         if r.id in handwritten:
                             text, confidence = handwritten[r.id], None
@@ -632,9 +651,17 @@ class ChapterService:
                         raw = readings[r.id]
                         snapped = self.sfx.snap(source.code, raw)
                         update = {"sfx_read": snapped, "sfx_read_raw": raw if snapped != raw else None}
-                        if not (r.source_text or "").strip() and not r.text_edited:
-                            update["source_text"] = snapped  # the text OCR found nothing: what was read
+                        drawn_by_hand = r.glyphs_edited and r.glyphs is Glyphs.DRAWN
+                        if snapped and not r.text_edited and (drawn_by_hand or not (r.source_text or "").strip()):
+                            # What was read is the source: the text OCR found nothing, or a person
+                            # said the glyphs are drawn (the text OCR's reading is not wanted).
+                            update["source_text"] = snapped
                         r = r.model_copy(update=update)
+                    if not r.glyphs_edited and (r.id in results or r.id in readings):
+                        # Drawn: read by the handwriting model (an SFX, or what the text OCR missed).
+                        drawn = r.id in handwritten or (r.id in readings and r.id not in results)
+                        drawn = drawn or (r.id in readings and not (results[r.id][0] or "").strip())
+                        r = r.model_copy(update={"glyphs": Glyphs.DRAWN if drawn else Glyphs.PRINT})
                     regions.append(r)
                 regions = self._settle_hints(layout, regions, source.code)
                 info = OcrInfo(
@@ -820,7 +847,7 @@ class ChapterService:
                 sfx_todo = [
                     r
                     for r in regions
-                    if is_sfx(r)
+                    if from_picture(r)
                     and (r.id in only if only is not None else not (r.translation_edited or r.sfx_translator))
                 ]
                 todo = [i for i in todo if not is_sfx(regions[i])]  # a selected SFX: Gemini, not the local model

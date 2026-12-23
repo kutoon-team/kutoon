@@ -138,3 +138,21 @@ def test_what_the_picture_read_becomes_the_empty_source(tmp_path) -> None:
     local = region.model_copy(update={"sfx_read": "버럭"})  # read by the handwriting model
     doc = ChapterRegions(revision=1, layout_hash="h", detection=None, regions=[local], suppressed=[])
     assert _filled(doc).regions[0].source_text == "버럭"
+
+
+def test_a_drawn_sfx_is_translated_from_the_picture_unless_set_to_its_text() -> None:
+    from kutoon_engine.schemas import Glyphs, RegionKind, RegionOrigin, ReviewRegion, TranslateFrom
+    from kutoon_engine.translate.polish import from_picture, is_drawn, needs_polish
+
+    sfx = ReviewRegion(
+        id="s", kind=RegionKind.SFX, origin=RegionOrigin.AUTO, bubble_box=None, text_box=[0, 0, 9, 9], score=0.9
+    )
+    assert is_drawn(sfx) and from_picture(sfx), "before OCR an SFX is drawn"
+    printed = sfx.model_copy(update={"glyphs": Glyphs.PRINT})
+    assert not from_picture(printed)
+    by_text = sfx.model_copy(update={"translate_from": TranslateFrom.TEXT, "sfx_translator": "gemini"})
+    assert not from_picture(by_text) and needs_polish(by_text), "polish translates it from its source"
+    dialogue = ReviewRegion(
+        id="d", kind=RegionKind.BUBBLE, origin=RegionOrigin.AUTO, bubble_box=[0, 0, 9, 9], text_box=None, score=0.9
+    )
+    assert not is_drawn(dialogue) and is_drawn(dialogue.model_copy(update={"glyphs": Glyphs.DRAWN}))

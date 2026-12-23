@@ -22,6 +22,8 @@
       "translation": "改好的译文",
       "sfxReading": null,
       "sfxConfirmed": false,
+      "glyphs": null,
+      "translateFrom": null,
       "typeset": {
         "font": "PingFangSC-Regular",
         "size": 48.0,
@@ -66,6 +68,9 @@
         "sourceText": null,
         "ocrConfidence": null,
         "textEdited": false,
+        "glyphs": null,
+        "glyphsEdited": false,
+        "translateFrom": null,
         "sfxHint": false,
         "sfxHintReason": null,
         "draftText": null,

@@ -31,6 +31,10 @@ export type Op =
       sfxReading: string;
       /** An SFX's guessed translation checked and kept. */
       sfxConfirmed: boolean;
+      /** Print or drawn: how the text is read (apart from the kind, which gives the style). */
+      glyphs: "print" | "drawn";
+      /** A drawn SFX: translated from the picture or from its source text. */
+      translateFrom: "picture" | "text";
       typeset: Style;
       clearTypeset: boolean;
       style: string;
@@ -67,6 +71,8 @@ function inverse(before: Region | undefined, op: Op): Op | null {
   if (op.draftText !== undefined) back.draftText = before.draftText ?? "";
   if (op.translation !== undefined) back.translation = before.translation ?? "";
   if (op.sfxReading !== undefined) back.sfxReading = before.sfxReading ?? "";
+  if (op.glyphs) back.glyphs = (before.glyphs ?? (before.kind === "sfx" ? "drawn" : "print")) as "print" | "drawn";
+  if (op.translateFrom) back.translateFrom = (before.translateFrom ?? "picture") as "picture" | "text";
   if (op.sfxHint !== undefined) back.sfxHint = before.sfxHint ?? false;
   if (op.typeset !== undefined || op.clearTypeset) before.typeset ? (back.typeset = before.typeset) : (back.clearTypeset = true);
   if (op.style !== undefined || op.clearStyle) before.style ? (back.style = before.style) : (back.clearStyle = true);
@@ -91,6 +97,7 @@ function applyLocally(regions: Region[], ops: Op[]): Region[] {
         const { op: _o, id: _i, clearBubbleBox, clearTextBox, clearTypeset, clearStyle, clearQuad, sfxConfirmed, ...fields } = op;
         const next: Region = { ...r, ...fields } as Region;
         if (sfxConfirmed || fields.translation !== undefined || fields.sfxReading !== undefined) next.sfxGuessed = false;
+        if (fields.glyphs) next.glyphsEdited = true;
         if (clearQuad) next.quad = null;
         if (fields.quad) {
           // As the engine: the region's box becomes the quad's bounds.

@@ -1,5 +1,5 @@
 // The editor's side panels: the region list (left) and the inspector (right).
-import { erasingName, useAiServices } from "../ai";
+import { erasingName, seeingName, useAiServices } from "../ai";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { keys, post } from "../api";
 import type { JobStatus } from "../contract/job_status";
@@ -732,21 +732,65 @@ function TextTab({ r, number, chapter, onLive, manual }: { r: Region; number?: n
   const update = (fields: Partial<Extract<Op, { op: "update" }>>) => chapter.send([{ op: "update", id: r.id, ...fields } as Op]);
   const redo = (step: "draft" | "polish") => chapter.runStep(step, [r.id]).then((e) => e && toast({ text: t("重做失败", "Failed"), detail: e, error: true }));
   const sfx = r.kind === "sfx";
+  const ai = useAiServices();
+  // Two separate things: the kind (dialogue / caption / SFX) gives the style; the glyphs (print /
+  // drawn) say how the text is read. Before OCR ran an SFX counts as drawn.
+  const glyphs = r.glyphs ?? (sfx ? "drawn" : "print");
+  const drawn = glyphs === "drawn";
+  const fromPicture = sfx && drawn && r.translateFrom !== "text";
+  const reread = () => chapter.runStep("ocr", [r.id]).then((e) => e && toast({ text: t("识别失败", "Reading failed"), detail: e, error: true }));
   return (
     <>
       <div className="insp-head">
         <b>#{number}</b>
         <span className="pill info">{kindName(r.kind, t)}</span>
-
+        <span className="pill">{drawn ? t("变形字", "Drawn") : t("印刷体", "Print")}</span>
       </div>
       <Field label={t("原文", "Source")} right={r.ocrConfidence != null ? t(`识别置信 ${r.ocrConfidence.toFixed(2)}`, `OCR ${r.ocrConfidence.toFixed(2)}`) : r.textEdited ? t("手改", "edited") : ""}>
         <TextField value={r.sourceText ?? ""} placeholder={t("还没识别", "Not read yet")} onSave={(v) => update({ sourceText: v })} />
       </Field>
+      {!manual && (
+        <Field
+          label={t("字形", "Glyphs")}
+          right={r.glyphsEdited ? t("手动", "set by hand") : r.glyphs ? t("识别时自动判断", "found by OCR") : t("还没识别", "not read yet")}
+        >
+          <div className="row wrap">
+            <div className="seg">
+              {(["print", "drawn"] as const).map((g) => (
+                <button key={g} className={g === glyphs ? "on" : ""} onClick={() => g !== glyphs && update({ glyphs: g })}>
+                  {g === "print" ? t("印刷体", "Print") : t("变形字", "Drawn")}
+                </button>
+              ))}
+            </div>
+            <button className="btn small" disabled={!!chapter.running} title={t("按现在的字形重新识别这一个框（会替换原文）", "Read this box again as set (replaces the source)")} onClick={reread}>
+              {t("重新识别", "Read again")}
+            </button>
+          </div>
+          <div className="muted small">{drawn ? t("手写、美术字：用变形字模型识别，可以选看图翻译", "Hand-lettered or stylised: read by the handwriting model") : t("普通字体：用文字识别读原文", "A regular font: read by the text OCR")}</div>
+        </Field>
+      )}
+      {!manual && sfx && drawn && (
+        <Field label={t("翻译依据", "Translate from")}>
+          <div className="seg">
+            <button className={fromPicture ? "on" : ""} disabled={ai.loaded && !ai.seeing} title={ai.loaded && !ai.seeing ? t("未配置看图服务：在设置里填写 Gemini 或阿里云百炼的 API Key", "No picture service set up") : undefined} onClick={() => !fromPicture && update({ translateFrom: "picture" })}>
+              {ai.seeing ? t(`看图翻译（${seeingName(ai.seeing, t)}）`, `The picture (${seeingName(ai.seeing, t)})`) : t("看图翻译（未配置）", "The picture (not set up)")}
+            </button>
+            <button className={!fromPicture ? "on" : ""} onClick={() => fromPicture && update({ translateFrom: "text" })}>
+              {t("按原文翻译", "The source text")}
+            </button>
+          </div>
+          <div className="muted small">
+            {fromPicture
+              ? t("初译时把这个拟声词连同画面发给 AI，读出并翻译（原文只作参考）", "At draft time the AI reads it from the picture and translates it")
+              : t("按上面填写的原文翻译（润色时由 DeepSeek 结合上下文翻译）", "Translated from the source above at polish time")}
+          </div>
+        </Field>
+      )}
       {sfx && (
         <div className="kv">
           {r.sfxRead && (
             <>
-              <span>{t("看图读出", "Read")}</span>
+              <span>{t("变形字读出", "Read")}</span>
               <span>
                 {r.sfxRead}
                 {r.sfxReadRaw && r.sfxReadRaw !== r.sfxRead ? ` (${r.sfxReadRaw})` : ""}
@@ -828,10 +872,10 @@ function TextTab({ r, number, chapter, onLive, manual }: { r: Region; number?: n
           <button className="btn small" disabled={!!chapter.running || !r.sourceText} onClick={() => redo("polish")}>
             {t("重新润色", "Polish again")}
           </button>
-          {sfx && (
+          {fromPicture && (
             <button
               className="btn small"
-              disabled={!!chapter.running}
+              disabled={!!chapter.running || (ai.loaded && !ai.seeing)}
               onClick={() => chapter.runStep("draft", [r.id]).then((e) => e && toast({ text: t("失败", "Failed"), detail: e, error: true }))}
             >
               {t("看图再译一次", "Read the picture again")}

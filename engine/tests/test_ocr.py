@@ -188,6 +188,26 @@ def test_ocr_fills_text_hints_sfx_and_respects_humans(api, chapter: Path) -> Non
     assert len(reader.sizes) == 2 and reader.closed, "the model is released after the job"
     assert reader.sizes[0] == (300 + 32, 200 + 32), "text box plus the evaluated margin"
 
+    # How each was read is recorded: printed dialogue, drawn SFX; the typed one was not read.
+    glyphs = {rid: r["glyphs"] for rid, r in by_id.items()}
+    assert glyphs == {"dlg": "print", "sfx?": "drawn", "sfx": "drawn", "fixed": None}
+
+    # A person says otherwise (handwritten dialogue, a printed SFX): just those are read again so.
+    ops = [{"op": "update", "id": "dlg", "glyphs": "drawn"}, {"op": "update", "id": "sfx", "glyphs": "print"}]
+    rev = client.post(
+        "/chapters/regions/edit", json={"path": path, "baseRevision": doc["revision"], "ops": ops}, headers=auth
+    ).json()["revision"]
+    calls = recognizer.calls
+    job = client.post("/chapters/ocr", json={"path": path, "regionIds": ["dlg", "sfx"]}, headers=auth)
+    assert _wait(client, auth, job.json()["id"])["state"] == "succeeded"
+    doc = client.post("/chapters/state", json={"path": path}, headers=auth).json()["regions"]
+    again = {r["id"]: r for r in doc["regions"]}
+    assert again["dlg"]["sourceText"] == "하아" and again["dlg"]["glyphs"] == "drawn", "read by the handwriting model"
+    assert again["sfx"]["glyphs"] == "print" and again["sfx"]["glyphsEdited"]
+    assert recognizer.calls > calls, "the printed SFX went to the text OCR"
+    assert again["fixed"]["sourceText"] == "사람이 고친 원문", "only the regions asked for"
+    assert doc["revision"] > rev
+
     # Accepting the hint (kind -> sfx) clears it; dismissing keeps the kind.
     ops = [{"op": "update", "id": "sfx?", "kind": "sfx"}]
     after = client.post(

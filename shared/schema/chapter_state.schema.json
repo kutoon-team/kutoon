@@ -249,6 +249,15 @@
       "title": "DraftInfo",
       "type": "object"
     },
+    "Glyphs": {
+      "description": "How the text is drawn, which decides how it is read (apart from its kind, which decides its\nstyle): print is read by the text OCR, drawn (hand-lettered, stylised) by the handwriting\nmodel or Gemini / Qwen.",
+      "enum": [
+        "print",
+        "drawn"
+      ],
+      "title": "Glyphs",
+      "type": "string"
+    },
     "OcrInfo": {
       "additionalProperties": false,
       "properties": {
@@ -411,6 +420,24 @@
           "default": false,
           "description": "An auto region the user changed: never replaced by re-detection.",
           "title": "Edited",
+          "type": "boolean"
+        },
+        "glyphs": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Glyphs"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Print or drawn: set by OCR (null before it ran), or by a person (glyphs_edited)."
+        },
+        "glyphsEdited": {
+          "default": false,
+          "description": "A person set the glyphs: OCR reads the region that way.",
+          "title": "Glyphsedited",
           "type": "boolean"
         },
         "id": {
@@ -680,6 +707,18 @@
           "title": "Textedited",
           "type": "boolean"
         },
+        "translateFrom": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TranslateFrom"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A drawn SFX: from the picture or from the source text; null = from the picture."
+        },
         "translation": {
           "anyOf": [
             {
@@ -724,6 +763,9 @@
         "sourceText",
         "ocrConfidence",
         "textEdited",
+        "glyphs",
+        "glyphsEdited",
+        "translateFrom",
         "sfxHint",
         "sfxHintReason",
         "draftText",
@@ -859,6 +901,15 @@
       ],
       "title": "StripSlice",
       "type": "object"
+    },
+    "TranslateFrom": {
+      "description": "A drawn SFX's translation: Gemini / Qwen from the picture, or from its source text.",
+      "enum": [
+        "picture",
+        "text"
+      ],
+      "title": "TranslateFrom",
+      "type": "string"
     },
     "TypesetStyle": {
       "additionalProperties": false,

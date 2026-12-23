@@ -22,7 +22,7 @@ import numpy as np
 
 from kutoon_engine.llm import ChatClient
 from kutoon_engine.llm.client import is_reasoning
-from kutoon_engine.schemas import Glossary, RegionKind, ReviewRegion, SfxEntry
+from kutoon_engine.schemas import Glossary, Glyphs, RegionKind, ReviewRegion, SfxEntry, TranslateFrom
 from kutoon_engine.script import language_name, untranslated
 from kutoon_engine.strip.reader import StripReader
 from kutoon_engine.translate import prompts
@@ -41,10 +41,22 @@ def is_sfx(region: ReviewRegion) -> bool:
     return region.kind is RegionKind.SFX
 
 
+def is_drawn(region: ReviewRegion) -> bool:
+    """Hand-lettered or stylised (read by the handwriting model or online, not the text OCR): as
+    OCR found or a person set it; before OCR ran, a sound effect is."""
+    return region.glyphs is Glyphs.DRAWN if region.glyphs is not None else region.kind is RegionKind.SFX
+
+
+def from_picture(region: ReviewRegion) -> bool:
+    """A drawn sound effect Gemini / Qwen translate from the picture (unless a person chose its
+    source text instead): a printed one, or a drawn one set to text, is translated as text."""
+    return is_sfx(region) and is_drawn(region) and region.translate_from is not TranslateFrom.TEXT
+
+
 def needs_polish(region: ReviewRegion) -> bool:
     if region.translation_edited:
         return False
-    if is_sfx(region) and region.sfx_translator:
+    if is_sfx(region) and region.sfx_translator and from_picture(region):
         return False  # translated at draft time from the picture (Gemini): polish only reads it
     if is_sfx(region):
         return True  # even unreadable: DeepSeek infers from context (user decision 2026-11-05)
