@@ -717,7 +717,7 @@
             }
           ],
           "default": null,
-          "description": "A drawn SFX: from the picture or from the source text; null = from the picture."
+          "description": "A drawn SFX: from the picture or from the source text; null = the text (or the picture when it was translated so before)."
         },
         "translation": {
           "anyOf": [

@@ -13,7 +13,7 @@ from kutoon_engine.llm import LLMUnavailable
 from kutoon_engine.llm.gemini import gemini_client, parse
 from kutoon_engine.review.service import ChapterService
 from kutoon_engine.runtime.models import ModelRegistry
-from kutoon_engine.schemas import ChapterCheck, MinorFlag, OcrInfo, RegionKind
+from kutoon_engine.schemas import ChapterCheck, MinorFlag, OcrInfo, RegionKind, TranslateFrom
 
 from .conftest import TOKEN
 from .test_draft import FakeMlx
@@ -102,11 +102,12 @@ def _chapter(tmp_path: Path, gemini):
     )
     client = TestClient(create_app(TOKEN, EngineState(models=models, chapters=service)), base_url="http://127.0.0.1")
     layout, now = service.layout(str(raw)), datetime.now(UTC)
+    picture = {"translate_from": TranslateFrom.PICTURE}  # chosen by a person (by default: the text)
     regions = [
         _r("a", RegionKind.BUBBLE, "미도 씨…"),
-        _r("c", RegionKind.SFX, "저벽"),
-        _r("d", RegionKind.SFX, None).model_copy(update={"text_box": [0, 200, 200, 300]}),
-        _r("e", RegionKind.SFX, "쾅", translation="人工", translation_edited=True),
+        _r("c", RegionKind.SFX, "저벽").model_copy(update=picture),
+        _r("d", RegionKind.SFX, None).model_copy(update={"text_box": [0, 200, 200, 300], **picture}),
+        _r("e", RegionKind.SFX, "쾅", translation="人工", translation_edited=True).model_copy(update=picture),
     ]
     ocr = OcrInfo(engine="x", language="ko", ran_at=now, sfx_reader="hand")
     service.store.update(layout, lambda d: d.model_copy(update={"regions": regions, "reviewed_at": now, "ocr": ocr}))
@@ -190,3 +191,22 @@ def test_without_a_local_model_deepseek_translates_the_dialogue_directly(tmp_pat
     sent = [item for call in deepseek.calls for item in call if item["type"] != "sfx"]
     assert sent and all("draft" not in item for item in sent), "no empty draft sent"
     assert by_id["a"]["translation"] == "润：直译"
+
+
+def test_by_default_a_drawn_sfx_is_translated_from_its_text(tmp_path: Path):
+    """User's choice (2026-12-23): unless a person picks the picture, polish translates the SFX
+    from its source text; Gemini is not asked."""
+    gemini = FakeGemini()
+    path, client, deepseek, _mlx = _chapter(tmp_path, gemini)
+    auth = {"Authorization": f"Bearer {TOKEN}"}
+    doc = client.post("/chapters/state", json={"path": path}, headers=auth).json()["regions"]
+    ops = [{"op": "update", "id": "c", "translateFrom": "text"}]
+    client.post(
+        "/chapters/regions/edit", json={"path": path, "baseRevision": doc["revision"], "ops": ops}, headers=auth
+    )
+    doc = _run(path, client, "draft")
+    by_id = {r["id"]: r for r in doc["regions"]}
+    assert by_id["c"]["sfxTranslator"] is None and by_id["d"]["sfxTranslator"] == "gemini"
+    _run(path, client, "polish")
+    sent = [item["id"] for call in deepseek.calls for item in call if item["type"] == "sfx"]
+    assert "2" in sent, "polish translates it (#2) from its text"

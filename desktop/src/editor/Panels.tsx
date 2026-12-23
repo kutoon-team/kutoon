@@ -737,7 +737,8 @@ function TextTab({ r, number, chapter, onLive, manual }: { r: Region; number?: n
   // drawn) say how the text is read. Before OCR ran an SFX counts as drawn.
   const glyphs = r.glyphs ?? (sfx ? "drawn" : "print");
   const drawn = glyphs === "drawn";
-  const fromPicture = sfx && drawn && r.translateFrom !== "text";
+  // By default from the source text; from the picture when chosen (or translated so before).
+  const fromPicture = sfx && drawn && (r.translateFrom ? r.translateFrom === "picture" : !!r.sfxTranslator);
   const reread = () => chapter.runStep("ocr", [r.id]).then((e) => e && toast({ text: t("识别失败", "Reading failed"), detail: e, error: true }));
   return (
     <>
@@ -772,17 +773,17 @@ function TextTab({ r, number, chapter, onLive, manual }: { r: Region; number?: n
       {!manual && sfx && drawn && (
         <Field label={t("翻译依据", "Translate from")}>
           <div className="seg">
-            <button className={fromPicture ? "on" : ""} disabled={ai.loaded && !ai.seeing} title={ai.loaded && !ai.seeing ? t("未配置看图服务：在设置里填写 Gemini 或阿里云百炼的 API Key", "No picture service set up") : undefined} onClick={() => !fromPicture && update({ translateFrom: "picture" })}>
-              {ai.seeing ? t(`看图翻译（${seeingName(ai.seeing, t)}）`, `The picture (${seeingName(ai.seeing, t)})`) : t("看图翻译（未配置）", "The picture (not set up)")}
-            </button>
             <button className={!fromPicture ? "on" : ""} onClick={() => fromPicture && update({ translateFrom: "text" })}>
               {t("按原文翻译", "The source text")}
+            </button>
+            <button className={fromPicture ? "on" : ""} disabled={ai.loaded && !ai.seeing} title={ai.loaded && !ai.seeing ? t("未配置看图服务：在设置里填写 Gemini 或阿里云百炼的 API Key", "No picture service set up") : undefined} onClick={() => !fromPicture && update({ translateFrom: "picture" })}>
+              {ai.seeing ? t(`看图翻译（${seeingName(ai.seeing, t)}）`, `The picture (${seeingName(ai.seeing, t)})`) : t("看图翻译（未配置）", "The picture (not set up)")}
             </button>
           </div>
           <div className="muted small">
             {fromPicture
               ? t("初译时把这个拟声词连同画面发给 AI，读出并翻译（原文只作参考）", "At draft time the AI reads it from the picture and translates it")
-              : t("按上面填写的原文翻译（润色时由 DeepSeek 结合上下文翻译）", "Translated from the source above at polish time")}
+              : t("默认：按上面填写的原文翻译（润色时由 DeepSeek 结合上下文翻译）", "Default: translated from the source above at polish time")}
           </div>
         </Field>
       )}

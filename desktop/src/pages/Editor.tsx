@@ -270,7 +270,11 @@ export function Editor() {
     async (id: string, what: "translate" | "polish" | "look") => {
       let error: string | null = null;
       // An SFX is translated again from the picture by the draft step (Gemini or Qwen reads it).
-      if (what === "look") error = await chapter.runStep("draft", [id]);
+      // Asking for it chooses the picture for this SFX (by default it is translated from its text).
+      if (what === "look") {
+        if (regions.find((r) => r.id === id)?.translateFrom !== "picture") await chapter.send([{ op: "update", id, translateFrom: "picture" }]);
+        error = await chapter.runStep("draft", [id]);
+      }
       else {
         if (what === "translate" && settings.draftBackend !== "none") error = await chapter.runStep("draft", [id]);
         if (!error) error = await chapter.runStep("polish", [id]);
@@ -278,7 +282,7 @@ export function Editor() {
       if (error) toast({ text: t(`#${numbers.get(id)} 重新翻译没有完成`, `#${numbers.get(id)}: translation failed`), detail: error, error: true });
       else toast({ text: t(`#${numbers.get(id)} 已重新翻译`, `#${numbers.get(id)} translated again`) });
     },
-    [chapter, settings.draftBackend, toast, t, numbers],
+    [chapter, regions, settings.draftBackend, toast, t, numbers],
   );
 
   /** Erases one region only (or puts its original back), whatever the rest of the chapter is at. */

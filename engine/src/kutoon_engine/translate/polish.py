@@ -48,9 +48,14 @@ def is_drawn(region: ReviewRegion) -> bool:
 
 
 def from_picture(region: ReviewRegion) -> bool:
-    """A drawn sound effect Gemini / Qwen translate from the picture (unless a person chose its
-    source text instead): a printed one, or a drawn one set to text, is translated as text."""
-    return is_sfx(region) and is_drawn(region) and region.translate_from is not TranslateFrom.TEXT
+    """A drawn sound effect Gemini / Qwen translate from the picture: only when a person chose it
+    (by default its source text is translated, user's choice 2026-12-23), or one translated so
+    before that choice existed."""
+    if not (is_sfx(region) and is_drawn(region)):
+        return False
+    if region.translate_from is None:
+        return bool(region.sfx_translator)
+    return region.translate_from is TranslateFrom.PICTURE
 
 
 def needs_polish(region: ReviewRegion) -> bool:

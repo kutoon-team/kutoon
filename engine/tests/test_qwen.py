@@ -147,9 +147,10 @@ def test_a_drawn_sfx_is_translated_from_the_picture_unless_set_to_its_text() -> 
     sfx = ReviewRegion(
         id="s", kind=RegionKind.SFX, origin=RegionOrigin.AUTO, bubble_box=None, text_box=[0, 0, 9, 9], score=0.9
     )
-    assert is_drawn(sfx) and from_picture(sfx), "before OCR an SFX is drawn"
-    printed = sfx.model_copy(update={"glyphs": Glyphs.PRINT})
-    assert not from_picture(printed)
+    assert is_drawn(sfx) and not from_picture(sfx), "drawn, translated from its text by default"
+    chosen = sfx.model_copy(update={"translate_from": TranslateFrom.PICTURE})
+    assert from_picture(chosen) and not from_picture(chosen.model_copy(update={"glyphs": Glyphs.PRINT}))
+    assert from_picture(sfx.model_copy(update={"sfx_translator": "qwen"})), "translated so before: kept"
     by_text = sfx.model_copy(update={"translate_from": TranslateFrom.TEXT, "sfx_translator": "gemini"})
     assert not from_picture(by_text) and needs_polish(by_text), "polish translates it from its source"
     dialogue = ReviewRegion(

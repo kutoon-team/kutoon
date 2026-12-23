@@ -72,7 +72,7 @@ function inverse(before: Region | undefined, op: Op): Op | null {
   if (op.translation !== undefined) back.translation = before.translation ?? "";
   if (op.sfxReading !== undefined) back.sfxReading = before.sfxReading ?? "";
   if (op.glyphs) back.glyphs = (before.glyphs ?? (before.kind === "sfx" ? "drawn" : "print")) as "print" | "drawn";
-  if (op.translateFrom) back.translateFrom = (before.translateFrom ?? "picture") as "picture" | "text";
+  if (op.translateFrom) back.translateFrom = (before.translateFrom ?? (before.sfxTranslator ? "picture" : "text")) as "picture" | "text";
   if (op.sfxHint !== undefined) back.sfxHint = before.sfxHint ?? false;
   if (op.typeset !== undefined || op.clearTypeset) before.typeset ? (back.typeset = before.typeset) : (back.clearTypeset = true);
   if (op.style !== undefined || op.clearStyle) before.style ? (back.style = before.style) : (back.clearStyle = true);

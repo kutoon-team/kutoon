@@ -207,7 +207,8 @@ class ReviewRegion(WireModel):
     )
     glyphs_edited: bool = Field(False, description="A person set the glyphs: OCR reads the region that way.")
     translate_from: TranslateFrom | None = Field(
-        None, description="A drawn SFX: from the picture or from the source text; null = from the picture."
+        None, description="A drawn SFX: from the picture or from the source text; null = the text (or the picture "
+        "when it was translated so before)."
     )
     sfx_hint: bool = Field(
         False,
