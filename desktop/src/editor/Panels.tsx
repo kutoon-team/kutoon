@@ -778,8 +778,9 @@ function TextTab({ r, number, chapter, onLive, manual }: { r: Region; number?: n
         <span className="pill info">{kindName(r.kind, t)}</span>
         <span className="pill">{drawn ? t("变形字", "Drawn") : t("印刷体", "Print")}</span>
       </div>
-      <Field label={t("原文", "Source")} right={r.ocrConfidence != null ? t(`识别置信 ${r.ocrConfidence.toFixed(2)}`, `OCR ${r.ocrConfidence.toFixed(2)}`) : r.textEdited ? t("手改", "edited") : ""}>
-        <TextField value={r.sourceText ?? ""} placeholder={t("还没识别", "Not read yet")} onSave={(v) => update({ sourceText: v })} />
+      {/* The kind can still change after the review (a caption that is really an SFX). */}
+      <Field label={t("类型", "Kind")} right={t("决定排字样式", "gives the style")}>
+        <KindPicker kind={r.kind} onPick={(k) => k !== r.kind && update({ kind: k })} />
       </Field>
       {!manual && (
         <Field
@@ -795,6 +796,9 @@ function TextTab({ r, number, chapter, onLive, manual }: { r: Region; number?: n
           <div className="muted small">{drawn ? t("手写、美术字：用变形字模型识别，可以选看图翻译", "Hand-lettered or stylised: read by the handwriting model") : t("普通字体：用文字识别读原文", "A regular font: read by the text OCR")}</div>
         </Field>
       )}
+      <Field label={t("原文", "Source")} right={r.ocrConfidence != null ? t(`识别置信 ${r.ocrConfidence.toFixed(2)}`, `OCR ${r.ocrConfidence.toFixed(2)}`) : r.textEdited ? t("手改", "edited") : ""}>
+        <TextField value={r.sourceText ?? ""} placeholder={t("还没识别", "Not read yet")} onSave={(v) => update({ sourceText: v })} />
+      </Field>
       {!manual && sfx && drawn && (
         <Field label={t("翻译依据", "Translate from")}>
           <div className="seg">
