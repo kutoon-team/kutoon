@@ -783,11 +783,10 @@ class ChapterService:
 
     @staticmethod
     def needs_draft(region) -> bool:
-        """Regions with real source text; SFX are read from the picture. An unconfirmed SFX guess is
-        drafted as its kind until a person makes it an SFX."""
-        return (
-            bool((region.source_text or "").strip()) and region.kind is not RegionKind.SFX and not region.draft_edited
-        )
+        """Regions with real source text, SFX too unless translated from the picture (by default an
+        SFX is translated from its text: drafted like a line, polish settles it). An unconfirmed SFX
+        guess is drafted as its kind until a person makes it an SFX."""
+        return bool((region.source_text or "").strip()) and not from_picture(region) and not region.draft_edited
 
     @contextlib.contextmanager
     def _draft_client(self, model: str | None, *, enabled: bool, ctx: JobContext):
@@ -859,7 +858,7 @@ class ChapterService:
                     if from_picture(r)
                     and (r.id in only if only is not None else not (r.translation_edited or r.sfx_translator))
                 ]
-                todo = [i for i in todo if not is_sfx(regions[i])]  # a selected SFX: Gemini, not the local model
+                todo = [i for i in todo if not from_picture(regions[i])]  # read from the picture: not the local model
             total = len(todo) + len(sfx_todo)
             results: dict[str, tuple[str | None, str | None]] = {}
             sfx_results: dict[str, SfxAnswer] = {}

@@ -822,7 +822,7 @@ function TextTab({ r, number, chapter, onLive, manual }: { r: Region; number?: n
           )}
         </div>
       )}
-      {!sfx && !manual && (
+      {!fromPicture && !manual && (
         <Field label={t("初译", "Draft")} right={r.draftEdited ? t("手改", "edited") : ""}>
           <TextField value={r.draftText ?? ""} placeholder={t("还没初译", "No draft yet")} onSave={(v) => update({ draftText: v })} />
         </Field>
@@ -875,7 +875,7 @@ function TextTab({ r, number, chapter, onLive, manual }: { r: Region; number?: n
       ) : (
       <Field label={t("只重做这一句", "Redo just this one")}>
         <div className="row">
-          {!sfx && (
+          {!fromPicture && (
             <button className="btn small" disabled={!!chapter.running || !r.sourceText} onClick={() => redo("draft")}>
               {t("重新初译", "Draft again")}
             </button>

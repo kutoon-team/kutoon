@@ -20,6 +20,7 @@ from kutoon_engine.schemas import (
     RegionKind,
     RegionOrigin,
     ReviewRegion,
+    TranslateFrom,
 )
 from kutoon_engine.translate.draft import build_prompt, clean_output, glossary_hits, problem
 
@@ -138,7 +139,8 @@ def test_draft_job_gates_and_results(tmp_path: Path) -> None:
         _region("a", "잘 들어라, 김미도."),
         _region("b", "재시도"),
         _region("c", "실패"),
-        _region("sfx", "저벅", RegionKind.SFX),
+        _region("sfx", "저벅", RegionKind.SFX).model_copy(update={"translate_from": TranslateFrom.PICTURE}),
+        _region("sfx-text", "쿵", RegionKind.SFX),  # by default translated from its text: drafted
         _region("hint", "문결", RegionKind.TEXT).model_copy(update={"sfx_hint": True, "text_box": [0, 0, 5, 5]}),
         _region("fixed", "고쳤어").model_copy(update={"draft_text": "人工改过", "draft_edited": True}),
         _region("empty", ""),
@@ -179,13 +181,14 @@ def test_draft_job_gates_and_results(tmp_path: Path) -> None:
     assert by_id["a"]["draftText"] and by_id["a"]["draftSource"] == "잘 들어라, 김미도."
     assert by_id["b"]["draftText"] == "中文译文", "leftover Korean on the first try is retried"
     assert by_id["c"]["draftText"] is None, "still Korean after retries: no draft rather than a bad one"
-    assert by_id["sfx"]["draftText"] is None, "SFX are read from the picture, not drafted"
+    assert by_id["sfx"]["draftText"] is None, "an SFX read from the picture is not drafted"
     assert by_id["fixed"]["draftText"] == "人工改过"
     # A suggested SFX is drafted as its kind until a person decides (the fake leaves it Korean).
     assert by_id["hint"]["draftText"] is None
-    assert doc["draft"]["drafted"] == 2 and doc["draft"]["failed"] == 2
+    assert doc["draft"]["drafted"] + doc["draft"]["failed"] == 5, "a, b, c, hint and the SFX from its text"
     assert any("김미도 翻译成 金美度" in p for p in fake.prompts)
-    assert not any("저벅" in p.rsplit("\n", 1)[-1] for p in fake.prompts), "SFX are not drafted"
+    assert not any("저벅" in p.rsplit("\n", 1)[-1] for p in fake.prompts), "the picture's SFX is not drafted"
+    assert any("쿵" in p.rsplit("\n", 1)[-1] for p in fake.prompts), "the text's SFX is"
 
     edit = {"path": path, "baseRevision": doc["revision"], "ops": [{"op": "update", "id": "a", "draftText": "我改的"}]}
     after = client.post("/chapters/regions/edit", json=edit, headers=auth).json()

@@ -121,6 +121,10 @@ def build_items(
             item["ocr"] = (r.source_text or "").replace("\n", " ")
             if r.sfx_read:
                 item["read"] = r.sfx_read
+            if r.text_edited and item["ocr"]:
+                item["confirmed"] = True  # a person typed or corrected it: that is the word
+            if r.draft_text:
+                item["draft"] = r.draft_text
             known = sfx_lookup(r.sfx_reading or r.sfx_read or "") if sfx_lookup else []
             if known:
                 item["dict"] = " / ".join(e.zh + (f"（{e.meaning}）" if e.meaning else "") for e in known[:4])

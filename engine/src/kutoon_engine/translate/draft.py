@@ -97,6 +97,9 @@ def build_prompt(region: ReviewRegion, previous: list[ReviewRegion], glossary: G
     for p in previous:
         if p.source_text:
             context.append(f"前文（{_KIND_LABEL[p.kind]}）：" + p.source_text.replace("\n", " "))
+    if region.kind is RegionKind.SFX:
+        # Translated from its text (the user's default): a sound or a mimetic word, not a line.
+        context.append("这句是画面上的拟声词/拟态词，译成中文漫画常用的拟声词（1–4 个字）")
     if context:
         parts.append(prompts.CONTEXT.format(context="\n".join(context)))
         parts.append(prompts.INSTRUCTION_WITH_CONTEXT.format(style=prompts.style(language), text=text))
