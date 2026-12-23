@@ -62,6 +62,7 @@ from kutoon_engine.schemas import (
     ReviewState,
     SeriesRules,
     StripLayout,
+    TranslateFrom,
     TypesetDefaults,
     WorkSettings,
     WorkSettingsState,
@@ -267,6 +268,14 @@ class ChapterService:
         """The online service that reads SFX from the picture (Gemini or Qwen), if one is set up."""
         client = self._gemini_factory() if self._gemini_factory else None
         return client if client is not None and getattr(client, "can_see", True) else None
+
+    def _seeing_for(self, provider: str | None):
+        """The reading service one SFX asks for (Gemini or Qwen; the settings' when not named or
+        not set up)."""
+        if provider in ("gemini", "qwen") and self._gemini_factory is online_client:
+            client = online_client(provider)
+            return client if client is not None and client.can_see else None
+        return self._seeing()
 
     def _erasing(self):
         """The online image model that erases lettering (Nano Banana or Qwen), if one is set up."""
@@ -854,6 +863,23 @@ class ChapterService:
             total = len(todo) + len(sfx_todo)
             results: dict[str, tuple[str | None, str | None]] = {}
             sfx_results: dict[str, SfxAnswer] = {}
+            # One SFX may ask for Gemini or Qwen by name; the others use the settings' service.
+            readers: dict[str | None, object | None] = {None: gemini}
+
+            def reader_for(region):
+                wanted = (
+                    region.translate_from.value
+                    if region.translate_from in (TranslateFrom.GEMINI, TranslateFrom.QWEN)
+                    else None
+                )
+                if wanted not in readers:
+                    readers[wanted] = self._seeing_for(wanted) or gemini
+                return readers[wanted]
+
+            if gemini is not None:
+                for r in sfx_todo:
+                    reader_for(r)  # built before the threads start
+            names: dict[str, str] = {}
             done = [0]
             done_lock = threading.Lock()
             ctx.progress("draft", 0, total)
@@ -870,8 +896,10 @@ class ChapterService:
 
             def ask_gemini(region):
                 close, scene = gemini_views(reader, region)
+                service = reader_for(region)
+                names[region.id] = getattr(service, "vision_name", None) or "gemini"
                 try:
-                    answer = gemini.sfx(close, scene, language)
+                    answer = service.sfx(close, scene, language)
                     log.info("Gemini SFX %s: %s", region.id, answer.full.replace("\n", " ")[:300])
                     # "Not lettering" is not trusted: it also said so of a faint 두근 and of the
                     # small SFX the user had to report as missed (1화 #58, #115). Left as before.
@@ -913,9 +941,7 @@ class ChapterService:
                             r = r.model_copy(update={"draft_text": text, "draft_source": source, "draft_edited": False})
                     answer = sfx_results.get(r.id)
                     if answer is not None and (only is not None or not r.translation_edited):
-                        r = r.model_copy(
-                            update=_gemini_sfx_update(r, answer, getattr(gemini, "vision_name", None) or "gemini")
-                        )
+                        r = r.model_copy(update=_gemini_sfx_update(r, answer, names.get(r.id) or "gemini"))
                     updated.append(r)
                 ok = sum(1 for text, _ in results.values() if text) + len(sfx_results)
                 parts = [client_ref[0].model] if client_ref[0] is not None else ["无本地初译"]

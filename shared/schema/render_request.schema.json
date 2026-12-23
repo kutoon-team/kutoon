@@ -477,10 +477,12 @@
       "type": "string"
     },
     "TranslateFrom": {
-      "description": "A drawn SFX's translation: Gemini / Qwen from the picture, or from its source text.",
+      "description": "A drawn SFX's translation: from its source text, or from the picture by Gemini or Qwen\n(picture: the service chosen in the settings).",
       "enum": [
+        "text",
         "picture",
-        "text"
+        "gemini",
+        "qwen"
       ],
       "title": "TranslateFrom",
       "type": "string"

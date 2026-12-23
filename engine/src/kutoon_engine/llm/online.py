@@ -70,10 +70,11 @@ def _pick(wanted: str, clients: dict[str, object | None]) -> tuple[object | None
     return None, None
 
 
-def online_client() -> OnlineClient | None:
-    """The services the user chose (and has keys for); None when no online service is set up."""
+def online_client(vision_wanted: str | None = None) -> OnlineClient | None:
+    """The services the user chose (and has keys for); None when no online service is set up.
+    `vision_wanted` overrides the settings' reading service (one SFX set to Gemini or Qwen)."""
     clients = {"gemini": gemini_client(), "qwen": qwen_client()}
-    vision, vision_name = _pick(os.environ.get(SFX_PROVIDER_ENV, "").strip(), clients)
+    vision, vision_name = _pick(vision_wanted or os.environ.get(SFX_PROVIDER_ENV, "").strip(), clients)
     image, image_name = _pick(os.environ.get(ERASE_PROVIDER_ENV, "").strip(), clients)
     if vision is None and image is None:
         return None

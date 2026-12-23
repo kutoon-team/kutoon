@@ -1,5 +1,5 @@
 // The editor's side panels: the region list (left) and the inspector (right).
-import { erasingName, seeingName, useAiServices } from "../ai";
+import { erasingName, PROVIDERS, seeingName, useAiServices, type Provider } from "../ai";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { keys, post } from "../api";
 import type { JobStatus } from "../contract/job_status";
@@ -737,8 +737,13 @@ function TextTab({ r, number, chapter, onLive, manual }: { r: Region; number?: n
   // drawn) say how the text is read. Before OCR ran an SFX counts as drawn.
   const glyphs = r.glyphs ?? (sfx ? "drawn" : "print");
   const drawn = glyphs === "drawn";
-  // By default from the source text; from the picture when chosen (or translated so before).
-  const fromPicture = sfx && drawn && (r.translateFrom ? r.translateFrom === "picture" : !!r.sfxTranslator);
+  // By default from the source text; from the picture when chosen (or translated so before), by
+  // the service named or, for "picture", the settings' one.
+  const fromPicture = sfx && drawn && (r.translateFrom ? r.translateFrom !== "text" : !!r.sfxTranslator);
+  const named = (v: string | null | undefined): Provider | null => (v === "gemini" || v === "qwen" ? v : null);
+  const reader: Provider | null = fromPicture ? (named(r.translateFrom) ?? (r.translateFrom ? ai.seeing : named(r.sfxTranslator) ?? ai.seeing)) : null;
+  const usable = PROVIDERS.filter((p) => ai.has[p]);
+  const shownReader = reader && !usable.includes(reader) ? ai.seeing : reader; // its key was removed: the engine falls back so
   const reread = () => chapter.runStep("ocr", [r.id]).then((e) => e && toast({ text: t("识别失败", "Reading failed"), detail: e, error: true }));
   return (
     <>
@@ -776,10 +781,14 @@ function TextTab({ r, number, chapter, onLive, manual }: { r: Region; number?: n
             <button className={!fromPicture ? "on" : ""} onClick={() => fromPicture && update({ translateFrom: "text" })}>
               {t("按原文翻译", "The source text")}
             </button>
-            <button className={fromPicture ? "on" : ""} disabled={ai.loaded && !ai.seeing} title={ai.loaded && !ai.seeing ? t("未配置看图服务：在设置里填写 Gemini 或阿里云百炼的 API Key", "No picture service set up") : undefined} onClick={() => !fromPicture && update({ translateFrom: "picture" })}>
-              {ai.seeing ? t(`看图翻译（${seeingName(ai.seeing, t)}）`, `The picture (${seeingName(ai.seeing, t)})`) : t("看图翻译（未配置）", "The picture (not set up)")}
-            </button>
+            {/* One per service that has a key: none set up, none shown. */}
+            {usable.map((p) => (
+              <button key={p} className={shownReader === p ? "on" : ""} onClick={() => shownReader !== p && update({ translateFrom: p })}>
+                {t(`看图翻译（${seeingName(p, t)}）`, `The picture (${seeingName(p, t)})`)}
+              </button>
+            ))}
           </div>
+          {ai.loaded && !usable.length && <div className="muted small">{t("要看图翻译，先在设置里填写 Gemini 或阿里云百炼的 API Key", "To translate from the picture, add a Gemini or Alibaba Model Studio key in Settings")}</div>}
           <div className="muted small">
             {fromPicture
               ? t("初译时把这个拟声词连同画面发给 AI，读出并翻译（原文只作参考）", "At draft time the AI reads it from the picture and translates it")

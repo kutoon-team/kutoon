@@ -140,10 +140,13 @@ class Glyphs(StrEnum):
 
 
 class TranslateFrom(StrEnum):
-    """A drawn SFX's translation: Gemini / Qwen from the picture, or from its source text."""
+    """A drawn SFX's translation: from its source text, or from the picture by Gemini or Qwen
+    (picture: the service chosen in the settings)."""
 
-    PICTURE = "picture"
     TEXT = "text"
+    PICTURE = "picture"
+    GEMINI = "gemini"
+    QWEN = "qwen"
 
 
 class RegionOrigin(StrEnum):
@@ -207,8 +210,9 @@ class ReviewRegion(WireModel):
     )
     glyphs_edited: bool = Field(False, description="A person set the glyphs: OCR reads the region that way.")
     translate_from: TranslateFrom | None = Field(
-        None, description="A drawn SFX: from the picture or from the source text; null = the text (or the picture "
-        "when it was translated so before)."
+        None,
+        description="A drawn SFX: from the picture or from the source text; null = the text (or the picture "
+        "when it was translated so before).",
     )
     sfx_hint: bool = Field(
         False,

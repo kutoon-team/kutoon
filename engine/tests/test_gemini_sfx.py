@@ -98,7 +98,10 @@ def _chapter(tmp_path: Path, gemini):
     deepseek, mlx = FakeDeepSeek(), FakeMlx()
     models = ModelRegistry()
     service = ChapterService(
-        models, deepseek_factory=lambda: deepseek, mlx_factory=lambda: mlx, gemini_factory=lambda: gemini
+        models,
+        deepseek_factory=lambda: deepseek,
+        mlx_factory=lambda: mlx,
+        gemini_factory=(lambda: gemini) if gemini is not None else None,
     )
     client = TestClient(create_app(TOKEN, EngineState(models=models, chapters=service)), base_url="http://127.0.0.1")
     layout, now = service.layout(str(raw)), datetime.now(UTC)
@@ -210,3 +213,24 @@ def test_by_default_a_drawn_sfx_is_translated_from_its_text(tmp_path: Path):
     _run(path, client, "polish")
     sent = [item["id"] for call in deepseek.calls for item in call if item["type"] == "sfx"]
     assert "2" in sent, "polish translates it (#2) from its text"
+
+
+def test_one_sfx_can_ask_for_qwen_while_the_others_use_gemini(tmp_path: Path, monkeypatch):
+    """Both keys set: an SFX set to 千问 is read by Qwen, one set to the picture uses the settings'
+    service (Gemini)."""
+    from kutoon_engine.llm import online
+
+    gemini, qwen = FakeGemini(), FakeGemini()
+    monkeypatch.setattr(online, "gemini_client", lambda: gemini)
+    monkeypatch.setattr(online, "qwen_client", lambda: qwen)
+    monkeypatch.delenv(online.SFX_PROVIDER_ENV, raising=False)
+    path, client, _deepseek, _mlx = _chapter(tmp_path, None)
+    auth = {"Authorization": f"Bearer {TOKEN}"}
+    doc = client.post("/chapters/state", json={"path": path}, headers=auth).json()["regions"]
+    ops = [{"op": "update", "id": "c", "translateFrom": "qwen"}]
+    client.post(
+        "/chapters/regions/edit", json={"path": path, "baseRevision": doc["revision"], "ops": ops}, headers=auth
+    )
+    by_id = {r["id"]: r for r in _run(path, client, "draft")["regions"]}
+    assert by_id["c"]["sfxTranslator"] == "qwen" and by_id["d"]["sfxTranslator"] == "gemini"
+    assert len(qwen.sizes) == 1 and len(gemini.sizes) == 1

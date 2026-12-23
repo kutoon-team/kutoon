@@ -125,9 +125,10 @@ export type Textbox = [number, number, number, number] | null;
  */
 export type Textedited = boolean;
 /**
- * A drawn SFX's translation: Gemini / Qwen from the picture, or from its source text.
+ * A drawn SFX's translation: from its source text, or from the picture by Gemini or Qwen
+ * (picture: the service chosen in the settings).
  */
-export type TranslateFrom = "picture" | "text";
+export type TranslateFrom = "text" | "picture" | "gemini" | "qwen";
 /**
  * Final Chinese text (DeepSeek polish or a person); lines = render lines.
  */
@@ -292,7 +293,7 @@ export interface ReviewRegion {
   textBox: Textbox;
   textEdited?: Textedited;
   /**
-   * A drawn SFX: from the picture or from the source text; null = from the picture.
+   * A drawn SFX: from the picture or from the source text; null = the text (or the picture when it was translated so before).
    */
   translateFrom?: TranslateFrom | null;
   translation?: Translation;

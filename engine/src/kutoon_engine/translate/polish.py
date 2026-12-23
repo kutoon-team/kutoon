@@ -55,7 +55,7 @@ def from_picture(region: ReviewRegion) -> bool:
         return False
     if region.translate_from is None:
         return bool(region.sfx_translator)
-    return region.translate_from is TranslateFrom.PICTURE
+    return region.translate_from is not TranslateFrom.TEXT
 
 
 def needs_polish(region: ReviewRegion) -> bool:
