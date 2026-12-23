@@ -418,3 +418,11 @@ def test_a_guessed_sfx_is_confirmed_without_editing_it() -> None:
     )
     done = _update(region, RegionUpdate(id="s", sfx_confirmed=True))
     assert not done.sfx_guessed and done.translation == "嘭" and not done.translation_edited
+
+
+def test_glyphs_set_in_the_review_survive_a_new_detection() -> None:
+    from kutoon_engine.schemas import Glyphs
+
+    set_by_hand = region("drawn", [0, 0, 100, 100]).model_copy(update={"glyphs": Glyphs.DRAWN, "glyphs_edited": True})
+    out = merge_detection(doc(set_by_hand), [det_region((0, 0, 100, 100))], INFO)
+    assert [(r.id, r.glyphs) for r in out.regions] == [("drawn", Glyphs.DRAWN)]

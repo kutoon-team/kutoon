@@ -1,6 +1,6 @@
 """Merge a fresh detection run into a chapter that may already have been reviewed.
 
-Kept as is: manual regions, auto regions the user edited, and confirmed regions
+Kept as is: manual regions, auto regions the user edited (or set the glyphs of), and confirmed regions
 (finishing a chapter review confirms every region in it).
 Replaced: pending, unedited auto regions (they are the previous run's output).
 A new detection is skipped when it overlaps a kept region or a suppressed
@@ -30,7 +30,13 @@ SUPPRESS_IOU = 0.5
 
 
 def _is_human(region: ReviewRegion) -> bool:
-    return region.origin is RegionOrigin.MANUAL or region.edited or region.review is ReviewState.CONFIRMED
+    # Glyphs a person set (in the review, before any OCR) are a decision too.
+    return (
+        region.origin is RegionOrigin.MANUAL
+        or region.edited
+        or region.glyphs_edited
+        or region.review is ReviewState.CONFIRMED
+    )
 
 
 def to_review_region(region: Region) -> ReviewRegion:

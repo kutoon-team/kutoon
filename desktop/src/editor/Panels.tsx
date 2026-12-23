@@ -265,18 +265,38 @@ export function ReviewInspector({ r, number, chapter }: { r: Region | null; numb
               <b>#{number}</b>
               {r.review === "confirmed" ? <span className="pill ok">{t("已确认", "Confirmed")}</span> : <span className="pill amber">{t("待确认", "To confirm")}</span>}
             </div>
-            <Field label={t("类型", "Kind")}>
+            {/* Two separate things: the kind gives the style, the glyphs say how 识别 reads it. */}
+            <Field label={t("类型", "Kind")} right={t("决定排字样式", "gives the style")}>
               <KindPicker kind={r.kind} onPick={(k) => chapter.send([{ op: "update", id: r.id, kind: k }])} />
+            </Field>
+            <Field label={t("字形", "Glyphs")} right={r.glyphsEdited ? t("手动", "set by hand") : t("默认：拟声词按变形字", "default: SFX are drawn")}>
+              <div className="seg">
+                {(["print", "drawn"] as const).map((g) => {
+                  const glyphs = r.glyphs ?? (r.kind === "sfx" ? "drawn" : "print");
+                  return (
+                    <button key={g} className={g === glyphs ? "on" : ""} onClick={() => g !== glyphs && chapter.send([{ op: "update", id: r.id, glyphs: g }])}>
+                      {g === "print" ? t("印刷体", "Print") : t("变形字", "Drawn")}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="muted small">{t("决定识别时用哪个模型：印刷体用文字识别，变形字（手写、美术字）用变形字模型", "Decides how 识别 reads it: print by the text OCR, drawn by the handwriting model")}</div>
             </Field>
             <div className="kv">
               <span>{t("来源", "Origin")}</span>
               <span>{r.origin === "manual" ? t("手动画的框", "Drawn by hand") : t("自动检测", "Detected")}</span>
               <span>{t("检测置信", "Score")}</span>
               <span>{r.score?.toFixed(2) ?? "—"}</span>
-              <span>{t("框", "Box")}</span>
-              <span>{r.bubbleBox ? t("气泡框", "bubble") : ""} {r.textBox ? t("文字框", "text") : ""}</span>
+              <span>{t("选框组成", "Outline")}</span>
+              <span>
+                {r.bubbleBox && r.textBox
+                  ? t("气泡外框 + 文字区（虚线）", "bubble + text area (dashed)")
+                  : r.bubbleBox
+                    ? t("只有气泡外框（文字区没检测到）", "bubble only (no text area found)")
+                    : t("只有文字区", "text area only")}
+              </span>
             </div>
-            <div className="note">{t("审查只看框：位置、类型对不对，漏掉的字补画框，误检的删掉。文字内容在「识别」之后再改。", "Review checks the boxes only: their kind and place. Draw what was missed, delete false ones. Text comes after OCR.")}</div>
+            <div className="note">{t("审查只看框：位置、类型、字形对不对，漏掉的字补画框，误检的删掉。文字内容在「识别」之后再改。", "Review checks the boxes: their place, kind and glyphs. Draw what was missed, delete false ones. Text comes after OCR.")}</div>
             <div className="row">
               <button
                 className={r.review === "confirmed" ? "btn small confirmed" : "btn small"}
