@@ -252,7 +252,7 @@ label.check { display: inline-flex; align-items: center; gap: 6px; cursor: point
 .onb { height: 100%; display: flex; background: var(--panel); }
 .onb-card { flex: 1; display: grid; grid-template-columns: 220px 1fr; min-height: 0; }
 .onb-steps { background: var(--panel-2); border-right: 1px solid var(--line); padding: 24px 18px; display: flex; flex-direction: column; gap: 12px; }
-.onb-steps .logo { font-weight: 800; font-size: 18px; margin-bottom: 12px; }
+.onb-steps .logo { font-weight: 800; font-size: 18px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
 .onb-steps .s { display: flex; align-items: center; gap: 8px; color: var(--muted); }
 .stepn { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--line-2); display: grid; place-items: center; font-size: 11px; flex: none; }
 .s.done { color: var(--fg-2); }

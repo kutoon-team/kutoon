@@ -29,7 +29,10 @@ export function Onboarding() {
     <div className="onb">
       <div className="onb-card">
         <div className="onb-steps">
-          <div className="logo">{t("咕咚汉化", "Kutoon")}</div>
+          <div className="logo">
+            <img src="/favicon.svg" alt="" width={26} height={26} />
+            {t("咕咚汉化", "Kutoon")}
+          </div>
           {steps.map((s, i) => (
             <div key={s} className={i < step ? "s done" : i === step ? "s now" : "s"}>
               <span className="stepn">{i < step ? "✓" : i + 1}</span>
