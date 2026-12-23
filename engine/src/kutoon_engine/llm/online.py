@@ -79,6 +79,15 @@ def online_client() -> OnlineClient | None:
     return OnlineClient(vision, vision_name, image, image_name)
 
 
+def join_stacked(text: str) -> str:
+    """A vertical column some models answer one character per line (お / 目 / 覚 / め…, Qwen3-VL):
+    joined back when most lines hold one or two characters; real columns are kept apart."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if len(lines) > 2 and sum(len(line) <= 2 for line in lines) >= 0.7 * len(lines):
+        return "".join(lines)
+    return "\n".join(lines)
+
+
 class OnlineReader:
     """Gemini / Qwen reading crops: the OCR of what the local models cannot read (a Japanese work's
     hand-drawn SFX and handwriting; its dialogue too when manga-ocr is not installed). Used as the
@@ -92,7 +101,8 @@ class OnlineReader:
         self.name = client.vision_name or "online"
 
     def read(self, image: Image.Image) -> str | None:
-        return self.client.read_crop(image, self.language).strip() or None
+        text = self.client.read_crop(image, self.language).strip()
+        return (join_stacked(text) if self.language == "ja" else text) or None
 
     def recognize(self, image: Image.Image) -> list:
         from kutoon_engine.ocr.text import OcrLine

@@ -168,3 +168,11 @@ def test_ocr_asks_for_a_reader_when_japanese_has_none(tmp_path: Path, monkeypatc
         assert "manga-ocr" in exc.message
     else:
         raise AssertionError("no reader: the job must not start")
+
+
+def test_a_column_read_one_character_per_line_is_joined() -> None:
+    from kutoon_engine.llm.online import join_stacked
+
+    assert join_stacked("お\n目\n覚\nめ\nで\nす\nか") == "お目覚めですか"
+    assert join_stacked("昨日の保明くんの\n親孝行ぶりには") == "昨日の保明くんの\n親孝行ぶりには", "columns stay"
+    assert join_stacked("イヤ\nこっちだ") == "イヤ\nこっちだ"
