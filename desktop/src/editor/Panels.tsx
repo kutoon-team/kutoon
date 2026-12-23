@@ -1,4 +1,5 @@
 // The editor's side panels: the region list (left) and the inspector (right).
+import { erasingName, useAiServices } from "../ai";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { keys, post } from "../api";
 import type { JobStatus } from "../contract/job_status";
@@ -655,6 +656,7 @@ function TypeTab({ r, number, chapter, work }: { r: Region; number?: number; cha
 function CleanTab({ r, number, chapter }: { r: Region; number?: number; chapter: ChapterApi }) {
   const t = useT();
   const toast = useToast();
+  const ai = useAiServices();
   const run = (method: "auto" | "nano_banana" | "glow") =>
     chapter.runJob("clean", () => post<JobStatus>("/chapters/clean/regions", { path: chapter.path, regionIds: [r.id], method })).then((e) => e && toast({ text: t("去字失败", "Cleaning failed"), detail: e, error: true }));
   const restore = () =>
@@ -674,8 +676,8 @@ function CleanTab({ r, number, chapter }: { r: Region; number?: number; chapter:
           <button className="btn small" disabled={!!chapter.running} onClick={() => run("auto")}>
             {t("默认方式", "Default")}
           </button>
-          <button className="btn small" disabled={!!chapter.running} title={t("Nano Banana 或千问，在设置里选", "Nano Banana or Qwen, chosen in Settings")} onClick={() => run("nano_banana")}>
-            {t("AI 重画", "AI redraw")}
+          <button className="btn small" disabled={!!chapter.running || !ai.erasing} title={ai.erasing ? t("在设置 → 翻译服务里可以换", "Can be changed in Settings") : t("未配置 AI 重画：在设置 → 翻译服务里填写 Gemini 或阿里云百炼的 API Key", "No AI redraw service: add a Gemini or Alibaba Model Studio key in Settings")} onClick={() => run("nano_banana")}>
+            {ai.erasing ? t(`AI 重画（${erasingName(ai.erasing, t)}）`, `AI redraw (${erasingName(ai.erasing, t)})`) : t("AI 重画（未配置）", "AI redraw (not set up)")}
           </button>
           <button className="btn small" disabled={!!chapter.running} onClick={() => run("glow")}>
             {t("发光字", "Glowing text")}

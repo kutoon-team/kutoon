@@ -87,10 +87,13 @@ def test_each_job_uses_the_service_chosen_for_it(monkeypatch) -> None:
     assert mixed.vision_name == "qwen" and mixed.image_name == "gemini"
 
     monkeypatch.delenv("COMIC_DASHSCOPE_API_KEY")
-    chosen_but_no_key = online.online_client()
-    assert not chosen_but_no_key.can_see and chosen_but_no_key.can_erase
+    chosen_but_no_key = online.online_client()  # the app shows (and uses) the one that has a key
+    assert chosen_but_no_key.vision_name == chosen_but_no_key.image_name == "gemini"
+
+    vision_only = online.OnlineClient(None, None, object(), "gemini")
+    assert not vision_only.can_see and vision_only.can_erase
     with pytest.raises(LLMRejected):
-        chosen_but_no_key.sfx(Image.new("RGB", (4, 4)), Image.new("RGB", (4, 4)))
+        vision_only.sfx(Image.new("RGB", (4, 4)), Image.new("RGB", (4, 4)))
 
 
 def test_a_draft_records_which_service_read_the_sfx(tmp_path, monkeypatch) -> None:

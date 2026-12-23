@@ -1,3 +1,4 @@
+import { erasingName, seeingName, useAiServices } from "../ai";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { keys, post } from "../api";
 import type { JobStatus } from "../contract/job_status";
@@ -75,6 +76,7 @@ function RegionMenu({
   onClose: () => void;
 }) {
   const t = useT();
+  const ai = useAiServices();
   const [sub, setSub] = useState(false);
   useEffect(() => {
     const close = () => onClose();
@@ -102,8 +104,8 @@ function RegionMenu({
     <div className="ctx-menu" style={{ left: Math.min(x, window.innerWidth - 220), top: Math.min(y, window.innerHeight - 380) }} onMouseDown={(e) => e.stopPropagation()}>
       {busy && <div className="ctx-note">{busy}</div>}
       {region.kind === "sfx" ? (
-        <button disabled={!canTranslate} onClick={act(() => onRedo("look"))}>
-          <span>{t("看图重译（Gemini / 千问）", "Read the picture and translate again")}</span>
+        <button disabled={!canTranslate || !ai.seeing} title={ai.loaded && !ai.seeing ? t("未配置看图服务：在设置 → 翻译服务里填写 Gemini 或阿里云百炼的 API Key", "No picture-reading service: add a Gemini or Alibaba Model Studio key in Settings") : undefined} onClick={act(() => onRedo("look"))}>
+          <span>{ai.seeing ? t(`看图重译（${seeingName(ai.seeing, t)}）`, `Read the picture and translate again (${seeingName(ai.seeing, t)})`) : t("看图重译（未配置）", "Read the picture and translate again (not set up)")}</span>
         </button>
       ) : (
         <button disabled={!canTranslate || !region.sourceText} onClick={act(() => onRedo("translate"))}>
@@ -142,8 +144,8 @@ function RegionMenu({
       <button disabled={!canErase} onClick={act(() => onErase("auto"))}>
         <span>{t("只去字（默认方式）", "Erase only (default)")}</span>
       </button>
-      <button disabled={!canErase} onClick={act(() => onErase("nano_banana"))}>
-        <span>{t("只去字（AI 重画）", "Erase only (AI redraw)")}</span>
+      <button disabled={!canErase || !ai.erasing} title={ai.loaded && !ai.erasing ? t("未配置 AI 重画：在设置 → 翻译服务里填写 Gemini 或阿里云百炼的 API Key", "No AI redraw service: add a Gemini or Alibaba Model Studio key in Settings") : undefined} onClick={act(() => onErase("nano_banana"))}>
+        <span>{ai.erasing ? t(`只去字（${erasingName(ai.erasing, t)}）`, `Erase only (${erasingName(ai.erasing, t)})`) : t("只去字（AI 重画，未配置）", "Erase only (AI redraw, not set up)")}</span>
       </button>
       <button disabled={!canErase || !erased} onClick={act(() => onErase("restore"))}>
         <span>{t("这个框还原为原图", "Back to the original")}</span>

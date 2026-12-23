@@ -1,6 +1,7 @@
 // 去字 touch-ups: paint over what is left of the lettering (as many strokes as needed), then apply:
 // only the painted area is repaired (smart erase, LaMa, the original pixels back, or a flat colour).
-import { useState, type PointerEvent as RPointerEvent } from "react";
+import { erasingName, useAiServices } from "../ai";
+import { useEffect, useState, type PointerEvent as RPointerEvent } from "react";
 import { post } from "../api";
 import type { JobStatus } from "../contract/job_status";
 import { useT } from "../i18n";
@@ -92,8 +93,14 @@ export function BrushBar({
   onClear: () => void;
 }) {
   const t = useT();
+  const ai = useAiServices();
+  const noSmart = ai.loaded && !ai.erasing;
+  // Smart erase needs an AI redraw service: without one the brush repairs with LaMa instead.
+  useEffect(() => {
+    if (noSmart && settings.mode === "smart") onChange({ ...settings, mode: "inpaint" });
+  }, [noSmart, settings, onChange]);
   const modes: [BrushMode, string, string][] = [
-    ["smart", t("智能去字", "Smart erase"), t("用 AI 重画擦掉涂到的字（Nano Banana 或千问）", "AI redraw erases the letters painted over (Nano Banana or Qwen)")],
+    ["smart", t("智能去字", "Smart erase"), ai.erasing ? t(`用 AI 重画擦掉涂到的字（${erasingName(ai.erasing, t)}）`, `AI redraw erases the letters painted over (${erasingName(ai.erasing, t)})`) : t("未配置 AI 重画：在设置 → 翻译服务里填写 Gemini 或阿里云百炼的 API Key", "No AI redraw service: add a Gemini or Alibaba Model Studio key in Settings")],
     ["inpaint", t("修补", "Repair"), t("整块用 LaMa 重画", "Repaint the area with LaMa")],
     ["restore", t("还原原图", "Original"), t("涂到的地方放回原图", "Put the original pixels back")],
     ["paint", t("填色", "Fill"), t("用一种颜色盖住", "Cover with one colour")],
@@ -104,7 +111,7 @@ export function BrushBar({
       <b>{t("画笔", "Brush")}</b>
       <div className="seg">
         {modes.map(([m, label, hint]) => (
-          <button key={m} className={m === settings.mode ? "on" : ""} title={hint} onClick={() => onChange({ ...settings, mode: m })}>
+          <button key={m} className={m === settings.mode ? "on" : ""} disabled={m === "smart" && noSmart} title={hint} onClick={() => onChange({ ...settings, mode: m })}>
             {label}
           </button>
         ))}
@@ -115,7 +122,7 @@ export function BrushBar({
       <span style={{ width: 26 }}>{settings.radius * 2}</span>
       <span className="muted small">[ ]</span>
       <span className="sep-v" />
-      <button className="btn small primary" disabled={!pending || busy} onClick={onApply}>
+      <button className="btn small primary" disabled={!pending || busy || (settings.mode === "smart" && noSmart)} onClick={onApply}>
         {busy ? t("修补中…", "Working…") : t(`应用修补（${pending} 笔）`, `Apply (${pending})`)} <span className="kbd">⏎</span>
       </button>
       <button className="btn small ghost" disabled={!pending || busy} onClick={onClear}>

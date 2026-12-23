@@ -1,8 +1,8 @@
 """Which online service does what: reading SFX from the picture (Gemini or Qwen3-VL) and erasing
 lettering with an image model (Nano Banana or Qwen image editing), each chosen in the app.
 
-`COMIC_SFX_PROVIDER` / `COMIC_ERASE_PROVIDER`: "gemini", "qwen", or empty for whichever has a key
-(Gemini first, as before)."""
+`COMIC_SFX_PROVIDER` / `COMIC_ERASE_PROVIDER`: "gemini" or "qwen"; when the one chosen has no key
+(or none is chosen), whichever has one, Gemini first: what the app's settings show."""
 
 from __future__ import annotations
 
@@ -61,7 +61,8 @@ class OnlineClient:
 
 
 def _pick(wanted: str, clients: dict[str, object | None]) -> tuple[object | None, str | None]:
-    if wanted in clients:
+    """The service chosen when it has a key, else the first that has one (as the app shows it)."""
+    if clients.get(wanted) is not None:
         return clients[wanted], wanted
     for name in ("gemini", "qwen"):
         if clients[name] is not None:

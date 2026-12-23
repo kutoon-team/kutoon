@@ -473,3 +473,4 @@ img { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; }
 .canvas, .canvas * { -webkit-user-select: none; user-select: none; }
 .canvas ::selection { background: transparent; }
 .toolbar select.workflow { min-height: 28px; font-size: 12px; padding: 2px 8px; border-radius: 6px; }
+.warn-text { color: var(--warn, #c77700); }

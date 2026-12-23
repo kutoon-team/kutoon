@@ -8,6 +8,7 @@ import type { HardwareState } from "../contract/hardware_state";
 import { useT } from "../i18n";
 import { useApp, type SettingsSection } from "../state";
 import { Topbar, useToast } from "../ui";
+import { erasingName, reloadSecrets, seeingName, useAiServices, type Provider } from "../ai";
 import { LicenseSection, useLicense } from "./License";
 import { ModelList, ScanButton, tierNames, useModels, type Tier } from "./Models";
 
@@ -23,11 +24,11 @@ function Row({ title, hint, children, top }: { title: ReactNode; hint?: ReactNod
   );
 }
 
-function Seg<V extends string>({ value, options, onChange }: { value: V; options: [V, string][]; onChange: (v: V) => void }) {
+function Seg<V extends string>({ value, options, onChange, disabled = [], tip }: { value: V; options: [V, string][]; onChange: (v: V) => void; disabled?: V[]; tip?: string }) {
   return (
     <div className="seg">
       {options.map(([v, label]) => (
-        <button key={v} className={v === value ? "on" : ""} onClick={() => onChange(v)}>
+        <button key={v} className={v === value ? "on" : ""} disabled={disabled.includes(v)} title={disabled.includes(v) ? tip : undefined} onClick={() => onChange(v)}>
           {label}
         </button>
       ))}
@@ -51,6 +52,7 @@ export function KeyRow({ name, title, hint, required }: { name: string; title: s
     try {
       await shell.setSecret(name, v);
       setSet(!!(await shell.secrets())[name]);
+      await reloadSecrets();
       setValue("");
       toast({ text: v ? t("密钥已保存", "Key saved") : t("密钥已清除", "Key removed") });
     } catch (e) {
@@ -86,6 +88,20 @@ export function KeyRow({ name, title, hint, required }: { name: string; title: s
 function Translation() {
   const t = useT();
   const { settings, update } = useApp();
+  // Only the services with a key can be chosen; the one shown is the one the engine uses.
+  const ai = useAiServices();
+  const missing = (["gemini", "qwen"] as Provider[]).filter((p) => !ai.has[p]);
+  const unset = (p: Provider, label: string) => (ai.loaded && !ai.has[p] ? label + t("（未配置）", " (not set up)") : label);
+  const providerHint = (used: Provider | null, loaded: boolean, what: string) =>
+    loaded && !used ? (
+      <>
+        {what}
+        <br />
+        <span className="warn-text">{t("未配置：填写 Gemini 或阿里云百炼的 API Key 后才能使用", "Not set up: add a Gemini or Alibaba Model Studio API key to use it")}</span>
+      </>
+    ) : (
+      what
+    );
   const text = (key: keyof Settings, width = 220, suggestions?: string) => (
     <input type="text" list={suggestions} defaultValue={settings[key] as string} style={{ width }} onBlur={(e) => e.target.value.trim() !== settings[key] && update({ [key]: e.target.value.trim() })} />
   );
@@ -99,26 +115,22 @@ function Translation() {
         <KeyRow name="dashscope-api-key" title={t("阿里云百炼 API Key", "Alibaba Model Studio API Key")} hint={t("千问看图翻译拟声词、日漫拟声词和手写字识别、千问图像编辑去字（可选，国内直连）", "Qwen reads SFX and Japanese handwriting, erases lettering (optional)")} />
       </div>
       <div className="group">
-        <Row title={t("拟声词看图", "Reading SFX from the picture")} hint={t("「自动」= 有哪个的密钥就用哪个，两个都有时用 Gemini", "Auto: whichever has a key, Gemini first")}>
+        <Row title={t("看图识别与翻译", "Reading from the picture")} hint={providerHint(ai.seeing, ai.loaded, t("拟声词看图翻译、日漫拟声词和手写字识别", "SFX from the picture, Japanese SFX and handwriting"))}>
           <Seg
-            value={settings.sfxProvider}
-            options={[
-              ["", t("自动", "Auto")],
-              ["gemini", "Gemini"],
-              ["qwen", t("千问 Qwen3-VL", "Qwen3-VL")],
-            ]}
-            onChange={(v) => update({ sfxProvider: v })}
+            value={ai.seeing ?? ""}
+            options={(["gemini", "qwen"] as Provider[]).map((p) => [p, unset(p, seeingName(p, t) + (p === "qwen" ? " Qwen3-VL" : ""))])}
+            disabled={missing}
+            tip={t("先在上面填写这个服务的 API Key", "Add this service's API key above first")}
+            onChange={(v) => update({ sfxProvider: v as Provider })}
           />
         </Row>
-        <Row title={t("AI 重画去字", "AI redraw for erasing")} hint={t("复杂的字（半透明、压在头发或特效上）用它擦；成人向画面可能被平台审核拒绝", "For hard lettering; adult panels may be refused by the provider's checks")}>
+        <Row title={t("AI 重画去字", "AI redraw for erasing")} hint={providerHint(ai.erasing, ai.loaded, t("复杂的字（半透明、压在头发或特效上）用它擦；成人向画面可能被平台审核拒绝", "For hard lettering; adult panels may be refused by the provider's checks"))}>
           <Seg
-            value={settings.eraseProvider}
-            options={[
-              ["", t("自动", "Auto")],
-              ["gemini", "Nano Banana"],
-              ["qwen", t("千问图像编辑", "Qwen image edit")],
-            ]}
-            onChange={(v) => update({ eraseProvider: v })}
+            value={ai.erasing ?? ""}
+            options={(["gemini", "qwen"] as Provider[]).map((p) => [p, unset(p, erasingName(p, t))])}
+            disabled={missing}
+            tip={t("先在上面填写这个服务的 API Key", "Add this service's API key above first")}
+            onChange={(v) => update({ eraseProvider: v as Provider })}
           />
         </Row>
         <Row title={t("千问模型", "Qwen models")} hint={t("看图 / 图像编辑，一般不用改", "Vision / image editing; usually left as is")}>
