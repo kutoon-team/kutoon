@@ -403,7 +403,7 @@ omlx（127.0.0.1:8999，模型 `Hy-MT2-7B-8bit`，本机无需 Key）；DeepSeek
 - [ ] 核心流程：审查框 → 识别 → 初译 → 润色 → 去字 → 译图 → 导出，任务进度走 SSE。
 - [ ] 编辑：画布（虚拟化条带、缩放）、框编辑、右键菜单（去字方式等）、画笔四种模式、排字面板、文字手柄（移动、缩放、旋转、侧边换行）、撤销。
 - [ ] 术语表、查找替换、拟声词审核、内容安全提示。
-- [ ] 打包：Windows 安装包（引擎用内嵌 Python 运行时）、macOS dmg；模型和字体按需下载。
+- [x] 打包（2026-12-23，v0.1.0）：`desktop/scripts/bundle_engine.py` 把 uv 的独立 CPython 3.12 + 锁定依赖 + 引擎装进 `engine-runtime/`（Mac 约 1.7 GB，Mach-O 全部 ad-hoc 签名，预编译 .pyc），`tauri.bundle.json` 作为 `engine/` 资源打进 Mac .app/dmg 和 Windows NSIS（当前用户安装）；engine.rs 优先用安装包里的引擎。`.github/workflows/release.yml`：推 `v*` 标签在 macos-15 / windows-latest 构建，附到草稿 Release。暂未签名（README 写了放行步骤）；模型和字体按需下载。
 - 验收：用 Windows 和 Mac 各做完一话完整汉化。
 
 **P4 替换**

@@ -40,10 +40,23 @@
 
 macOS 和 Windows 使用同一套新的桌面版（Tauri），不支持 Intel Mac。点仓库右上角的 Watch → Custom → Releases，发布时会收到通知。
 
-## 下载
+## 下载与安装
 
-安装包将发布在 [Releases](https://github.com/kutoon-team/kutoon/releases)。在那之前可以从源码运行，
-见 [开发文档](docs/development.md)。
+安装包在 [Releases](https://github.com/kutoon-team/kutoon/releases)：macOS 下载 `Kutoon_<版本>_aarch64.dmg`，
+Windows 下载 `Kutoon_<版本>_x64-setup.exe`。安装包里已经带好引擎，不用另装 Python；识别、去字等模型在软件里按需下载。
+也可以从源码运行，见 [开发文档](docs/development.md)。
+
+现在的安装包**还没有签名**，系统第一次会拦一下，按下面的步骤放行即可：
+
+- **macOS**：打开 dmg，把 Kutoon 拖进「应用程序」。打开「终端」运行下面这行，再正常打开 Kutoon：
+
+  ```sh
+  xattr -cr /Applications/Kutoon.app
+  ```
+
+  不运行这一步，系统会提示「已损坏，无法打开」或「无法验证开发者」。
+- **Windows**：运行 setup.exe。出现「Windows 已保护你的电脑」时，点「更多信息」→「仍要运行」。
+  安装到当前用户目录，不需要管理员权限。
 
 两种汉化方式按作品选择：「AI 辅助」需要你自己的 **DeepSeek API Key**（术语提取、内容检查、润色），Gemini 或阿里云百炼（千问）
 API Key 可选（拟声词看图翻译、日文手写字识别、云端去字，千问国内直连）；「人工翻译」只检测、去字、嵌字，不需要任何密钥。密钥只保存在本机，软件不收集任何数据。

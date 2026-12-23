@@ -61,25 +61,42 @@ fn random_token() -> String {
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
 }
 
-/// The engine's directory and interpreter: `KUTOON_ENGINE_DIR`, else `engine/` next to this
-/// source tree (development). Release builds will carry their own runtime (packaging step).
-fn locate() -> Result<(PathBuf, PathBuf), String> {
-    let mut candidates: Vec<PathBuf> = Vec::new();
-    if let Ok(dir) = std::env::var("KUTOON_ENGINE_DIR") {
-        candidates.push(PathBuf::from(dir));
-    }
-    candidates.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../engine"));
-    for dir in candidates {
-        let python = if cfg!(windows) {
+/// The engine's directory and interpreter, and whether it is the installed one:
+/// `KUTOON_ENGINE_DIR` (a development engine), the runtime the installer carries (the app's
+/// `engine/` resource, built by desktop/scripts/bundle_engine.py), else `engine/` next to this
+/// source tree (development).
+fn locate(app: &AppHandle) -> Result<(PathBuf, PathBuf, bool), String> {
+    let venv = |dir: &Path| {
+        if cfg!(windows) {
             dir.join(".venv").join("Scripts").join("python.exe")
         } else {
             dir.join(".venv").join("bin").join("python")
-        };
+        }
+    };
+    if let Ok(dir) = std::env::var("KUTOON_ENGINE_DIR") {
+        let dir = PathBuf::from(dir);
+        let python = venv(&dir);
         if python.is_file() {
-            return Ok((dir, python));
+            return Ok((dir, python, false));
         }
     }
-    Err("未找到引擎（engine/.venv）。请在 engine/ 目录运行 uv sync".into())
+    if let Ok(resources) = app.path().resource_dir() {
+        let dir = resources.join("engine");
+        let python = if cfg!(windows) {
+            dir.join("python").join("python.exe")
+        } else {
+            dir.join("python").join("bin").join("python3")
+        };
+        if python.is_file() {
+            return Ok((dir, python, true));
+        }
+    }
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../engine");
+    let python = venv(&dir);
+    if python.is_file() {
+        return Ok((dir, python, false));
+    }
+    Err("未找到引擎。安装版请重新安装；开发时请在 engine/ 目录运行 uv sync".into())
 }
 
 impl EngineManager {
@@ -125,8 +142,12 @@ impl EngineManager {
     }
 
     async fn launch(self: &Arc<Self>, app: &AppHandle) -> Result<(u16, String), String> {
-        let (dir, python) = locate()?;
+        let (dir, python, installed) = locate(app)?;
         let mut command = Command::new(&python);
+        if installed {
+            // The installed folder may be read-only (Program Files, the .app): compiled at build time.
+            command.env("PYTHONDONTWRITEBYTECODE", "1").env("PYTHONNOUSERSITE", "1");
+        }
         command
             .args(["-m", "kutoon_engine", "--parent-pid", &std::process::id().to_string()])
             .current_dir(&dir)

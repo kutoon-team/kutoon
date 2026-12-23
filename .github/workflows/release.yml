@@ -1,0 +1,60 @@
+name: Release
+
+# A version tag (v0.1.0) builds the installers on macOS (Apple Silicon) and Windows (x64) and
+# attaches them to a draft release, published by hand once tested. Builds are not signed yet.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS (Apple Silicon)
+            os: macos-15
+            bundles: app,dmg
+          - name: Windows (x64)
+            os: windows-latest
+            bundles: nsis
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+
+      - name: Engine runtime (standalone Python + the engine)
+        run: uv run --no-project python desktop/scripts/bundle_engine.py
+
+      - name: Frontend dependencies
+        working-directory: desktop
+        run: npm ci
+
+      - name: Build and attach to the draft release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: desktop
+          tagName: ${{ github.ref_name }}
+          releaseName: 咕咚汉化 ${{ github.ref_name }}
+          releaseBody: 安装方法和说明见 README 的「下载与安装」。这一版还没有签名，首次打开需要手动允许。
+          releaseDraft: true
+          prerelease: true
+          args: --config src-tauri/tauri.bundle.json --bundles ${{ matrix.bundles }}

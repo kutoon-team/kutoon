@@ -39,10 +39,21 @@ Chosen per work:
 | macOS (Apple silicon) | In development, coming soon (macOS 14+) |
 | Windows 10 22H2 / 11 (64-bit) | In development, coming soon |
 
-## Download
+## Download and install
 
-Installers will be published on [Releases](https://github.com/kutoon-team/kutoon/releases). Until then,
-run it from source: see [docs/development.md](docs/development.md). AI translation uses your own
+Installers are on [Releases](https://github.com/kutoon-team/kutoon/releases): `Kutoon_<version>_aarch64.dmg` for
+macOS, `Kutoon_<version>_x64-setup.exe` for Windows. The engine is included (no Python to install); models are
+downloaded from the app when needed. You can also run it from source: see [docs/development.md](docs/development.md).
+
+The installers are **not signed yet**, so the system stops them the first time:
+
+- **macOS**: open the dmg and drag Kutoon to Applications. In Terminal, run
+  `xattr -cr /Applications/Kutoon.app`, then open Kutoon (otherwise macOS says it is damaged or from an
+  unidentified developer).
+- **Windows**: run setup.exe. When "Windows protected your PC" appears, click "More info" → "Run anyway". It
+  installs for the current user and needs no administrator rights.
+
+AI translation uses your own
 DeepSeek API key (Gemini or Qwen optional); translating by hand is fully offline and needs no key. Keys stay on
 your computer and Kutoon collects no data.
 
