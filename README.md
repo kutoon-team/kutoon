@@ -35,10 +35,10 @@
 
 | 平台 | 状态 |
 |---|---|
-| macOS（Apple 芯片） | 开发中，即将发布（macOS 14 及以上） |
-| Windows 10 22H2 / 11（64 位） | 开发中，即将发布 |
+| macOS（Apple 芯片） | 可用，macOS 14 及以上 · [下载 v0.1.0](https://github.com/kutoon-team/kutoon/releases/download/v0.1.0/Kutoon_0.1.0_aarch64.dmg) |
+| Windows 10 22H2 / 11（64 位） | 可用 · [下载 v0.1.0](https://github.com/kutoon-team/kutoon/releases/download/v0.1.0/Kutoon_0.1.0_x64-setup.exe) |
 
-macOS 和 Windows 使用同一套新的桌面版（Tauri），不支持 Intel Mac。点仓库右上角的 Watch → Custom → Releases，发布时会收到通知。
+macOS 和 Windows 使用同一套新的桌面版（Tauri），不支持 Intel Mac。想收到新版本通知，点仓库右上角的 Watch → Custom → Releases。
 
 ## 下载与安装
 

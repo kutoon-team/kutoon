@@ -34,6 +34,8 @@
   "applicationCategory": "MultimediaApplication",
   "operatingSystem": "macOS, Windows",
   "url": "https://kutoon-team.github.io/kutoon/en/",
+  "downloadUrl": "https://github.com/kutoon-team/kutoon/releases/latest",
+  "softwareVersion": "0.1.0",
   "codeRepository": "https://github.com/kutoon-team/kutoon",
   "license": "https://www.gnu.org/licenses/agpl-3.0.html",
   "isAccessibleForFree": true,
@@ -51,6 +53,14 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Yes. Kutoon is a non-profit project and never charges anything. Official builds mark exported pages; email the machine code from Settings → License to kutoon.team@gmail.com for a free code that removes the mark."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "macOS says the app is damaged, or Windows blocks it?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "This release is not signed yet, so the system stops it the first time. macOS: after dragging Kutoon to Applications, run xattr -cr /Applications/Kutoon.app in Terminal, then open it. Windows: when \"Windows protected your PC\" appears, click \"More info\" → \"Run anyway\"; it installs for the current user, no administrator rights needed."
       }
     },
     {
@@ -137,13 +147,14 @@
 <main>
   <div class="hero">
     <div class="wrap">
-      <span class="pill">Non-profit · Free and open source · Works offline</span>
+      <span class="pill">v0.1.0 released · Non-profit · Free and open source · Works offline</span>
       <h1>A free <em>manhwa and manga</em> translator</h1>
       <p class="lead">Import a manhwa or manga chapter: Kutoon finds the bubbles and sound effects, erases the lettering and sets the Chinese translation in. Translate with AI or by hand; cleaning, typesetting, editing and export run on your computer, offline.</p>
       <div class="cta">
-        <a class="btn primary" href="https://github.com/kutoon-team/kutoon">Coming soon · Watch on GitHub</a>
-        <a class="btn" href="#faq">FAQ</a>
+        <a class="btn primary" href="https://github.com/kutoon-team/kutoon/releases/download/v0.1.0/Kutoon_0.1.0_aarch64.dmg">Download for macOS</a>
+        <a class="btn" href="https://github.com/kutoon-team/kutoon/releases/download/v0.1.0/Kutoon_0.1.0_x64-setup.exe">Download for Windows</a>
       </div>
+      <p class="note">v0.1.0 · macOS 14+ (Apple silicon) · Windows 10 / 11 (64-bit) · <a href="#install">First launch</a> · <a href="https://github.com/kutoon-team/kutoon/releases">All releases</a></p>
     </div>
   </div>
 
@@ -195,8 +206,8 @@
       <div class="table"><table>
           <thead><tr><th scope="col">Platform</th><th scope="col">Status</th></tr></thead>
           <tbody>
-            <tr><td>macOS (Apple silicon)</td><td>In development, coming soon (macOS 14+)</td></tr>
-            <tr><td>Windows 10 22H2 / 11 (64-bit)</td><td>In development, coming soon</td></tr>
+            <tr><td>macOS (Apple silicon)</td><td class="ok">Available, macOS 14+ · <a href="https://github.com/kutoon-team/kutoon/releases/download/v0.1.0/Kutoon_0.1.0_aarch64.dmg">Download</a></td></tr>
+            <tr><td>Windows 10 22H2 / 11 (64-bit)</td><td class="ok">Available · <a href="https://github.com/kutoon-team/kutoon/releases/download/v0.1.0/Kutoon_0.1.0_x64-setup.exe">Download</a></td></tr>
           </tbody>
       </table></div>
     </div>
@@ -207,6 +218,7 @@
       <div class="head"><h2 id="faq-h">FAQ</h2></div>
       <div class="faq">
         <details open><summary>Is Kutoon free?</summary><p>Yes. Kutoon is a non-profit project and never charges anything. Official builds mark exported pages; email the machine code from Settings → License to kutoon.team@gmail.com for a free code that removes the mark.</p></details>
+        <details id="install" open><summary>macOS says the app is damaged, or Windows blocks it?</summary><p>This release is not signed yet, so the system stops it the first time. macOS: after dragging Kutoon to Applications, run <code>xattr -cr /Applications/Kutoon.app</code> in Terminal, then open it. Windows: when "Windows protected your PC" appears, click "More info" → "Run anyway"; it installs for the current user, no administrator rights needed.</p></details>
         <details open><summary>Does it work offline?</summary><p>Yes. Once the models are downloaded at install, detection, cleaning, typesetting, editing and export run on your computer with no internet; translating by hand is fully offline. Only AI translation goes online: glossary, content safety check and polishing call DeepSeek, and the optional picture-based SFX translation calls Gemini or Qwen.</p></details>
         <details><summary>Does AI translation cost money?</summary><p>Kutoon charges nothing. AI translation uses your own DeepSeek API key, billed by DeepSeek at its own prices; Kutoon never handles that payment.</p></details>
         <details><summary>Which API keys do I need?</summary><p>None to translate by hand. AI-assisted translation needs a DeepSeek API key (glossary, content check, polishing); a Gemini or Alibaba Model Studio (Qwen) key is optional, for picture-based SFX, Japanese handwriting and cloud cleaning.</p></details>
