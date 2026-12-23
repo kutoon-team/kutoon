@@ -2,7 +2,9 @@
 //! Manager), everything else in `settings.json` in the app's config folder. Both reach the engine
 //! as environment variables at launch; the interface only learns whether a key is set.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
@@ -110,26 +112,90 @@ pub fn save(app: &AppHandle, settings: &Settings) -> Result<(), String> {
     std::fs::write(p, text).map_err(|e| format!("无法保存设置：{e}"))
 }
 
-fn entry(name: &str) -> Result<keyring::Entry, String> {
-    if !SECRETS.iter().any(|(n, _)| *n == name) {
-        return Err(format!("未知的密钥：{name}"));
+/// All the keys in ONE keychain item (a JSON object), read once per launch and kept in memory:
+/// each read of a keychain item can ask for the login password (an unsigned build is asked again
+/// for every new version), so one item and one read keep it to a single prompt.
+const KEYS_ITEM: &str = "api-keys";
+
+static KEYS: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+
+fn known(name: &str) -> Result<(), String> {
+    if SECRETS.iter().any(|(n, _)| *n == name) {
+        Ok(())
+    } else {
+        Err(format!("未知的密钥：{name}"))
     }
+}
+
+fn item(name: &str) -> Result<keyring::Entry, String> {
     keyring::Entry::new(SERVICE, name).map_err(|e| e.to_string())
 }
 
-pub fn secret(name: &str) -> Option<String> {
-    entry(name).ok()?.get_password().ok().filter(|s| !s.trim().is_empty())
+/// The stored keys, from memory after the first read. The first read of a version that kept one
+/// item per key moves them into the single item.
+fn keys() -> HashMap<String, String> {
+    let mut cache = KEYS.lock().unwrap();
+    if let Some(keys) = cache.as_ref() {
+        return keys.clone();
+    }
+    let keys = match item(KEYS_ITEM).and_then(|e| e.get_password().map_err(|e| e.to_string())) {
+        Ok(text) => serde_json::from_str(&text).unwrap_or_default(),
+        Err(_) => migrate(),
+    };
+    *cache = Some(keys.clone());
+    keys
 }
 
-pub fn set_secret(name: &str, value: &str) -> Result<(), String> {
-    let e = entry(name)?;
-    if value.trim().is_empty() {
-        return match e.delete_credential() {
+/// One item per key (up to 0.1.0 development builds) into the single item, once.
+fn migrate() -> HashMap<String, String> {
+    let mut keys = HashMap::new();
+    for (name, _) in SECRETS {
+        if let Ok(entry) = item(name) {
+            if let Ok(value) = entry.get_password() {
+                if !value.trim().is_empty() {
+                    keys.insert((*name).to_string(), value.trim().to_string());
+                }
+            }
+        }
+    }
+    if !keys.is_empty() && write(&keys).is_ok() {
+        for (name, _) in SECRETS {
+            if let Ok(entry) = item(name) {
+                let _ = entry.delete_credential();
+            }
+        }
+    }
+    keys
+}
+
+fn write(keys: &HashMap<String, String>) -> Result<(), String> {
+    let entry = item(KEYS_ITEM)?;
+    if keys.is_empty() {
+        return match entry.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
             Err(err) => Err(err.to_string()),
         };
     }
-    e.set_password(value.trim()).map_err(|err| format!("无法保存到系统钥匙串：{err}"))
+    let text = serde_json::to_string(keys).map_err(|e| e.to_string())?;
+    entry.set_password(&text).map_err(|err| format!("无法保存到系统钥匙串：{err}"))
+}
+
+pub fn secret(name: &str) -> Option<String> {
+    known(name).ok()?;
+    keys().get(name).cloned().filter(|s| !s.trim().is_empty())
+}
+
+pub fn set_secret(name: &str, value: &str) -> Result<(), String> {
+    known(name)?;
+    let mut keys = keys();
+    if value.trim().is_empty() {
+        keys.remove(name);
+    } else {
+        keys.insert(name.to_string(), value.trim().to_string());
+    }
+    write(&keys)?;
+    *KEYS.lock().unwrap() = Some(keys);
+    Ok(())
 }
 
 /// The engine's environment for these settings and the stored keys.
