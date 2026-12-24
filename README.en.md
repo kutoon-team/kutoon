@@ -36,8 +36,8 @@ Chosen per work:
 
 | Platform | Status |
 |---|---|
-| macOS (Apple silicon) | Available, macOS 14+ · [Download v0.1.0](https://github.com/kutoon-team/kutoon/releases/download/v0.1.0/Kutoon_0.1.0_aarch64.dmg) |
-| Windows 10 22H2 / 11 (64-bit) | Available · [Download v0.1.0](https://github.com/kutoon-team/kutoon/releases/download/v0.1.0/Kutoon_0.1.0_x64-setup.exe) |
+| macOS (Apple silicon) | Available, macOS 14+ · [Download v0.1.1](https://github.com/kutoon-team/kutoon/releases/download/v0.1.1/Kutoon_0.1.1_aarch64.dmg) |
+| Windows 10 22H2 / 11 (64-bit) | Available · [Download v0.1.1](https://github.com/kutoon-team/kutoon/releases/download/v0.1.1/Kutoon_0.1.1_x64-setup.exe) |
 
 ## Download and install
 
