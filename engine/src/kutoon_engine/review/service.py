@@ -156,7 +156,7 @@ GEMINI_MARGIN = 0.15
 GEMINI_PARALLEL = 4  # sound effects asked at once
 GEMINI_SCENE = 700
 #: An answer saying the SFX is drawn several times over (Qwen, not asked where: llm/qwen.py).
-REPEATED = re.compile(r"重复出现|多次出现|出现多次|多处|好几处|好几遍|反复出现")
+REPEATED = re.compile(r"重复\**\s*[:：]\s*\**\s*是|重复出现|多次出现|出现多次|多处|好几处|好几遍|反复出现")
 
 
 def close_frame(reader: StripReader, region) -> tuple[int, int, int, int]:

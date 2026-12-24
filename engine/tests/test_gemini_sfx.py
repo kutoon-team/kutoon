@@ -286,7 +286,7 @@ class RepeatingQwen(FakeGemini):
 
     def sfx(self, close_up, scene, language="ko"):
         self.sizes.append((close_up.size, scene.size))
-        return parse("图1中“짝짝”重复出现多次。\n韩文：짝짝\n含义：鼓掌\n译文：啪啪")
+        return parse("韩文：짝짝\n含义：鼓掌\n译文：啪啪\n重复：是")
 
 
 def test_when_qwen_says_it_repeats_gemini_finds_the_places(tmp_path: Path, monkeypatch):

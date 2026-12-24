@@ -106,7 +106,8 @@ _ORIGIN = {"ko": ("一部韩国条漫", "韩文"), "ja": ("一部日本漫画", 
 def sfx_prompt(language: str = "ko", spots: bool = True) -> str:
     """`spots`: also where it is drawn, when drawn several times (Gemini; Qwen3-VL places them badly)."""
     comic, script = _ORIGIN.get(language, _ORIGIN["ko"])
-    prompt = PROMPT if spots else PROMPT.replace("\n" + _SPOTS, "")
+    # Without the places, still whether it repeats: Gemini is then asked where (review/service.py).
+    prompt = PROMPT if spots else PROMPT.replace(_SPOTS, _REPEATS)
     return prompt.replace("一部韩国条漫", comic).replace("韩文", script)
 
 
@@ -147,6 +148,7 @@ _SPOTS = (
     "从左到右、从上到下列出每一处的框，格式 [左,上,右,下]，坐标按图1的宽和高换算成 0 到 1000 的整数，"
     "框之间用 ; 隔开；只画了一遍就不要写这一行。"
 )
+_REPEATS = "如果图1里同一个拟声词在不同地方画了好几遍（比如一群人鼓掌，满画面都是 짝짝），再写一行：重复：是"
 PROMPT = PROMPT.replace("{spots}", _SPOTS)
 SPOTS_PROMPT = "图1是一部韩国条漫里一处拟声词或拟态词的特写，图2是它所在的画面。不用翻译。" + _SPOTS.replace(
     "再写一行", "写一行"
