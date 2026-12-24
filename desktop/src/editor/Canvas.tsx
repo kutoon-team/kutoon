@@ -122,7 +122,8 @@ function Column({
   live: Live;
 }) {
   const { layout, path, regions, selected, onSelect, cleanVersion, showBoxes, numbers, tool } = props;
-  const shown: View = props.peek ? "original" : view;
+  // Space held (peek): the same page without the boxes and handles, to see it as it will look.
+  const shown: View = view;
   const ref = useRef<HTMLDivElement>(null);
   const stripEl = () => ref.current;
   const region = regions.find((r) => r.id === selected) ?? null;
@@ -469,7 +470,7 @@ export function Canvas(props: CanvasProps) {
         <div className="columns" style={{ padding: MARGIN, gap: GAP }}>
           {views.map((v, i) => (
             <div key={i} className="column">
-              {columns > 1 && <div className="colhead">{props.peek ? t("原图（按住空格）", "Original (Space)") : viewName(v)}</div>}
+              {columns > 1 && <div className="colhead">{viewName(v)}</div>}
               <Column props={props} view={v} scale={scale} visible={visible} translated={translated} handles={v === "translated"} live={live} />
             </div>
           ))}
@@ -506,7 +507,7 @@ export function Canvas(props: CanvasProps) {
       </div>
       {props.peek && (
         <div className="peek">
-          <Icon name="search" size={13} /> {t("正在看原图", "Showing the original")}
+          <Icon name="search" size={13} /> {t("框已隐藏，松开空格恢复", "Boxes hidden: release Space")}
         </div>
       )}
     </div>

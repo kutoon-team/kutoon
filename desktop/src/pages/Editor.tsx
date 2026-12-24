@@ -361,7 +361,7 @@ export function Editor() {
     [chapter, toast, t, summary],
   );
 
-  // Keyboard: ↑↓ regions, ⌘↩ next step, ⌘Z undo, Space shows the original, 1/2/3 kind and ⏎/⌫ in review.
+  // Keyboard: ↑↓ regions, ⌘↩ next step, ⌘Z undo, Space hides the boxes, 1/2/3 kind and ⏎/⌫ in review.
   useEffect(() => {
     const typing = (e: KeyboardEvent) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
     const down = (e: KeyboardEvent) => {
@@ -532,7 +532,7 @@ export function Editor() {
           </div>
           <span className="grow" />
           <span className="muted small nowrap">
-            {t("按住", "Hold")} <span className="kbd">{t("空格", "Space")}</span> {t("看原图", "for the original")}
+            {t("按住", "Hold")} <span className="kbd">{t("空格", "Space")}</span> {t("隐藏框", "to hide the boxes")}
           </span>
           <button className="btn ghost icon" title={keys(t("撤销 ⌘Z", "Undo ⌘Z"))} disabled={!chapter.canUndo} onClick={chapter.undo}>
             <Icon name="undo" />

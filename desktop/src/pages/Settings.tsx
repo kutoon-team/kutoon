@@ -320,7 +320,7 @@ function General() {
     [t("下一步", "Next step"), "⌘↩"],
     [t("上一个 / 下一个区域", "Previous / next region"), "↑ ↓"],
     [t("改类型", "Change kind"), "1 / 2 / 3"],
-    [t("工具", "Tools"), t("V 选择 · B 画框 · P 画笔 · 空格 抓手/看原图", "V select · B box · P brush · Space pan/original")],
+    [t("工具", "Tools"), t("V 选择 · B 画框 · P 画笔 · 空格 抓手/隐藏框", "V select · B box · P brush · Space pan/hide boxes")],
     [t("撤销 / 重做", "Undo / redo"), "⌘Z / ⇧⌘Z"],
     [t("查找替换", "Find & replace"), "⌘F"],
   ];
