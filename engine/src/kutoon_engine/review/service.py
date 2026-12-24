@@ -6,11 +6,13 @@ import contextlib
 import gc
 import logging
 import os
+import re
 import shutil
 import threading
 import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Protocol
@@ -153,6 +155,8 @@ def looks_like_sentence(reading: str | None, language: str = "ko") -> bool:
 GEMINI_MARGIN = 0.15
 GEMINI_PARALLEL = 4  # sound effects asked at once
 GEMINI_SCENE = 700
+#: An answer saying the SFX is drawn several times over (Qwen, not asked where: llm/qwen.py).
+REPEATED = re.compile(r"重复出现|多次出现|出现多次|多处|好几处|好几遍|反复出现")
 
 
 def close_frame(reader: StripReader, region) -> tuple[int, int, int, int]:
@@ -931,7 +935,11 @@ class ChapterService:
                 names[region.id] = getattr(service, "vision_name", None) or "gemini"
                 try:
                     answer = service.sfx(close, scene, language)
-                    log.info("Gemini SFX %s: %s", region.id, answer.full.replace("\n", " ")[:300])
+                    log.info("%s SFX %s: %s", names[region.id], region.id, answer.full.replace("\n", " ")[:300])
+                    if not answer.spots and names[region.id] != "gemini" and REPEATED.search(answer.full):
+                        # Qwen is not asked where (it places them badly) but says when it repeats
+                        # ("짝짝重复出现多次"): then Gemini, if set up, finds each place.
+                        answer = replace(answer, spots=self._locate(close, scene, language, region.id))
                     # "Not lettering" is not trusted: it also said so of a faint 두근 and of the
                     # small SFX the user had to report as missed (1화 #58, #115). Left as before.
                     return region, answer if answer.translation else None
@@ -1519,6 +1527,19 @@ class ChapterService:
             self.store.update(layout, change)
 
         return self.jobs.submit("draft", layout.root, run)  # part of the draft: Gemini on the SFX
+
+    def _locate(self, close, scene, language: str, region_id: str) -> tuple:
+        """Where Gemini sees one SFX drawn (each place), or () without Gemini or on failure."""
+        locator = self._seeing_for("gemini")
+        if locator is None or getattr(locator, "vision_name", "gemini") != "gemini":
+            return ()
+        try:
+            answer = locator.spots(close, scene, language)
+        except (LLMUnavailable, LLMRejected) as exc:
+            log.warning("spots %s failed: %s", region_id, exc)
+            return ()
+        log.info("spots %s: %s", region_id, answer.full.replace("\n", " ")[:300])
+        return answer.spots
 
     def start_sfx_spots(self, path: str, region_ids: list[str]) -> JobStatus:
         """按原图位置重复: Gemini / Qwen find each place `region_ids` (sound effects) are drawn, and

@@ -279,3 +279,24 @@ def test_the_button_splits_an_sfx_already_translated(tmp_path: Path):
     assert len(copies) == 2 and all(r["translationEdited"] for r in copies), "the translation kept as it was"
     refused = client.post("/chapters/sfx/spots", json={"path": path, "regionIds": ["a"]}, headers=auth)
     assert refused.status_code == 409, "dialogue is not an SFX"
+
+
+class RepeatingQwen(FakeGemini):
+    """Qwen reads the SFX and says it is drawn many times, without saying where."""
+
+    def sfx(self, close_up, scene, language="ko"):
+        self.sizes.append((close_up.size, scene.size))
+        return parse("图1中“짝짝”重复出现多次。\n韩文：짝짝\n含义：鼓掌\n译文：啪啪")
+
+
+def test_when_qwen_says_it_repeats_gemini_finds_the_places(tmp_path: Path, monkeypatch):
+    from kutoon_engine.llm import online
+
+    qwen, gemini = RepeatingQwen(), SpotsGemini()
+    monkeypatch.setattr(online, "gemini_client", lambda: gemini)
+    monkeypatch.setattr(online, "qwen_client", lambda: qwen)
+    monkeypatch.setenv(online.SFX_PROVIDER_ENV, "qwen")
+    path, client, _deepseek, _mlx = _chapter(tmp_path, None)
+    copies = [r for r in _run(path, client, "draft")["regions"] if r["translation"] == "啪啪"]
+    assert len(copies) == 4, "c and d each split at the two places Gemini found"
+    assert all(r["sfxTranslator"] == "qwen" for r in copies), "Qwen's translation, Gemini's places"
