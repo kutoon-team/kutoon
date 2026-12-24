@@ -336,7 +336,7 @@ export function BoxEditor({
 
 /** A bubble's text box (the dashed outline: what is erased), moved by its outline and resized by
  * its handles; inside it, a drag still moves the bubble. */
-export function TextBoxEditor({ box, scale, onCommit }: { box: Box; scale: number; onCommit: (b: Box) => void }) {
+export function TextBoxEditor({ box, bubble, scale, onCommit }: { box: Box; bubble?: Box | null; scale: number; onCommit: (b: Box) => void }) {
   const t = useT();
   const [live, setLive] = useState<Box | null>(null);
   const drag = (e: RPointerEvent, edges: Edges | null) => {
@@ -384,7 +384,21 @@ export function TextBoxEditor({ box, scale, onCommit }: { box: Box; scale: numbe
   const tip = t("去字范围：拖虚线移动，拖小方块改大小", "What is erased: drag the dashed line to move it, the squares to resize");
   return (
     <div className="box-editor">
-      <div className="tb-frame" style={{ left: x0, top: y0, width: x1 - x0, height: y1 - y0 }} title={tip} onPointerDown={(e) => drag(e, null)} />
+      <div className="tb-frame" style={{ left: x0, top: y0, width: x1 - x0, height: y1 - y0 }} />
+      {/* Grabbed along its dashed line only (four thin strips): inside it, a drag moves the bubble. */}
+      {/* A strip right on the bubble's own edge would cover the bubble's handles: left out. */}
+      {(
+        [
+          [x0 - 5, y0 - 5, x1 - x0 + 10, 10, 1],
+          [x0 - 5, y1 - 5, x1 - x0 + 10, 10, 3],
+          [x0 - 5, y0 - 5, 10, y1 - y0 + 10, 0],
+          [x1 - 5, y0 - 5, 10, y1 - y0 + 10, 2],
+        ] as const
+      )
+        .filter(([, , , , side]) => !bubble || Math.abs([x0, y0, x1, y1][side] - bubble[side] * scale) > 10)
+        .map(([left, top, width, height], i) => (
+        <i key={`e${i}`} className="tb-edge" style={{ left, top, width, height }} title={tip} onPointerDown={(e) => drag(e, null)} />
+      ))}
       {handles.map(([cursor, edges, x, y], i) => (
         <i key={i} className="tb-handle" style={{ left: x, top: y, cursor }} title={tip} onPointerDown={(e) => drag(e, edges)} />
       ))}

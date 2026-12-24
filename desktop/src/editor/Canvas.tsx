@@ -205,7 +205,7 @@ function Column({
           drawn yet (an untranslated SFX) or while ⌥ is held. */}
       {editing && (shown !== "translated" || !live.letter || live.boxMode) && <BoxEditor key={region.id} region={region} box={boxOf(region)} scale={scale} stripEl={stripEl} onCommit={(b) => props.onBox(region.id, b)} onShape={(q, b) => props.onShape(region.id, q, b)} />}
       {editing && (shown !== "translated" || !live.letter || live.boxMode) && !region.quad && region.kind === "bubble" && region.bubbleBox && region.textBox && (
-        <TextBoxEditor key={`t${region.id}`} box={region.textBox as Box} scale={scale} onCommit={(b) => props.onTextBox(region.id, b)} />
+        <TextBoxEditor key={`t${region.id}`} box={region.textBox as Box} bubble={region.bubbleBox as Box} scale={scale} onCommit={(b) => props.onTextBox(region.id, b)} />
       )}
       {tool === "box" && !props.peek && <BoxDrawer scale={scale} stripEl={stripEl} onDraw={props.onDraw} />}
       {/* The brush repairs the cleaned page whatever is shown: paint over the original letters, or
