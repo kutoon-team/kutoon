@@ -19,7 +19,10 @@
 <meta property="og:url" content="https://kutoon-team.github.io/kutoon/en/">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="zh_CN">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://kutoon-team.github.io/kutoon/images/og.webp">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap">
@@ -36,6 +39,8 @@
   "url": "https://kutoon-team.github.io/kutoon/en/",
   "downloadUrl": "https://github.com/kutoon-team/kutoon/releases/latest",
   "softwareVersion": "0.1.0",
+  "screenshot": "https://kutoon-team.github.io/kutoon/images/hero-editor.webp",
+  "image": "https://kutoon-team.github.io/kutoon/images/og.webp",
   "codeRepository": "https://github.com/kutoon-team/kutoon",
   "license": "https://www.gnu.org/licenses/agpl-3.0.html",
   "isAccessibleForFree": true,
@@ -155,8 +160,33 @@
         <a class="btn" href="https://github.com/kutoon-team/kutoon/releases/download/v0.1.0/Kutoon_0.1.0_x64-setup.exe">Download for Windows</a>
       </div>
       <p class="note">v0.1.0 · macOS 14+ (Apple silicon) · Windows 10 / 11 (64-bit) · <a href="#install">First launch</a> · <a href="https://github.com/kutoon-team/kutoon/releases">All releases</a></p>
+      <figure class="shot hero-shot bare"><img src="../images/hero-editor.webp" width="2400" height="1427" fetchpriority="high" alt="Kutoon editor at the review step: the 74 detected regions on the left, the Korean page with its boxes in the middle, the eight steps from detection to export on top"></figure>
     </div>
   </div>
+
+  <section aria-labelledby="demo">
+    <div class="wrap">
+      <div class="head"><h2 id="demo">See the result</h2><p>Drag the slider to compare the original and the translation</p></div>
+      <div class="showcase">
+        <div class="compare">
+          <img src="../images/compare-before.webp" width="1200" height="1695" loading="lazy" alt="Original: the Korean page">
+          <img class="after" src="../images/compare-after.webp" width="1200" height="1695" loading="lazy" alt="Translated: the same page cleaned and lettered in Chinese by Kutoon">
+          <span class="tag l">Original</span><span class="tag r">Translated</span>
+          <input type="range" min="0" max="100" value="50" aria-label="Split between original and translation">
+          <span class="handle"></span>
+        </div>
+        <div>
+          <ul class="points">
+            <li><b>Bubbles and SFX found</b><span>Dialogue, captions and sound effects, with hand-drawn letters read by their own model.</span></li>
+            <li><b>Lettering erased cleanly</b><span>Plain bubbles are filled; text over artwork is inpainted with LaMa.</span></li>
+            <li><b>Translation set to the bubble</b><span>Size and line breaks follow the bubble; SFX keep their angle and colour.</span></li>
+            <li><b>Polished with the whole chapter</b><span>Names and terms stay consistent; the tone reads like a human translation.</span></li>
+          </ul>
+          <p class="credit">Sample comic: <a href="https://www.peppercarrot.com/">Pepper&amp;Carrot</a>, episode 6 "The Potion Contest", page 4, Korean edition, by David Revoy, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; the Chinese was produced by Kutoon’s AI-assisted translation.</p>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <section aria-labelledby="modes">
     <div class="wrap">
@@ -180,6 +210,17 @@
         <div class="card"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></span><h3>AI translation</h3><p>Local draft model, polished by DeepSeek with the whole chapter as context; SFX are translated from their text, or from the picture with Gemini or Qwen.</p></div>
         <div class="card"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M8 7h8M8 11h6"/></svg></span><h3>Glossary</h3><p>Names and terms kept consistent across a work's chapters, plus replacement rules.</p></div>
         <div class="card"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></svg></span><h3>Batch chapters</h3><p>Detect, translate or clean many chapters, skipping finished steps; export JPG, PNG or WebP.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="ui">
+    <div class="wrap">
+      <div class="head"><h2 id="ui">Inside the app</h2><p>Every step can be seen and changed</p></div>
+      <div class="shots">
+        <figure><div class="shot bare"><img src="../images/ui-review.webp" width="1600" height="951" loading="lazy" alt="Review: boxes marked on the page; with a sound effect selected, its kind (dialogue, caption, SFX) and glyphs (print, drawn) can be changed on the right"></div><figcaption><b>Review</b><span>Confirm each box, its kind and glyphs; draw what was missed.</span></figcaption></figure>
+        <figure><div class="shot bare"><img src="../images/ui-clean.webp" width="1600" height="951" loading="lazy" alt="The cleaned view: the Korean is gone from the bubbles, and the sound effect over the crowd is erased with the background rebuilt"></div><figcaption><b>Cleaning</b><span>Plain bubbles are filled; text over artwork is inpainted with LaMa so the background carries on.</span></figcaption></figure>
+        <figure><div class="shot bare"><img src="../images/ui-typeset.webp" width="1600" height="951" loading="lazy" alt="The translated view: Chinese set in every bubble, the selected box with its handles, and on the right the source, the draft, the polished line and why it was changed"></div><figcaption><b>Lettering</b><span>The translation is lettered as soon as it exists; each line shows its source, draft and polish note; drag the handles to move or rotate, or redo one line.</span></figcaption></figure>
       </div>
     </div>
   </section>
@@ -238,5 +279,12 @@
     <p>During AI translation the minors safety check cannot be turned off. Follow the terms of DeepSeek, Gemini and Qwen when you use them.</p>
   </div>
 </footer>
+<script>
+document.querySelectorAll('.compare').forEach(function (c) {
+  var r = c.querySelector('input');
+  r.addEventListener('input', function () { c.style.setProperty('--pos', r.value + '%'); });
+});
+</script>
+<script src="../gallery.js" defer></script>
 </body>
 </html>

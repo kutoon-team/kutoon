@@ -19,7 +19,10 @@
 <meta property="og:url" content="https://kutoon-team.github.io/kutoon/">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:locale:alternate" content="en_US">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://kutoon-team.github.io/kutoon/images/og.webp">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap">
@@ -36,6 +39,8 @@
   "url": "https://kutoon-team.github.io/kutoon/",
   "downloadUrl": "https://github.com/kutoon-team/kutoon/releases/latest",
   "softwareVersion": "0.1.0",
+  "screenshot": "https://kutoon-team.github.io/kutoon/images/hero-editor.webp",
+  "image": "https://kutoon-team.github.io/kutoon/images/og.webp",
   "codeRepository": "https://github.com/kutoon-team/kutoon",
   "license": "https://www.gnu.org/licenses/agpl-3.0.html",
   "isAccessibleForFree": true,
@@ -156,8 +161,33 @@
         <a class="btn" href="https://github.com/kutoon-team/kutoon/releases/download/v0.1.0/Kutoon_0.1.0_x64-setup.exe">下载 Windows 版</a>
       </div>
       <p class="note">v0.1.0 · macOS 14+（Apple 芯片）· Windows 10 / 11（64 位）· <a href="#install">首次打开说明</a> · <a href="https://github.com/kutoon-team/kutoon/releases">全部版本</a></p>
+      <figure class="shot hero-shot bare"><img src="images/hero-editor.webp" width="2400" height="1427" fetchpriority="high" alt="咕咚汉化编辑器的审查步骤：左侧列出检测到的 74 个区域，中间是标出检测框的韩文漫画页，顶部是从检测到导出的八个步骤"></figure>
     </div>
   </div>
+
+  <section aria-labelledby="demo">
+    <div class="wrap">
+      <div class="head"><h2 id="demo">效果展示</h2><p>拖动中间的滑块，对比原图和译图</p></div>
+      <div class="showcase">
+        <div class="compare">
+          <img src="images/compare-before.webp" width="1200" height="1695" loading="lazy" alt="原图：韩文版漫画页">
+          <img class="after" src="images/compare-after.webp" width="1200" height="1695" loading="lazy" alt="译图：咕咚汉化去字并嵌入中文后的同一页">
+          <span class="tag l">原图</span><span class="tag r">译图</span>
+          <input type="range" min="0" max="100" value="50" aria-label="原图与译图的分界位置">
+          <span class="handle"></span>
+        </div>
+        <div>
+          <ul class="points">
+            <li><b>气泡和拟声词自动找出</b><span>对白、旁白、拟声词分别识别，手绘字交给专门的模型。</span></li>
+            <li><b>原文干净擦除</b><span>纯色气泡直接填充，压在画面上的字用 LaMa 修复背景。</span></li>
+            <li><b>译文按气泡排好</b><span>字号、断行跟着气泡形状走，拟声词保留原来的角度和颜色。</span></li>
+            <li><b>整话上下文润色</b><span>人名术语全话统一，语气更像人工汉化。</span></li>
+          </ul>
+          <p class="credit">示例漫画：<a href="https://www.peppercarrot.com/">Pepper&amp;Carrot</a> 第 6 话「魔药大赛」第 4 页韩语版，作者 David Revoy，<a href="https://creativecommons.org/licenses/by/4.0/deed.zh-hans">CC BY 4.0</a>；中文由咕咚汉化 AI 辅助翻译生成。</p>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <section aria-labelledby="modes">
     <div class="wrap">
@@ -181,6 +211,17 @@
         <div class="card"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></span><h3>AI 翻译与润色</h3><p>本地模型初译，DeepSeek 结合整话上下文润色；拟声词默认按原文翻译，也可选 Gemini 或千问看图翻译；单句可重译。</p></div>
         <div class="card"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M8 7h8M8 11h6"/></svg></span><h3>人物与术语表</h3><p>按作品统一人名和专有名词，跨话保持一致；可设置译后自动替换规则。</p></div>
         <div class="card"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></svg></span><h3>多话批量处理</h3><p>一部作品批量检测、批量翻译或去字，跳过已完成的步骤；导出 JPG、PNG、WebP。</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="ui">
+    <div class="wrap">
+      <div class="head"><h2 id="ui">软件界面</h2><p>每一步都看得见、改得了</p></div>
+      <div class="shots">
+        <figure><div class="shot bare"><img src="images/ui-review.webp" width="1600" height="951" loading="lazy" alt="审查界面：页面上标出检测框，选中一个拟声词后，右侧可以改类型（对白、旁白、拟声词）和字形（印刷体、变形字）"></div><figcaption><b>审查</b><span>逐框确认位置、类型和字形，漏检的补画，误检的删掉。</span></figcaption></figure>
+        <figure><div class="shot bare"><img src="images/ui-clean.webp" width="1600" height="951" loading="lazy" alt="去字视图：气泡里的韩文已擦除，压在人群画面上的拟声词也已去掉并补好背景"></div><figcaption><b>去字</b><span>纯色气泡直接填充，压在画面上的字用 LaMa 修复，擦完的背景自然衔接。</span></figcaption></figure>
+        <figure><div class="shot bare"><img src="images/ui-typeset.webp" width="1600" height="951" loading="lazy" alt="译图视图：中文已排进每个气泡，选中的框带拖动手柄，右侧显示原文、初译、润色后的译文和润色说明"></div><figcaption><b>嵌字编辑</b><span>译文一出就自动排好字；每句都能看原文、初译和润色说明，拖动手柄调位置、旋转，单句可重译。</span></figcaption></figure>
       </div>
     </div>
   </section>
@@ -239,5 +280,12 @@
     <p>使用 AI 翻译时，未成年人内容安全检查不可关闭。使用 DeepSeek、Gemini、千问时请遵守相应服务条款。</p>
   </div>
 </footer>
+<script>
+document.querySelectorAll('.compare').forEach(function (c) {
+  var r = c.querySelector('input');
+  r.addEventListener('input', function () { c.style.setProperty('--pos', r.value + '%'); });
+});
+</script>
+<script src="gallery.js" defer></script>
 </body>
 </html>
