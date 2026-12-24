@@ -1,7 +1,7 @@
 [project]
 name = "kutoon-engine"
 license = "AGPL-3.0-only"
-version = "0.1.0"
+version = "0.1.1"
 description = "Kutoon local ML engine (detection, OCR, translation, inpainting)"
 authors = [
     { name = "Kutoon" }

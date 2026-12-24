@@ -1,6 +1,6 @@
 [package]
 name = "kutoon-desktop"
-version = "0.1.0"
+version = "0.1.1"
 description = "Kutoon (咕咚汉化) desktop app"
 authors = ["Kutoon"]
 edition = "2024"
