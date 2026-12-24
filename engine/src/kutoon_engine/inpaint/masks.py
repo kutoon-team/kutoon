@@ -26,6 +26,16 @@ def border_stats(patch: np.ndarray) -> tuple[np.ndarray, float]:
     return median, spread
 
 
+def paper_spread(patch: np.ndarray, background: np.ndarray) -> float:
+    """Spread of the background-coloured part of a patch's outer ring only: a flat bubble whose
+    box edge also runs over artwork (a bubble open at the top of a panel) scores ~0; a gradient
+    bubble keeps its spread."""
+    ring = np.concatenate([patch[0], patch[-1], patch[:, 0], patch[:, -1]]).astype(np.float32)
+    deviation = np.abs(ring - background.astype(np.float32)).max(axis=1)
+    paper = deviation[deviation <= GLYPH_DIFF]
+    return float(paper.std()) if paper.size >= 20 else float("inf")
+
+
 def glyph_mask(image: np.ndarray, box: tuple[int, int, int, int]) -> tuple[np.ndarray, np.ndarray, float]:
     """Pixels inside `box` that differ from the box's background colour, slightly grown.
 
@@ -145,6 +155,18 @@ def _fit_surface(image: np.ndarray, ring: np.ndarray):
     coef, *_ = np.linalg.lstsq(a, values, rcond=None)
     residual = float(np.abs(a @ coef - values).max(axis=1).std())
     return (lambda y, x: basis(y, x) @ coef), residual
+
+
+def art_from_outside(image: np.ndarray, background: np.ndarray, grow: int = 2) -> np.ndarray:
+    """Marks that reach the crop's edge without crossing the bubble's paper, slightly grown: artwork
+    coming into the text box (a hat, the panel's edge under a bubble open at the top, E06 #20/#23),
+    not the letters the paper surrounds."""
+    diff = np.abs(image[..., :3].astype(np.int16) - background[:3].astype(np.int16)).max(axis=2)
+    ink = (diff > GLYPH_DIFF).astype(np.uint8)
+    _count, labels = cv2.connectedComponents(ink)
+    edge = np.unique(np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]]))
+    outside = np.isin(labels, edge[edge > 0]) & (ink > 0)
+    return cv2.dilate(outside.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=grow) > 0
 
 
 def surface_fill(image: np.ndarray, hole: np.ndarray) -> np.ndarray | None:

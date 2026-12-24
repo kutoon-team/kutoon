@@ -992,3 +992,27 @@ def test_what_ocr_read_is_erased_before_any_translation() -> None:
     )
     assert not needs_clean(region), "nothing read"
     assert needs_clean(region.model_copy(update={"source_text": "안녕"}))
+
+
+def test_a_white_bubble_whose_box_runs_into_the_picture_is_filled_white(tmp_path: Path) -> None:
+    """A bubble open at the top of a panel (E06 #20/#23): its text box reaches the painting below,
+    which made the background "not plain" and the bubble was repainted with the picture. The
+    letters the paper surrounds are filled white; the painting is left as it was."""
+    import cv2
+
+    h, w = 400, 500
+    rng = np.random.default_rng(3)
+    page = np.full((h, w, 3), 255, np.uint8)
+    art = rng.integers(60, 200, (h, w, 3), dtype=np.uint8)
+    page[260:] = art[260:]  # the painting under the bubble
+    text = np.zeros((h, w), np.uint8)
+    cv2.putText(text, "TEXT", (130, 200), cv2.FONT_HERSHEY_SIMPLEX, 2.0, 255, 8)
+    page[text > 0] = (20, 20, 20)
+    Image.fromarray(page).save(tmp_path / "1.png")
+    layout = build_layout(tmp_path)
+    region = _region("b", RegionKind.BUBBLE, [40, 60, 460, 300]).model_copy(update={"text_box": [80, 120, 420, 290]})
+    canvas, report = clean_chapter(layout, [region], lambda: FakeLama())
+    out = canvas.images[0]
+    assert report.solid == 1, "filled white, not repainted"
+    assert (out[100:240, 100:400] >= 250).all(), "the letters are gone, the paper white"
+    assert (out[275:] == page[275:]).all(), "the painting under the bubble untouched"

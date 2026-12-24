@@ -16,7 +16,9 @@ from kutoon_engine.inpaint.generative import GenerativeEraser
 from kutoon_engine.inpaint.lama import LamaInpainter
 from kutoon_engine.inpaint.masks import (
     GLOW_LIMIT,
+    SURFACE_RING,
     UNIFORM_STD,
+    art_from_outside,
     box_mask,
     glow_left,
     glyph_mask,
@@ -25,6 +27,7 @@ from kutoon_engine.inpaint.masks import (
     leftover_ghost,
     leftover_ink,
     lettering_mask_info,
+    paper_spread,
     surface_fill,
     within_background,
 )
@@ -38,6 +41,9 @@ log = logging.getLogger(__name__)
 CLEAN_DIR = "clean"
 CONTEXT = 0.6  # crop margin around a region, as a fraction of its long side (LaMa needs surroundings)
 BUBBLE_INSET = 0.12
+FLAT_PAPER = 2.0
+#: px kept between the fill and artwork reaching into a bubble's box: its ring then lies on paper.
+ART_CLEARANCE = SURFACE_RING + 3  # spread of a bubble's paper below which it is flat (white bubbles of E06: ~0)
 LEFTOVER_LIMIT = 0.01  # share of lettering allowed to survive a lettering-shaped erase
 FILL_LEFTOVER_LIMIT = 0.05
 FILL_GHOST_LIMIT = 0.2  # a pale ghost of the letters (第1话 of 作品W4: #25 0.61, kept #15 0.06)
@@ -367,6 +373,10 @@ class _RegionErase:
         self.sfx = is_sfx(region)
         self.glyphs, self.background, spread = glyph_mask(self.crop, self.local)
         self.uniform = spread <= UNIFORM_STD
+        # A bubble on flat paper whose box edge also crosses the picture (open at a panel's top):
+        # judged by the ring around its letters instead (surface_fill).
+        patch = self.crop[ly0:ly1, lx0:lx1, :3]
+        self.flat_paper = self.in_bubble and paper_spread(patch, self.background) <= FLAT_PAPER
         self.covered = float((self.glyphs[ly0:ly1, lx0:lx1] > 0).mean())
         # Only the lettering (outline + strokes) is handed to LaMa, so the artwork around it is not
         # repainted. Dialogue keeps its glyph mask: plain type, not hand lettering.
@@ -383,7 +393,10 @@ class _RegionErase:
 
     def order(self, generative: bool) -> list[str]:
         fillable = self._plain_fill() is not None
-        return _order(fillable, fillable and self.in_bubble, generative)
+        # A flat bubble the fill could not take (letters against the picture) still goes to LaMa
+        # first: on its paper LaMa paints paper, the generative model painted the picture over the
+        # whole bubble (E06 #20).
+        return _order(fillable, (fillable or self.flat_paper) and self.in_bubble, generative)
 
     def check(self, attempt: Attempt) -> Attempt:
         hint = self.letters if self.letters is not None else self.glyphs
@@ -421,10 +434,18 @@ class _RegionErase:
         bubbles then and painted faceted blotches over a dark vignette (1화 #159, 2026-11-07)."""
         if not hasattr(self, "_fill"):
             self._fill = None
-            if self.uniform and (self.in_bubble or self.covered < 0.6):
+            # A bubble is judged by the ring around its letters (surface_fill): its box's own edge
+            # may run into the picture (a bubble open at the top of a panel).
+            if (self.uniform or self.flat_paper) and (self.in_bubble or self.covered < 0.6):
                 halo = within_background(
                     self.crop, grow_halo(self.crop, self.glyphs, self.background), self.local, self.background
                 )
+                if self.in_bubble:
+                    # Only the letters the bubble's paper surrounds: art reaching into the text box
+                    # from outside the bubble is not lettering (it made the fill's edge "textured"
+                    # and the bubble was repainted with the picture instead, E06 #20/#23).
+                    art = art_from_outside(self.crop, self.background, ART_CLEARANCE)
+                    halo = np.where(art, 0, halo).astype(halo.dtype)
                 # Not over a fading glow around text on art (#23/#26): it would be filled into blotches.
                 if self.in_bubble or glow_left(self.crop, halo) <= GLOW_LIMIT:
                     result = surface_fill(self.crop, halo)
