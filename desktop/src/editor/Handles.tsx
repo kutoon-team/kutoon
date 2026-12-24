@@ -305,7 +305,17 @@ export function BoxEditor({
   const cornerEdges: Edges[] = [{ l: true, t: true }, { r: true, t: true }, { r: true, b: true }, { l: true, b: true }];
   return (
     <div className="box-editor">
-      <div className={`be-frame k-${region.kind}`} style={{ left: 0, top: 0, width: w, height: h, transformOrigin: "0 0", transform: matrix3d(w, h, s) }} onPointerDown={onMove} />
+      {/* An upright box is placed plainly: WebKit (the app's web view) missed pointer presses on the
+          matrix3d frame under the text box's editor layer, so the bubble could not be dragged there. */}
+      <div
+        className={`be-frame k-${region.kind}`}
+        style={
+          upright
+            ? { left: x0, top: y0, width: x1 - x0, height: y1 - y0 }
+            : { left: 0, top: 0, width: w, height: h, transformOrigin: "0 0", transform: matrix3d(w, h, s) }
+        }
+        onPointerDown={onMove}
+      />
       <svg className="tl-stem">
         <line x1={top[0]} y1={top[1]} x2={knob[0]} y2={knob[1]} />
       </svg>
