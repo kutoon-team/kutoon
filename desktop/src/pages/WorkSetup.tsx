@@ -67,7 +67,7 @@ export function WorkSetup({ work, title, onDone }: { work: Work; title: string; 
         </div>
         <div className="muted small">
           {chosen === "ai"
-            ? t("检测 → 审查 → 识别 → 术语 → 初译 → 润色 → 去字 → 导出，你随时可以改译文和排版。", "Detect → review → OCR → terms → draft → polish → erase → export; you can edit anything.")
+            ? t("检测 → 审查 → 识别 → 去字 → 术语 → 初译 → 润色 → 导出，你随时可以改译文和排版。", "Detect → review → OCR → erase → terms → draft → polish → export; you can edit anything.")
             : t("检测 → 审查 → 去字 → 导出：所有框里的原文都会擦掉，译文由你对照原图填写。", "Detect → review → erase → export: every box is erased, you type the translations.")}
         </div>
       </div>

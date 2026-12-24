@@ -190,6 +190,7 @@ export function BoxEditor({
   stripEl,
   onCommit,
   onShape,
+  edges,
 }: {
   region: Region;
   box: Box;
@@ -198,6 +199,8 @@ export function BoxEditor({
   onCommit: (b: Box) => void;
   /** A turned or distorted box (null: back to the upright `box`). */
   onShape: (q: Quad | null, box: Box) => void;
+  /** Over the lettered text (译图): moved by its outline only, its inside moves the text. */
+  edges?: boolean;
 }) {
   const t = useT();
   const [live, setLive] = useState<Quad | null>(null);
@@ -309,16 +312,29 @@ export function BoxEditor({
           matrix3d frame under the text box's editor layer, so the bubble could not be dragged there. */}
       <div
         className={`be-frame k-${region.kind}`}
-        style={
-          upright
+        style={{
+          ...(upright
             ? { left: x0, top: y0, width: x1 - x0, height: y1 - y0 }
-            : { left: 0, top: 0, width: w, height: h, transformOrigin: "0 0", transform: matrix3d(w, h, s) }
-        }
+            : { left: 0, top: 0, width: w, height: h, transformOrigin: "0 0", transform: matrix3d(w, h, s) }),
+          ...(edges ? { pointerEvents: "none" as const } : {}),
+        }}
         onPointerDown={onMove}
       />
-      <svg className="tl-stem">
-        <line x1={top[0]} y1={top[1]} x2={knob[0]} y2={knob[1]} />
-      </svg>
+      {edges &&
+        upright &&
+        (
+          [
+            [x0 - 5, y0 - 5, x1 - x0 + 10, 10],
+            [x0 - 5, y1 - 5, x1 - x0 + 10, 10],
+            [x0 - 5, y0 - 5, 10, y1 - y0 + 10],
+            [x1 - 5, y0 - 5, 10, y1 - y0 + 10],
+          ] as const
+        ).map(([left, top, width, height], i) => <i key={`m${i}`} className="tb-edge" style={{ left, top, width, height }} title={t("拖动移动框", "Drag to move the box")} onPointerDown={onMove} />)}
+      {!edges && (
+        <svg className="tl-stem">
+          <line x1={top[0]} y1={top[1]} x2={knob[0]} y2={knob[1]} />
+        </svg>
+      )}
       {s.map(([x, y], i) => (
         <i
           key={`c${i}`}
@@ -334,7 +350,7 @@ export function BoxEditor({
             const [x, y] = mid(i);
             return <i key={`s${i}`} className="be-handle" style={{ left: x, top: y, cursor: "move" }} onPointerDown={onSide(i)} />;
           })}
-      <i className="tl-knob" style={{ left: knob[0], top: knob[1] }} onPointerDown={onKnob} onDoubleClick={() => shaped && onShape(null, box)} title={keys(t("拖动旋转 · ⇧ 15° · 双击摆正", "Drag to turn · ⇧ 15° · double-click: upright"))} />
+      {!edges && <i className="tl-knob" style={{ left: knob[0], top: knob[1] }} onPointerDown={onKnob} onDoubleClick={() => shaped && onShape(null, box)} title={keys(t("拖动旋转 · ⇧ 15° · 双击摆正", "Drag to turn · ⇧ 15° · double-click: upright"))} />}
       {readout && (
         <span className="tl-readout" style={{ left: centre(s)[0], top: Math.max(...s.map((p) => p[1])) + 10 }}>
           {readout}

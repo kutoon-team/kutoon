@@ -198,6 +198,10 @@ function Column({
             </div>
           );
         })}
+      {/* Over the lettered text, the box keeps its handles and is moved by its outline (inside: the text). */}
+      {editing && handles && shown === "translated" && live.letter && !live.boxMode && (
+        <BoxEditor key={`b${region.id}`} edges region={region} box={boxOf(region)} scale={scale} stripEl={stripEl} onCommit={(b) => props.onBox(region.id, b)} onShape={(q, b) => props.onShape(region.id, q, b)} />
+      )}
       {editing && handles && shown === "translated" && live.letter && !live.boxMode && (
         <TextLayer key={region.id} base={live.letter} style={region.typeset ?? {}} scale={scale} stripEl={stripEl} onPreview={live.preview} onCommit={live.commit} />
       )}
