@@ -12,7 +12,7 @@ import { BUILTIN_FONTS, colorOf, sizeSummary, styleIdOf, type LetterStyle, useWo
 import { Icon, useToast } from "../ui";
 import type { LiveEdit } from "./Canvas";
 import type { LetteringBox, LetteringState } from "../contract/lettering_state";
-import { boxOf, sliceAt, type ChapterApi, type Op, type Region, type Style } from "./chapter";
+import { boxOf, sliceAt, STOPPED, type ChapterApi, type Op, type Region, type Style } from "./chapter";
 
 export function kindName(kind: Region["kind"], t: T): string {
   return { bubble: t("对白", "Dialogue"), text: t("旁白", "Caption"), sfx: t("拟声词", "SFX") }[kind];
@@ -914,6 +914,24 @@ function TextTab({ r, number, chapter, onLive, manual }: { r: Region; number?: n
               onClick={() => chapter.runStep("draft", [r.id]).then((e) => e && toast({ text: t("失败", "Failed"), detail: e, error: true }))}
             >
               {t("看图再译一次", "Read the picture again")}
+            </button>
+          )}
+          {sfx && (
+            <button
+              className="btn small"
+              disabled={!!chapter.running || (ai.loaded && !ai.has.gemini)}
+              title={
+                ai.loaded && !ai.has.gemini
+                  ? t("需要 Gemini 的 API Key（千问目前标不准位置）", "Needs a Gemini API key (Qwen cannot place them yet)")
+                  : t("原图里同一个拟声词画了好几处时（如满画面的 짝짝）：用 Gemini 看图找出每一处，拆成多个框，各排一份译文", "Drawn in several places: Gemini finds each, one box per place")
+              }
+              onClick={() =>
+                chapter
+                  .runJob("draft", () => post<JobStatus>("/chapters/sfx/spots", { path: chapter.path, regionIds: [r.id] }))
+                  .then((e) => e && e !== STOPPED && toast({ text: t("没有拆分", "Not split"), detail: e, error: true }))
+              }
+            >
+              {t("按原图位置重复", "Repeat where drawn")}
             </button>
           )}
         </div>

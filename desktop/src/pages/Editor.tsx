@@ -59,6 +59,7 @@ function RegionMenu({
   onKind,
   onDelete,
   onRedo,
+  onSpread,
   canTranslate,
   translateNote,
   onErase,
@@ -79,6 +80,8 @@ function RegionMenu({
   onKind: (k: Region["kind"]) => void;
   onDelete: () => void;
   onRedo: (what: "translate" | "polish" | "look") => void;
+  /** An SFX drawn in several places: one box per place (按原图位置重复). */
+  onSpread: () => void;
   canTranslate: boolean;
   /** Why translating is not possible yet (no OCR, no terms, content check). */
   translateNote?: string | null;
@@ -134,6 +137,15 @@ function RegionMenu({
           {region.kind === "sfx" && (
             <button disabled={!canTranslate || !reader} title={ai.loaded && !reader ? t("未配置看图服务：在设置 → 翻译服务里填写 Gemini 或阿里云百炼的 API Key", "No picture-reading service: add a Gemini or Alibaba Model Studio key in Settings") : undefined} onClick={act(() => onRedo("look"))}>
               <span>{reader ? t(`看图重译（${seeingName(reader, t)}）`, `Read the picture and translate again (${seeingName(reader, t)})`) : t("看图重译（未配置）", "Read the picture and translate again (not set up)")}</span>
+            </button>
+          )}
+          {region.kind === "sfx" && (
+            <button
+              disabled={!canTranslate || !ai.has.gemini}
+              title={ai.has.gemini ? t("同一个拟声词画了好几处时：用 Gemini 找出每一处，拆成多个框，各排一份译文", "Drawn in several places: one box per place") : t("需要 Gemini 的 API Key（千问目前标不准位置）", "Needs a Gemini API key")}
+              onClick={act(onSpread)}
+            >
+              <span>{t("按原图位置重复", "Repeat where drawn")}</span>
             </button>
           )}
           {/* An SFX with nothing read is still polished: DeepSeek infers it from the scene. */}
@@ -642,6 +654,17 @@ export function Editor() {
             onKind={(kind) => chapter.send([{ op: "update", id: menu.id, kind }])}
             onDelete={() => remove(menu.id)}
             onRedo={(what) => retranslate(menu.id, what)}
+            onSpread={() =>
+              chapter
+                .runJob("draft", () => post<JobStatus>("/chapters/sfx/spots", { path: chapter.path, regionIds: [menu.id] }))
+                .then((e) =>
+                  e === STOPPED
+                    ? undefined
+                    : e
+                      ? toast({ text: t("没有拆分", "Not split"), detail: e, error: true })
+                      : toast({ text: t("已按原图位置拆成多个框", "Split into one box per place") }),
+                )
+            }
             canTranslate={!blocked && !!doc?.ocr && !!summary?.glossary}
             translateNote={
               blocked

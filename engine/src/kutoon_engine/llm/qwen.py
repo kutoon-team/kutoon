@@ -90,10 +90,15 @@ class QwenClient:
 
     def sfx(self, close_up: Image.Image, scene: Image.Image, language: str = "ko") -> SfxAnswer:
         """Read and translate one sound effect. Raises LLMUnavailable or LLMRejected."""
-        return parse(self._ask(close_up, scene, sfx_prompt(language)))
+        # Not asked where it is drawn: tried on a crowd's 짝짝 (2026-12-24), Qwen3-VL returned an
+        # evenly spaced row of boxes, not the letters (Gemini found all 14).
+        return parse(self._ask(close_up, scene, sfx_prompt(language, spots=False)))
 
     def look(self, close_up: Image.Image, scene: Image.Image, language: str = "ko") -> SfxAnswer:
         return parse(self._ask(close_up, scene, look_prompt(language)))
+
+    def spots(self, close_up: Image.Image, scene: Image.Image, language: str = "ko") -> SfxAnswer:
+        raise LLMRejected("千问目前标不准拟声词的位置：按原图位置重复需要 Gemini 的 API Key")
 
     def read_crop(self, image: Image.Image, language: str = "ko") -> str:
         """The text of one crop, as written (lines joined by newlines; empty when there is none)."""

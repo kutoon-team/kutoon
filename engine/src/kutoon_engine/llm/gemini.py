@@ -103,9 +103,16 @@ RETRIES = 3
 _ORIGIN = {"ko": ("一部韩国条漫", "韩文"), "ja": ("一部日本漫画", "日文")}
 
 
-def sfx_prompt(language: str = "ko") -> str:
+def sfx_prompt(language: str = "ko", spots: bool = True) -> str:
+    """`spots`: also where it is drawn, when drawn several times (Gemini; Qwen3-VL places them badly)."""
     comic, script = _ORIGIN.get(language, _ORIGIN["ko"])
-    return PROMPT.replace("一部韩国条漫", comic).replace("韩文", script)
+    prompt = PROMPT if spots else PROMPT.replace("\n" + _SPOTS, "")
+    return prompt.replace("一部韩国条漫", comic).replace("韩文", script)
+
+
+def spots_prompt(language: str = "ko") -> str:
+    """Only where the SFX is drawn (the 按原图位置重复 button): every occurrence's box."""
+    return SPOTS_PROMPT.replace("一部韩国条漫", _ORIGIN.get(language, _ORIGIN["ko"])[0])
 
 
 def look_prompt(language: str = "ko") -> str:
@@ -131,8 +138,19 @@ PROMPT = (
     "斜排（整行字跟着转了个大角度，字本身也是歪的或侧着的）。"
     f"再从这些字体风格里选出和图1原字笔触最像的一种（只写英文代号）：{_STYLE_LIST}。"
     "最后按这个格式各写一行（译文那一行只写一个译文，不要括号、不要备选）：\n韩文：xxx\n含义：一句话\n译文：xxx\n排列：横排/竖排/斜排"
-    "\n字体：代号"
+    "\n字体：代号" + "\n" + "{spots}"
 )
+#: Where the same SFX is drawn several times over the close-up (a crowd clapping 짝짝 all over):
+#: one box per occurrence, so the translation is lettered at each.
+_SPOTS = (
+    "如果图1里同一个拟声词在不同地方画了好几遍（比如一群人鼓掌，满画面都是 짝짝），再写一行「位置：」，"
+    "从左到右、从上到下列出每一处的框，格式 [左,上,右,下]，坐标按图1的宽和高换算成 0 到 1000 的整数，"
+    "框之间用 ; 隔开；只画了一遍就不要写这一行。"
+)
+PROMPT = PROMPT.replace("{spots}", _SPOTS)
+SPOTS_PROMPT = "图1是一部韩国条漫里一处拟声词或拟态词的特写，图2是它所在的画面。不用翻译。" + _SPOTS.replace(
+    "再写一行", "写一行"
+).replace("只画了一遍就不要写这一行。", "只画了一遍就写：位置：一处")
 #: For SFX translated before Gemini reported how they look: only the arrangement and the style.
 LOOK_PROMPT = (
     "图1是一部韩国条漫里一个拟声词或拟态词的特写，图2是它所在的画面。不用翻译，只看图1里的字："
@@ -152,6 +170,9 @@ class SfxAnswer:
     full: str  # the whole answer, for the logs
     direction: str | None = None  # horizontal / vertical / rotated, as the original lettering runs
     style: str | None = None  # ART_STYLES id closest to the original lettering
+    #: Each place the same SFX is drawn (two or more), as (left, top, right, bottom) fractions of
+    #: the close-up; empty when it is drawn once.
+    spots: tuple[tuple[float, float, float, float], ...] = ()
 
 
 def _jpeg(image: Image.Image, width: int | None = None) -> str:
@@ -189,7 +210,37 @@ def parse(text: str) -> SfxAnswer:
     arranged = _ASIDE.sub("", _line(text, "排列") or "")  # 竖排（一个字一个字往下）, 横排/斜排: the first
     hits = sorted((arranged.find(word), d) for word, d in _DIRECTIONS if word in arranged)
     direction = hits[0][1] if hits else None
-    return SfxAnswer(reading, _line(text, "含义"), translation, text.strip(), direction, _style(text))
+    return SfxAnswer(reading, _line(text, "含义"), translation, text.strip(), direction, _style(text), spots(text))
+
+
+_BOX = re.compile(r"\[\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*\]")
+
+
+def spots(text: str) -> tuple[tuple[float, float, float, float], ...]:
+    """The boxes on the 位置 line(s), as fractions of the close-up: two or more distinct ones, else
+    none (drawn once, or nothing usable)."""
+    at = text.rfind("位置")
+    if at < 0:
+        return ()
+    boxes: list[tuple[float, float, float, float]] = []
+    for match in _BOX.finditer(text[at:]):
+        a, b, c, d = (min(1000.0, float(v)) / 1000 for v in match.groups())
+        box = (min(a, c), min(b, d), max(a, c), max(b, d))
+        if box[2] - box[0] < 0.01 or box[3] - box[1] < 0.01:
+            continue
+        if any(_overlap(box, other) > 0.6 for other in boxes):
+            continue  # the same place listed twice
+        boxes.append(box)
+    return tuple(boxes) if len(boxes) >= 2 else ()
+
+
+def _overlap(a: tuple[float, ...], b: tuple[float, ...]) -> float:
+    w = min(a[2], b[2]) - max(a[0], b[0])
+    h = min(a[3], b[3]) - max(a[1], b[1])
+    if w <= 0 or h <= 0:
+        return 0.0
+    smaller = min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1]))
+    return w * h / smaller
 
 
 def read_answer(text: str) -> str:
@@ -271,6 +322,10 @@ class GeminiClient:
     def look(self, close_up: Image.Image, scene: Image.Image, language: str = "ko") -> SfxAnswer:
         """How an already translated SFX is drawn: arrangement and closest art style only."""
         return parse(self._ask([close_up, scene], look_prompt(language)))
+
+    def spots(self, close_up: Image.Image, scene: Image.Image, language: str = "ko") -> SfxAnswer:
+        """Where the SFX is drawn, each occurrence (`SfxAnswer.spots`)."""
+        return parse(self._ask([close_up, scene], spots_prompt(language)))
 
     def erase_text(self, image: Image.Image, model: str | None = None, prompt: str | None = None) -> Image.Image:
         """The image with its lettering removed by the image model (Nano Banana), at the model's

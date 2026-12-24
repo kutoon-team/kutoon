@@ -8,6 +8,7 @@ import logging
 import os
 import shutil
 import threading
+import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
@@ -154,12 +155,41 @@ GEMINI_PARALLEL = 4  # sound effects asked at once
 GEMINI_SCENE = 700
 
 
-def gemini_views(reader: StripReader, region) -> tuple[Image.Image, Image.Image]:
-    """(close-up, scene) of a sound effect, as the user's Gemini comparison sent them (1화)."""
+def close_frame(reader: StripReader, region) -> tuple[int, int, int, int]:
+    """The close-up of a sound effect sent to Gemini / Qwen, in strip pixels: its box plus a margin."""
     x0, y0, x1, y1 = (int(v) for v in (region.text_box or region.bubble_box))
     m = int(max(x1 - x0, y1 - y0) * GEMINI_MARGIN)
-    top, bottom = max(0, y0 - m), min(reader.layout.height, y1 + m)
-    close = reader.crop(top, bottom).crop((max(0, x0 - m), 0, min(reader.layout.width, x1 + m), bottom - top))
+    return max(0, x0 - m), max(0, y0 - m), min(reader.layout.width, x1 + m), min(reader.layout.height, y1 + m)
+
+
+def split_at_spots(region, spots, frame: tuple[int, int, int, int], update: dict | None = None) -> list:
+    """One SFX region per place the same SFX is drawn (`SfxAnswer.spots`, fractions of the close-up
+    `frame`), each with the region's translation: lettered at each original. Fewer than two: the
+    region as it is."""
+    if len(spots) < 2:
+        return [region.model_copy(update=update or {})]
+    fx0, fy0, fx1, fy1 = frame
+    fw, fh = fx1 - fx0, fy1 - fy0
+    boxes = sorted(
+        ([round(fx0 + a * fw, 1), round(fy0 + b * fh, 1), round(fx0 + c * fw, 1), round(fy0 + d * fh, 1)]
+         for a, b, c, d in spots),
+        key=lambda box: (box[1], box[0]),
+    )  # fmt: skip
+    common = {
+        **(update or {}),
+        "bubble_box": None,
+        "quad": None,
+        "typeset": None,  # the whole box's adjustments mean nothing for one occurrence
+        "edited": True,  # a person's (or the picture's) boxes: never replaced by a new detection
+    }
+    return [region.model_copy(update={**common, "id": uuid.uuid4().hex[:12], "text_box": box}) for box in boxes]
+
+
+def gemini_views(reader: StripReader, region) -> tuple[Image.Image, Image.Image]:
+    """(close-up, scene) of a sound effect, as the user's Gemini comparison sent them (1화)."""
+    left, top, right, bottom = close_frame(reader, region)
+    _, y0, _, y1 = (int(v) for v in (region.text_box or region.bubble_box))
+    close = reader.crop(top, bottom).crop((left, 0, right, bottom - top))
     centre = (y0 + y1) // 2
     scene = reader.crop(max(0, centre - GEMINI_SCENE), min(reader.layout.height, centre + GEMINI_SCENE))
     return close, scene
@@ -879,6 +909,7 @@ class ChapterService:
                 for r in sfx_todo:
                     reader_for(r)  # built before the threads start
             names: dict[str, str] = {}
+            frames: dict[str, tuple[int, int, int, int]] = {}
             done = [0]
             done_lock = threading.Lock()
             ctx.progress("draft", 0, total)
@@ -895,6 +926,7 @@ class ChapterService:
 
             def ask_gemini(region):
                 close, scene = gemini_views(reader, region)
+                frames[region.id] = close_frame(reader, region)
                 service = reader_for(region)
                 names[region.id] = getattr(service, "vision_name", None) or "gemini"
                 try:
@@ -940,7 +972,10 @@ class ChapterService:
                             r = r.model_copy(update={"draft_text": text, "draft_source": source, "draft_edited": False})
                     answer = sfx_results.get(r.id)
                     if answer is not None and (only is not None or not r.translation_edited):
-                        r = r.model_copy(update=_gemini_sfx_update(r, answer, names.get(r.id) or "gemini"))
+                        update = _gemini_sfx_update(r, answer, names.get(r.id) or "gemini")
+                        # Drawn several times over (a crowd's 짝짝): lettered at each place.
+                        updated.extend(split_at_spots(r, answer.spots, frames[r.id], update))
+                        continue
                     updated.append(r)
                 ok = sum(1 for text, _ in results.values() if text) + len(sfx_results)
                 parts = [client_ref[0].model] if client_ref[0] is not None else ["无本地初译"]
@@ -1484,6 +1519,58 @@ class ChapterService:
             self.store.update(layout, change)
 
         return self.jobs.submit("draft", layout.root, run)  # part of the draft: Gemini on the SFX
+
+    def start_sfx_spots(self, path: str, region_ids: list[str]) -> JobStatus:
+        """按原图位置重复: Gemini / Qwen find each place `region_ids` (sound effects) are drawn, and
+        each becomes its own SFX region with the same translation. Drawn once: left as it is."""
+        layout = self.layout(path)
+        self._ai_gate(layout)
+        language = self.settings_for(layout).source_language
+        if self._seeing() is None:
+            raise JobFailure(
+                ErrorCode.NOT_CONFIGURED,
+                "没有可用的看图服务（在 App 设置里填写 Gemini 或阿里云百炼的 API Key），无法看图",
+            )
+        wanted = set(region_ids)
+        todo = [
+            r
+            for r in self.store.load(layout).regions
+            if r.id in wanted and is_sfx(r) and (r.text_box or r.bubble_box) is not None
+        ]
+        if not todo:
+            raise JobFailure(ErrorCode.INVALID_REQUEST, "只有拟声词可以按原图位置重复")
+
+        def run(ctx: JobContext) -> None:
+            reader = StripReader(layout)
+            found: dict[str, tuple] = {}
+            for i, region in enumerate(todo):
+                ctx.progress("look", i, len(todo))
+                service = self._seeing_for("gemini")  # Qwen places them badly (llm/qwen.py)
+                close, scene = gemini_views(reader, region)
+                try:
+                    answer = service.spots(close, scene, language)
+                except (LLMUnavailable, LLMRejected) as exc:
+                    raise JobFailure(ErrorCode.UPSTREAM, f"看图没有完成：{exc}") from None
+                log.info("spots %s: %s", region.id, answer.full.replace("\n", " ")[:300])
+                if answer.spots:
+                    found[region.id] = (answer.spots, close_frame(reader, region))
+            if not found:
+                raise JobFailure(ErrorCode.INVALID_REQUEST, "看图只找到一处，没有拆分")
+            ctx.progress("save", len(todo), len(todo))
+
+            def change(current):
+                regions = []
+                for r in current.regions:
+                    if r.id in found:
+                        spots, frame = found[r.id]
+                        regions.extend(split_at_spots(r, spots, frame))
+                    else:
+                        regions.append(r)
+                return current.model_copy(update={"regions": regions})
+
+            self.store.update(layout, change)
+
+        return self.jobs.submit("draft", layout.root, run)
 
     def start_clean_regions(self, path: str, region_ids: list[str], method: str) -> JobStatus:
         """Set how 去字 erases `region_ids` (auto / nano_banana) and erase them again now, from the

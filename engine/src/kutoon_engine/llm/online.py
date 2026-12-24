@@ -48,6 +48,11 @@ class OnlineClient:
             raise LLMRejected("没有可用的看图服务：请在 App 设置里填写 Gemini 或阿里云百炼的 API Key")
         return self.vision.look(close_up, scene, language)
 
+    def spots(self, close_up: Image.Image, scene: Image.Image, language: str = "ko") -> SfxAnswer:
+        if self.vision is None:
+            raise LLMRejected("没有可用的看图服务：请在 App 设置里填写 Gemini 或阿里云百炼的 API Key")
+        return self.vision.spots(close_up, scene, language)
+
     def read_crop(self, image: Image.Image, language: str = "ko") -> str:
         """One crop's text read from the picture (handwriting, SFX, or what the local OCR missed)."""
         if self.vision is None:

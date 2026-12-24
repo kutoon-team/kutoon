@@ -234,3 +234,48 @@ def test_one_sfx_can_ask_for_qwen_while_the_others_use_gemini(tmp_path: Path, mo
     by_id = {r["id"]: r for r in _run(path, client, "draft")["regions"]}
     assert by_id["c"]["sfxTranslator"] == "qwen" and by_id["d"]["sfxTranslator"] == "gemini"
     assert len(qwen.sizes) == 1 and len(gemini.sizes) == 1
+
+
+def test_the_places_an_sfx_is_drawn_are_read_from_the_answer():
+    from kutoon_engine.llm.gemini import spots
+
+    answer = parse("韩文：짝짝\n译文：啪啪\n位置：[0,0,500,500]; [500,500,1000,1000] ;[490,490,1000,1000]")
+    assert answer.spots == ((0.0, 0.0, 0.5, 0.5), (0.5, 0.5, 1.0, 1.0)), "the same place listed twice counts once"
+    assert parse("韩文：쿵\n译文：咚\n位置：一处").spots == ()
+    assert spots("位置：[0,0,500,500]") == (), "drawn once: nothing to split"
+    assert spots("没有位置这一行") == ()
+
+
+class SpotsGemini(FakeGemini):
+    """Reads the 짝짝 of a clapping crowd drawn twice over the close-up."""
+
+    def sfx(self, close_up, scene, language="ko"):
+        self.sizes.append((close_up.size, scene.size))
+        return parse("韩文：짝짝\n含义：鼓掌\n译文：啪啪\n位置：[0,0,500,500]; [500,500,1000,1000]")
+
+    def spots(self, close_up, scene, language="ko"):
+        return self.sfx(close_up, scene, language)
+
+
+def test_an_sfx_drawn_in_several_places_becomes_one_region_per_place(tmp_path: Path):
+    path, client, _deepseek, _mlx = _chapter(tmp_path, SpotsGemini())
+    copies = [r for r in _run(path, client, "draft")["regions"] if r["translation"] == "啪啪"]
+    assert len(copies) == 4, "c and d (both read from the picture) split in two each"
+    boxes = [r["textBox"] for r in copies]
+    # c is (0,0)-(100,100); its close-up adds 15 % around it, clipped to the page: (0,0)-(115,115).
+    assert [0.0, 0.0, 57.5, 57.5] in boxes and [57.5, 57.5, 115.0, 115.0] in boxes
+    assert all(r["kind"] == "sfx" and r["edited"] and r["sfxTranslator"] == "gemini" for r in copies)
+    assert not {"c", "d"} & {r["id"] for r in copies}, "new ids"
+
+
+def test_the_button_splits_an_sfx_already_translated(tmp_path: Path):
+    path, client, _deepseek, _mlx = _chapter(tmp_path, SpotsGemini())
+    auth = {"Authorization": f"Bearer {TOKEN}"}
+    job = client.post("/chapters/sfx/spots", json={"path": path, "regionIds": ["e"]}, headers=auth)
+    assert job.status_code == 202, job.text
+    assert _wait(client, auth, job.json()["id"])["state"] == "succeeded"
+    doc = client.post("/chapters/state", json={"path": path}, headers=auth).json()["regions"]
+    copies = [r for r in doc["regions"] if r["translation"] == "人工"]
+    assert len(copies) == 2 and all(r["translationEdited"] for r in copies), "the translation kept as it was"
+    refused = client.post("/chapters/sfx/spots", json={"path": path, "regionIds": ["a"]}, headers=auth)
+    assert refused.status_code == 409, "dialogue is not an SFX"

@@ -134,6 +134,16 @@ def chapter_router(service: ChapterService) -> APIRouter:
         except JobFailure as exc:
             raise ApiError(409, exc.code, exc.message) from None
 
+    @router.post("/chapters/sfx/spots", response_model=JobStatus, response_model_by_alias=True, status_code=202)
+    async def sfx_spots(body: ChapterJobRequest) -> JobStatus:
+        """按原图位置重复: each place an SFX is drawn becomes its own SFX region (same translation)."""
+        try:
+            return await run_in_threadpool(service.start_sfx_spots, body.path, body.region_ids or [])
+        except JobBusy as exc:
+            raise ApiError(409, ErrorCode.BUSY, f"job {exc} is already running for this chapter") from None
+        except JobFailure as exc:
+            raise ApiError(409, exc.code, exc.message) from None
+
     @router.post("/chapters/sfx/look", response_model=JobStatus, response_model_by_alias=True, status_code=202)
     async def sfx_look(body: ChapterJobRequest) -> JobStatus:
         """Ask Gemini how the translated SFX are drawn (arrangement, art style) where unknown."""
