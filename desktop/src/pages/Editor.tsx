@@ -1,4 +1,4 @@
-import { erasingName, seeingName, useAiServices } from "../ai";
+import { erasingName, readerOf, seeingName, useAiServices } from "../ai";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { keys, post } from "../api";
 import type { JobStatus } from "../contract/job_status";
@@ -112,6 +112,7 @@ function RegionMenu({
     };
   }, [onClose]);
   if (!region) return null;
+  const reader = readerOf(region, ai);
   const act = (f: () => void) => () => {
     f();
     onClose();
@@ -131,8 +132,8 @@ function RegionMenu({
             <span>{region.kind === "sfx" ? t("按原文重译（初译 + 润色）", "Translate the source again (draft + polish)") : t("重新翻译（初译 + 润色）", "Translate again (draft + polish)")}</span>
           </button>
           {region.kind === "sfx" && (
-            <button disabled={!canTranslate || !ai.seeing} title={ai.loaded && !ai.seeing ? t("未配置看图服务：在设置 → 翻译服务里填写 Gemini 或阿里云百炼的 API Key", "No picture-reading service: add a Gemini or Alibaba Model Studio key in Settings") : undefined} onClick={act(() => onRedo("look"))}>
-              <span>{ai.seeing ? t(`看图重译（${seeingName(ai.seeing, t)}）`, `Read the picture and translate again (${seeingName(ai.seeing, t)})`) : t("看图重译（未配置）", "Read the picture and translate again (not set up)")}</span>
+            <button disabled={!canTranslate || !reader} title={ai.loaded && !reader ? t("未配置看图服务：在设置 → 翻译服务里填写 Gemini 或阿里云百炼的 API Key", "No picture-reading service: add a Gemini or Alibaba Model Studio key in Settings") : undefined} onClick={act(() => onRedo("look"))}>
+              <span>{reader ? t(`看图重译（${seeingName(reader, t)}）`, `Read the picture and translate again (${seeingName(reader, t)})`) : t("看图重译（未配置）", "Read the picture and translate again (not set up)")}</span>
             </button>
           )}
           {/* An SFX with nothing read is still polished: DeepSeek infers it from the scene. */}
@@ -296,6 +297,7 @@ export function Editor() {
     [chapter],
   );
 
+  const ai = useAiServices();
   /** Translates one region again: draft then polish, polish only, or Gemini from the picture (SFX). */
   const retranslate = useCallback(
     async (id: string, what: "translate" | "polish" | "look") => {
@@ -303,7 +305,10 @@ export function Editor() {
       // An SFX is translated again from the picture by the draft step (Gemini or Qwen reads it).
       // Asking for it chooses the picture for this SFX (by default it is translated from its text).
       if (what === "look") {
-        if (regions.find((r) => r.id === id)?.translateFrom !== "picture") await chapter.send([{ op: "update", id, translateFrom: "picture" }]);
+        // The service chosen for this box stays; otherwise the settings' one is named for it.
+        const r = regions.find((x) => x.id === id);
+        const reader = r ? readerOf(r, ai) : null;
+        if (r && reader && r.translateFrom !== reader) await chapter.send([{ op: "update", id, translateFrom: reader }]);
         error = await chapter.runStep("draft", [id]);
       }
       else {
@@ -317,7 +322,7 @@ export function Editor() {
       if (error) toast({ text: t(`#${numbers.get(id)} 重新翻译没有完成`, `#${numbers.get(id)}: translation failed`), detail: error, error: true });
       else toast({ text: t(`#${numbers.get(id)} 已重新翻译`, `#${numbers.get(id)} translated again`) });
     },
-    [chapter, regions, settings.draftBackend, toast, t, numbers],
+    [chapter, regions, ai, settings.draftBackend, toast, t, numbers],
   );
 
   /** Erases one region only (or puts its original back), whatever the rest of the chapter is at. */

@@ -32,6 +32,13 @@ export function useAiServices() {
   return { loaded: secrets !== null, has, seeing: pick(settings.sfxProvider), erasing: pick(settings.eraseProvider) };
 }
 
+/** The service that reads one region from the picture: the one chosen for it (when it has a key),
+ * else the settings' one. As the engine picks (review/service.py `reader_for`). */
+export function readerOf(r: { translateFrom?: string | null }, ai: { has: Record<Provider, boolean>; seeing: Provider | null }): Provider | null {
+  const chosen = r.translateFrom === "gemini" || r.translateFrom === "qwen" ? r.translateFrom : null;
+  return chosen && ai.has[chosen] ? chosen : ai.seeing;
+}
+
 /** The service reading pictures (SFX, handwriting). */
 export const seeingName = (p: Provider, t: T) => (p === "qwen" ? t("千问", "Qwen") : "Gemini");
 /** The service redrawing to erase. */
