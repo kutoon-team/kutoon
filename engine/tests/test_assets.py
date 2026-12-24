@@ -47,7 +47,7 @@ def test_bundled_lock_pins_every_file() -> None:
 def test_fetch_verifies_and_installs(tmp_path: Path, source: Path) -> None:
     store = ModelStore(tmp_path / "models", load_lock(_lock(source, hashlib.sha256(PAYLOAD).hexdigest())))
     assert not store.is_installed("toy")
-    with pytest.raises(AssetError, match="not installed"):
+    with pytest.raises(AssetError, match="还没有准备「toy」模型"):
         store.require("toy", "model.onnx")
 
     store.fetch("toy")

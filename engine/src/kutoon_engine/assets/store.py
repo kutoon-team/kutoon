@@ -372,7 +372,12 @@ class ModelStore:
     def require(self, model: str, file: str) -> Path:
         """Path of an installed file, or a clear error telling how to fetch it."""
         if not self.is_installed(model):
-            raise AssetError(f"model {model!r} is not installed: run `python -m kutoon_engine.assets fetch {model}`")
+            spec = self.spec(model)
+            # Read by the user (the job's error): what is missing and where to prepare it.
+            raise AssetError(
+                f"还没有准备「{spec.title or spec.name}」模型："
+                "请在「设置 → 本机与模型」下载并导入（或关联已下载的文件）"
+            )
         return self.path(model, file)
 
     def remove(self, model: str) -> None:
